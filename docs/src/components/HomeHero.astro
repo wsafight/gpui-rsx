@@ -9,75 +9,105 @@ const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/${zh ? 'zh-cn/' : '
 
 const text = zh
   ? {
-      badge: '编译期零开销 RSX 宏 · GPUI 原生桌面界面',
+      badgeItems: ['编译期 RSX 宏', '零虚拟 DOM', 'GPUI Kit 0.10.0'],
       first: '用 RSX 编写',
-      second: '原生 GPUI 界面',
+      second: '原生 GPUI 桌面界面。',
       description:
-        '用简洁的标签与工具类组织桌面视图，把状态、循环与类型检查留在原生 Rust。静态 RSX 在编译期直接展开为 GPUI builder 调用——无虚拟 DOM，无运行时解析开销。',
+        '用简洁的标签与工具类组织桌面视图，把状态、循环与类型检查留在原生 Rust。静态 RSX 在编译期直接展开为 GPUI builder 调用，无需虚拟 DOM，也没有运行时解析开销。',
       start: '快速开始',
-      try: '在线体验',
-      copyLabel: '复制依赖声明',
+      roadmap: '浏览学习路线',
+      playground: '在线体验 Playground',
+      copyLabel: '复制 Cargo 依赖',
       copied: '已复制',
       tabRsx: 'RSX 写法',
       tabExpanded: '展开后的 Rust',
       codeNoteRsx: '编译期直接展开，保留完整 Rust 类型检查。',
       codeNoteExpanded: '零虚拟 DOM，直接生成原生 GPUI builder 链。',
+      tryLive: '在 Playground 试写',
       syntax: '语法参考',
-      compatKit: 'GPUI Kit',
-      compatRust: 'Rust 1.88+',
-      compatRustSub: '宏 / core',
-      compatZero: '零虚拟 DOM',
-      compatZeroSub: '纯编译期展开',
-      compatLink: '兼容性矩阵',
+      stat1Label: '锁定目标版本',
+      stat1Value: 'GPUI Kit 0.10.0',
+      stat1Sub: '统一引擎、组件与图标',
+      stat2Label: '最低工具链',
+      stat2Value: 'Rust 1.88+',
+      stat2Sub: '宏与核心支持 crate',
+      stat3Label: '运行时开销',
+      stat3Value: '0 VDOM',
+      stat3Sub: '静态结构纯编译期展开',
     }
   : {
-      badge: 'Compile-time RSX macro for native GPUI apps',
+      badgeItems: ['Compile-time RSX', 'Zero Virtual DOM', 'GPUI Kit 0.10.0'],
       first: 'Write native GPUI',
-      second: 'views with RSX.',
+      second: 'desktop views with RSX.',
       description:
-        'Structure desktop views with clean tags and utility classes while keeping state, loops, and type checking in idiomatic Rust. Static RSX compiles straight to GPUI builder calls—zero virtual DOM, zero runtime template parsing.',
+        'Structure desktop views with clean tags and utility classes while keeping state, loops, and type checking in idiomatic Rust. Static RSX expands directly into GPUI builder calls at compile time.',
       start: 'Get started',
-      try: 'Open playground',
+      roadmap: 'Explore roadmap',
+      playground: 'Open Playground',
       copyLabel: 'Copy Cargo dependency',
       copied: 'Copied',
       tabRsx: 'RSX input',
       tabExpanded: 'Expanded Rust',
-      codeNoteRsx: 'Compiles directly to GPUI calls with full Rust type checking.',
+      codeNoteRsx: 'Compiles straight to GPUI calls with full Rust type checking.',
       codeNoteExpanded: 'Zero virtual DOM—pure native GPUI builder chains.',
+      tryLive: 'Try in Playground',
       syntax: 'Syntax reference',
-      compatKit: 'GPUI Kit',
-      compatRust: 'Rust 1.88+',
-      compatRustSub: 'macro / core',
-      compatZero: 'Zero VDOM',
-      compatZeroSub: 'compile-time expansion',
-      compatLink: 'Compatibility matrix',
+      stat1Label: 'Pinned Target',
+      stat1Value: 'GPUI Kit 0.10.0',
+      stat1Sub: 'Engine, components & icons',
+      stat2Label: 'Toolchain',
+      stat2Value: 'Rust 1.88+',
+      stat2Sub: 'Macro & core support crates',
+      stat3Label: 'Runtime Model',
+      stat3Value: '0 VDOM',
+      stat3Sub: 'Pure compile-time expansion',
     };
 
 const rsxCode = `rsx! {
-    <div class="flex flex-col gap-[12px] p-[24px]">
-        <h1 class="text-xl font-bold">{"Hello, GPUI."}</h1>
-        <p class="text-gray-500">{"Native desktop UI in Rust."}</p>
-        <Button("save") label="Save" primary />
-    </div>
+  <div class="flex flex-col gap-[12px] p-[24px]">
+    <h1 class="text-xl font-bold">{"Hello, GPUI"}</h1>
+    <p class="text-gray-500">{"Native Rust UI"}</p>
+    <Button("save") label="Save" primary />
+  </div>
 }`;
 
 const expandedCode = `div()
-    .flex()
-    .flex_col()
-    .gap(px(12.0))
-    .p(px(24.0))
-    .child(div().text_xl().font_bold().child("Hello, GPUI."))
-    .child(div().text_color(rgb(0x6b7280)).child("Native desktop UI in Rust."))
-    .child(Button::new("save").label("Save").primary())`;
+  .flex()
+  .flex_col()
+  .gap(px(12.0))
+  .p(px(24.0))
+  .child(div().text_xl().font_bold().child("Hello, GPUI"))
+  .child(div().text_color(rgb(0x6b7280)).child("Native Rust UI"))
+  .child(Button::new("save").label("Save").primary())`;
+
+const heroPlaygroundSource = `<div class="flex flex-col gap-[12px] p-[24px] w-full max-w-[360px] bg-white border border-zinc-200 rounded-xl">
+    <h1 class="text-xl font-bold text-zinc-900">{"Hello, GPUI"}</h1>
+    <p class="text-sm text-gray-500">{"Native Rust UI"}</p>
+    <Button("save") label="Save" primary />
+</div>`;
+
+const heroPlaygroundHash = Buffer.from(
+  JSON.stringify({
+    source: heroPlaygroundSource,
+    strict: true,
+    tailwind: false,
+    theme: '',
+  }),
+  'utf8',
+).toString('base64');
 ---
 
 {isHome ? (
-  <div class="hero-shell">
-    <section class="home-hero" aria-labelledby="_top">
+  <section class="hero-card" aria-labelledby="_top">
+    <div class="hero-grid">
       <div class="hero-copy">
         <a class="hero-badge" href={`${base}compatibility/`}>
-          <span class="badge-dot" aria-hidden="true"></span>
-          <span>{text.badge}</span>
+          {text.badgeItems.map((item, idx) => (
+            <>
+              {idx > 0 && <span class="badge-sep" aria-hidden="true">·</span>}
+              <span>{item}</span>
+            </>
+          ))}
         </a>
 
         <h1 class="home-title" id="_top" data-page-title>
@@ -88,12 +118,16 @@ const expandedCode = `div()
         <p class="hero-description">{text.description}</p>
 
         <div class="hero-actions">
-          <a class="primary-action" href={`${base}getting-started/`}>
+          <a class="btn-primary" href={`${base}getting-started/`}>
             <span>{text.start}</span>
-            <Icon name="right-arrow" size="1rem" />
+            <Icon name="right-arrow" size="0.95rem" />
           </a>
-          <a class="secondary-action" href={`${base}playground/`}>
-            <span>{text.try}</span>
+          <a class="btn-secondary" href="#roadmap">
+            <span>{text.roadmap}</span>
+          </a>
+          <a class="btn-amber" href={`${base}playground/`}>
+            <span>{text.playground}</span>
+            <Icon name="right-arrow" size="0.88rem" />
           </a>
         </div>
 
@@ -104,7 +138,7 @@ const expandedCode = `div()
           data-copied-label={text.copied}
           aria-label={text.copyLabel}
         >
-          <span class="chip-prompt" aria-hidden="true">Cargo.toml</span>
+          <span class="chip-tag" aria-hidden="true">Cargo.toml</span>
           <code>gpui-rsx = "0.13.0"</code>
           <span class="chip-status" aria-live="polite">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -139,35 +173,41 @@ const expandedCode = `div()
           <span class="code-note" data-note-rsx={text.codeNoteRsx} data-note-expanded={text.codeNoteExpanded}>
             {text.codeNoteRsx}
           </span>
-          <a href={`${base}usage/syntax/`}>
-            <span>{text.syntax}</span>
-            <Icon name="right-arrow" size="0.85rem" />
-          </a>
+          <span class="code-links">
+            <a
+              class="code-try-link"
+              href={`${base}playground/`}
+              data-playground-hash={heroPlaygroundHash}
+            >
+              <span>{text.tryLive}</span>
+            </a>
+            <a href={`${base}usage/syntax/`}>
+              <span>{text.syntax}</span>
+              <Icon name="right-arrow" size="0.82rem" />
+            </a>
+          </span>
         </figcaption>
       </figure>
-    </section>
+    </div>
 
-    <div class="compat-strip">
-      <div class="compat-items">
-        <span class="compat-pill">
-          <span class="compat-label">{text.compatKit}</span>
-          <strong>0.10.0</strong>
-        </span>
-        <span class="compat-pill">
-          <strong>{text.compatRust}</strong>
-          <small>{text.compatRustSub}</small>
-        </span>
-        <span class="compat-pill">
-          <strong>{text.compatZero}</strong>
-          <small>{text.compatZeroSub}</small>
-        </span>
-      </div>
-      <a class="compat-link" href={`${base}compatibility/`}>
-        <span>{text.compatLink}</span>
-        <Icon name="right-arrow" size="0.85rem" />
+    <div class="hero-metrics">
+      <a class="metric-tile" href={`${base}compatibility/`}>
+        <span class="metric-label">{text.stat1Label}</span>
+        <strong class="metric-value metric-emerald tabular-nums">{text.stat1Value}</strong>
+        <span class="metric-sub">{text.stat1Sub}</span>
+      </a>
+      <a class="metric-tile" href={`${base}getting-started/`}>
+        <span class="metric-label">{text.stat2Label}</span>
+        <strong class="metric-value metric-sky tabular-nums">{text.stat2Value}</strong>
+        <span class="metric-sub">{text.stat2Sub}</span>
+      </a>
+      <a class="metric-tile" href={`${base}guides/performance/`}>
+        <span class="metric-label">{text.stat3Label}</span>
+        <strong class="metric-value metric-teal tabular-nums">{text.stat3Value}</strong>
+        <span class="metric-sub">{text.stat3Sub}</span>
       </a>
     </div>
-  </div>
+  </section>
 ) : (
   <DefaultHero />
 )}
@@ -193,12 +233,13 @@ const expandedCode = `div()
           panel.hidden = panel.dataset.panel !== target;
         });
         if (note) {
-          note.textContent = target === 'expanded'
-            ? (note.dataset.noteExpanded ?? '')
-            : (note.dataset.noteRsx ?? '');
+          note.textContent =
+            target === 'expanded'
+              ? (note.dataset.noteExpanded ?? '')
+              : (note.dataset.noteRsx ?? '');
         }
         if (fileLabel) {
-          fileLabel.textContent = target === 'expanded' ? 'macro output' : 'src/view.rs';
+          fileLabel.textContent = target === 'expanded' ? 'expanded.rs' : 'src/view.rs';
         }
       });
     });
@@ -206,95 +247,88 @@ const expandedCode = `div()
 
   const copyBtn = document.querySelector<HTMLButtonElement>('.install-chip');
   if (copyBtn) {
-    const statusEl = copyBtn.querySelector<HTMLElement>('.chip-status');
-    const defaultHtml = statusEl?.innerHTML ?? '';
-    let resetTimer: ReturnType<typeof setTimeout> | undefined;
-
+    const status = copyBtn.querySelector<HTMLElement>('.chip-status');
+    const originalHtml = status?.innerHTML ?? '';
     copyBtn.addEventListener('click', async () => {
-      const textToCopy = copyBtn.dataset.copyText ?? '';
-      const copiedLabel = copyBtn.dataset.copiedLabel ?? 'Copied';
+      const value = copyBtn.dataset.copyText ?? '';
       try {
-        await navigator.clipboard.writeText(textToCopy);
-        if (statusEl) {
-          statusEl.textContent = copiedLabel;
-          copyBtn.classList.add('is-copied');
-          clearTimeout(resetTimer);
-          resetTimer = setTimeout(() => {
-            statusEl.innerHTML = defaultHtml;
-            copyBtn.classList.remove('is-copied');
-          }, 1600);
-        }
+        await navigator.clipboard.writeText(value);
+        copyBtn.classList.add('is-copied');
+        if (status) status.textContent = copyBtn.dataset.copiedLabel ?? 'Copied';
+        setTimeout(() => {
+          copyBtn.classList.remove('is-copied');
+          if (status) status.innerHTML = originalHtml;
+        }, 1600);
       } catch {
-        // Clipboard permission unavailable; ignore silently.
+        // Fallback when clipboard permission is unavailable.
       }
     });
   }
+
+  document.querySelectorAll<HTMLAnchorElement>('[data-playground-hash]').forEach((link) => {
+    const hash = link.dataset.playgroundHash;
+    if (hash) {
+      link.href = `${link.getAttribute('href') ?? ''}#${hash}`;
+    }
+  });
 </script>
 
 <style>
-  .hero-shell {
-    position: relative;
+  .hero-card {
+    margin-top: 1.5rem;
+    padding: clamp(1.5rem, 3.2vw, 2.5rem);
+    border: 1px solid var(--rsx-border);
+    border-radius: 1.5rem;
+    background: var(--rsx-surface);
+    box-shadow: var(--rsx-shadow-sm);
   }
 
-  .hero-shell::before {
-    content: '';
-    position: absolute;
-    inset: -2.5rem -1rem auto;
-    height: 28rem;
-    background: var(--rsx-glow);
-    pointer-events: none;
-    z-index: -1;
-  }
-
-  .home-hero {
+  .hero-grid {
     display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: clamp(1.75rem, 3.5vw, 3rem);
     align-items: center;
-    gap: 2.5rem;
-    padding-block: clamp(2.5rem, 5.5vw, 4.75rem) 3rem;
   }
 
   .hero-copy {
-    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.15rem;
   }
 
   .hero-badge {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.55rem;
-    padding: 0.34rem 0.78rem;
-    margin-bottom: 1.35rem;
-    border: 1px solid var(--rsx-border-strong);
+    gap: 0.45rem;
+    padding: 0.3rem 0.8rem;
+    border: 1px solid rgba(16, 185, 129, 0.3);
     border-radius: 999px;
-    background: var(--rsx-surface);
-    color: var(--sl-color-gray-1);
-    font-size: 0.78rem;
-    font-weight: 500;
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--sl-color-text-accent);
+    font-size: 0.76rem;
+    font-weight: 600;
     text-decoration: none;
-    box-shadow: var(--rsx-shadow-sm);
-    transition: border-color 150ms ease, background-color 150ms ease;
+    transition: border-color 140ms ease, background-color 140ms ease;
   }
 
   .hero-badge:hover {
-    border-color: var(--sl-color-accent);
-    background: var(--rsx-surface-raised);
+    border-color: rgba(16, 185, 129, 0.55);
+    background: rgba(16, 185, 129, 0.15);
   }
 
-  .badge-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--sl-color-accent);
-    box-shadow: 0 0 0 3px var(--sl-color-accent-low);
-    flex-shrink: 0;
+  .badge-sep {
+    opacity: 0.45;
   }
 
-  .home-hero .home-title {
+  .home-title {
     margin: 0;
     color: var(--sl-color-white);
-    font-size: clamp(2.25rem, 4.1vw, 3.4rem);
-    font-weight: 750;
-    letter-spacing: -0.04em;
-    line-height: 1.15;
+    font-size: clamp(2rem, 3.6vw, 3rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.16;
   }
 
   .home-title span {
@@ -306,144 +340,150 @@ const expandedCode = `div()
   }
 
   .hero-description {
-    max-width: 48ch;
-    margin: 1.35rem 0 0;
+    margin: 0;
+    max-width: 52ch;
     color: var(--sl-color-gray-2);
-    font-size: 1.03rem;
-    line-height: 1.78;
-    text-wrap: pretty;
+    font-size: 1rem;
+    line-height: 1.75;
   }
 
   .hero-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.85rem;
-    margin-top: 1.85rem;
+    gap: 0.65rem;
+    margin-top: 0.2rem;
   }
 
-  .hero-actions a {
+  .btn-primary,
+  .btn-secondary,
+  .btn-amber {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 0.55rem;
-    min-height: 2.75rem;
-    padding: 0.65rem 1.25rem;
-    border-radius: 8px;
-    font-size: 0.92rem;
+    gap: 0.45rem;
+    padding: 0.65rem 1.15rem;
+    border-radius: 0.75rem;
+    font-size: 0.875rem;
     font-weight: 600;
     text-decoration: none;
-    transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
   }
 
-  .primary-action {
+  .btn-primary {
     background: var(--rsx-action);
     color: var(--rsx-action-text);
     box-shadow: var(--rsx-shadow-sm);
   }
 
-  .primary-action:hover {
+  .btn-primary:hover {
     background: var(--rsx-action-hover);
-    transform: translateY(-1px);
   }
 
-  .secondary-action {
+  .btn-secondary {
     border: 1px solid var(--rsx-border-strong);
-    background: var(--rsx-surface);
+    background: var(--rsx-surface-raised);
     color: var(--sl-color-white);
   }
 
-  .secondary-action:hover {
-    border-color: var(--sl-color-accent);
-    background: var(--rsx-surface-raised);
-    transform: translateY(-1px);
+  .btn-secondary:hover {
+    border-color: rgba(16, 185, 129, 0.5);
+  }
+
+  .btn-amber {
+    border: 1px solid var(--rsx-amber-border);
+    background: var(--rsx-amber-bg);
+    color: var(--rsx-amber);
+  }
+
+  .btn-amber:hover {
+    border-color: rgba(245, 158, 11, 0.55);
   }
 
   .install-chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.7rem;
-    margin-top: 1.35rem;
-    padding: 0.45rem 0.85rem;
+    gap: 0.65rem;
+    padding: 0.42rem 0.78rem;
     border: 1px solid var(--rsx-border);
-    border-radius: 8px;
-    background: var(--rsx-surface);
-    color: var(--sl-color-gray-2);
+    border-radius: 0.65rem;
+    background: var(--rsx-surface-raised);
+    color: var(--sl-color-gray-1);
+    font: 500 0.8rem/1.4 var(--sl-font-mono);
     cursor: pointer;
-    font: inherit;
     transition: border-color 140ms ease, background-color 140ms ease;
   }
 
   .install-chip:hover {
-    border-color: var(--sl-color-accent);
-    background: var(--rsx-surface-raised);
+    border-color: rgba(16, 185, 129, 0.45);
   }
 
-  .chip-prompt {
-    padding: 0.12rem 0.42rem;
-    border-radius: 4px;
-    background: var(--rsx-surface-raised);
+  .install-chip.is-copied {
+    border-color: rgba(16, 185, 129, 0.6);
+  }
+
+  .chip-tag {
     color: var(--sl-color-gray-3);
-    font: 600 0.68rem/1.4 var(--sl-font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding-right: 0.55rem;
+    border-right: 1px solid var(--rsx-border-strong);
   }
 
   .install-chip code {
+    background: transparent;
+    padding: 0;
     color: var(--sl-color-white);
-    font: 500 0.82rem/1.4 var(--sl-font-mono);
+    font-size: 0.78rem;
   }
 
   .chip-status {
     display: inline-flex;
     align-items: center;
-    color: var(--sl-color-gray-3);
-    font-size: 0.74rem;
+    color: var(--sl-color-text-accent);
+    font-family: var(--sl-font);
+    font-size: 0.72rem;
     font-weight: 600;
   }
 
-  .install-chip.is-copied .chip-status {
-    color: var(--sl-color-text-accent);
-  }
-
-  /* Code Showcase Card */
+  /* Unified single-frame code showcase */
   .code-showcase {
-    min-width: 0;
     margin: 0;
+    min-width: 0;
+    border: 1px solid var(--rsx-border);
+    border-radius: 0.9rem;
+    background: var(--rsx-surface-raised);
     overflow: hidden;
-    border: 1px solid var(--rsx-border-strong);
-    border-radius: 12px;
-    background: var(--rsx-surface);
-    box-shadow: var(--rsx-shadow-lg);
   }
 
   .code-toolbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    padding: 0.65rem 0.9rem;
+    gap: 0.75rem;
+    padding: 0.55rem 0.85rem;
     border-bottom: 1px solid var(--rsx-border);
     background: var(--rsx-surface-raised);
   }
 
   .code-tabs {
     display: inline-flex;
-    gap: 0.25rem;
-    padding: 0.2rem;
-    border-radius: 7px;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.18rem;
+    border-radius: 0.55rem;
     background: var(--sl-color-bg);
     border: 1px solid var(--rsx-border);
   }
 
   .code-tab {
+    padding: 0.26rem 0.65rem;
     border: 0;
-    border-radius: 5px;
+    border-radius: 0.4rem;
     background: transparent;
     color: var(--sl-color-gray-2);
-    padding: 0.34rem 0.7rem;
-    font: 600 0.75rem/1.3 var(--sl-font);
+    font: 600 0.75rem/1.35 var(--sl-font);
     cursor: pointer;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 130ms ease, color 130ms ease;
   }
 
   .code-tab:hover {
@@ -451,131 +491,143 @@ const expandedCode = `div()
   }
 
   .code-tab.is-active {
-    background: var(--sl-color-accent-low);
-    color: var(--sl-color-accent-high);
+    background: rgba(16, 185, 129, 0.16);
+    color: var(--sl-color-text-accent);
   }
 
   .code-file {
-    font: 500 0.74rem/1 var(--sl-font-mono);
     color: var(--sl-color-gray-3);
+    font: 500 0.74rem/1.4 var(--sl-font-mono);
   }
 
-  .code-panel :global(.expressive-code) {
-    margin: 0;
+  .code-panel {
+    min-width: 0;
   }
 
-  .code-panel :global(.expressive-code .frame) {
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
+  .code-panel[hidden] {
+    display: none;
   }
 
-  .code-panel :global(.expressive-code pre) {
-    border: 0;
-    border-radius: 0;
+  /* Strip nested expressive-code outer frame so there are zero double borders */
+  .code-showcase :global(.expressive-code) {
+    margin: 0 !important;
   }
 
-  figcaption {
+  .code-showcase :global(.expressive-code .frame) {
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .code-showcase :global(.expressive-code pre) {
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  .code-showcase figcaption {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem 1rem;
-    padding: 0.8rem 1.05rem;
+    gap: 0.55rem 0.85rem;
+    padding: 0.65rem 0.9rem;
     border-top: 1px solid var(--rsx-border);
     background: var(--rsx-surface-raised);
     color: var(--sl-color-gray-2);
     font-size: 0.78rem;
-    line-height: 1.5;
   }
 
-  figcaption a {
+  .code-links {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.85rem;
+    flex-shrink: 0;
+  }
+
+  .code-showcase figcaption a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
     color: var(--sl-color-text-accent);
     font-weight: 600;
     text-decoration: none;
     white-space: nowrap;
   }
 
-  figcaption a:hover {
+  .code-showcase figcaption a.code-try-link {
+    color: var(--rsx-amber);
+  }
+
+  .code-showcase figcaption a:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
 
-  /* Compatibility Strip */
-  .compat-strip {
+  /* Bottom 3-column metrics strip */
+  .hero-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--rsx-border);
+  }
+
+  .metric-tile {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.85rem 1.5rem;
-    padding: 0.95rem 1.2rem;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.95rem 1.1rem;
     border: 1px solid var(--rsx-border);
-    border-radius: 10px;
-    background: var(--rsx-surface);
-    font-size: 0.82rem;
+    border-radius: 0.85rem;
+    background: var(--sl-color-bg);
+    text-decoration: none;
+    transition: border-color 140ms ease;
   }
 
-  .compat-items {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.6rem 1.5rem;
+  .metric-tile:hover {
+    border-color: rgba(16, 185, 129, 0.45);
   }
 
-  .compat-pill {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.35rem;
-    color: var(--sl-color-gray-2);
-  }
-
-  .compat-pill strong {
-    color: var(--sl-color-white);
-    font-weight: 600;
-  }
-
-  .compat-pill small {
+  .metric-label {
     color: var(--sl-color-gray-3);
     font-size: 0.74rem;
+    font-weight: 500;
   }
 
-  .compat-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
+  .metric-value {
+    font-family: var(--sl-font-mono);
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .metric-emerald {
     color: var(--sl-color-text-accent);
-    font-weight: 600;
-    text-decoration: none;
-    white-space: nowrap;
   }
 
-  .compat-link:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
+  .metric-sky {
+    color: var(--rsx-sky);
   }
 
-  @media (min-width: 62rem) {
-    .home-hero {
-      grid-template-columns: 0.95fr 1.05fr;
-      gap: 3.25rem;
+  .metric-teal {
+    color: var(--rsx-teal);
+  }
+
+  .metric-sub {
+    color: var(--sl-color-gray-2);
+    font-size: 0.76rem;
+  }
+
+  @media (max-width: 64rem) {
+    .hero-grid {
+      grid-template-columns: 1fr;
     }
   }
 
-  @media (max-width: 38rem) {
-    .home-hero {
-      padding-block: 2rem 2.25rem;
-      gap: 2rem;
-    }
-
-    .hero-description {
-      font-size: 0.96rem;
-    }
-
-    .compat-strip {
-      padding: 0.9rem 1rem;
+  @media (max-width: 46rem) {
+    .hero-metrics {
+      grid-template-columns: 1fr;
     }
   }
 </style>

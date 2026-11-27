@@ -5,89 +5,278 @@ const zh = Astro.locals.starlightRoute.lang.toLowerCase().startsWith('zh');
 const root = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
 const base = `${root}${zh ? 'zh-cn/' : ''}`;
 
-const features = zh
-  ? [
-      {
-        icon: 'code',
-        title: '直观标签 + 原生 Rust',
-        description:
-          '支持 <Button("save")> 构造简写、#[component] 具名插槽与 <uniform_list> 虚拟列表；条件分支、循环与类型推导全部留在原生 Rust。',
-        href: 'usage/syntax/',
-        link: '阅读语法参考',
-      },
-      {
-        icon: 'palette',
-        title: '编译期样式与设计令牌',
-        description:
-          '静态工具类、clsx 风格条件数组、状态变体及 rsx.toml 主题令牌全部在编译期展开，零运行时字符串解析开销。',
-        href: 'guides/theming/',
-        link: '主题与设计令牌',
-      },
-      {
-        icon: 'terminal',
-        title: '完整 CLI 与编辑器工具链',
-        description:
-          '开箱即用的 LSP 补全与诊断、RSX 格式化、主题校验、JSX 转换，以及 cargo rsx dev 热更新预检工作流。',
-        href: 'guides/tooling/',
-        link: '配置工具链',
-      },
-    ]
-  : [
-      {
-        icon: 'code',
-        title: 'Readable tags, native Rust',
-        description:
-          'Use <Button("save")> constructor shorthand, #[component] named slots, and <uniform_list> virtualization while keeping logic in plain Rust.',
-        href: 'usage/syntax/',
-        link: 'Syntax reference',
-      },
-      {
-        icon: 'palette',
-        title: 'Compile-time styles & tokens',
-        description:
-          'Static utility classes, clsx-style conditional arrays, state variants, and rsx.toml design tokens expand at build time with zero parser overhead.',
-        href: 'guides/theming/',
-        link: 'Themes & design tokens',
-      },
-      {
-        icon: 'terminal',
-        title: 'Complete CLI & editor tooling',
-        description:
-          'Get LSP completions and diagnostics, RSX formatting, theme checks, JSX conversion, and cargo rsx dev hot-reload preflight out of the box.',
-        href: 'guides/tooling/',
-        link: 'Tooling setup',
-      },
-    ];
+type GuideItem = {
+  code: string;
+  tag: string;
+  title: string;
+  description: string;
+  href: string;
+};
 
-const paths = zh
+type StageGroup = {
+  code: string;
+  name: string;
+  tagline: string;
+  items: GuideItem[];
+};
+
+const stages: StageGroup[] = zh
   ? [
-      { title: '快速开始', description: '配置 GPUI Kit 依赖，几分钟内跑通第一个原生桌面视图。', href: 'getting-started/' },
-      { title: 'Class 处理指南', description: '掌握静态展开、条件数组、状态变体与动态 matcher 边界。', href: 'usage/class/' },
-      { title: '可运行示例', description: '浏览仓库内置的十个原生 GPUI 示例，从计数器到多栏控制台。', href: 'examples/demos/' },
-      { title: '迁移指南', description: '升级 GPUI Kit、调整间距刻度与适配最新宏和工具 API。', href: 'guides/migration/' },
-      { title: 'API 速查参考', description: '一页查阅所有宏、标签构造规则、事件映射与状态 ID 触发条件。', href: 'reference/api/' },
+      {
+        code: 'Stage 01',
+        name: '入门与核心语法',
+        tagline: '从零配置 GPUI Kit 依赖，掌握 RSX 标签展开、Class 规则与有状态元素 ID。',
+        items: [
+          {
+            code: '01',
+            tag: '起步',
+            title: '快速开始',
+            description: '添加依赖、配置 gpui_kit 并在几分钟内跑通第一个原生窗口。',
+            href: 'getting-started/',
+          },
+          {
+            code: '02',
+            tag: '基线',
+            title: '版本与兼容性',
+            description: '核对 Rust 工具链、GPUI Kit 0.10.0 与 crate 功能开关矩阵。',
+            href: 'compatibility/',
+          },
+          {
+            code: '03',
+            tag: '语法',
+            title: 'RSX 语法参考',
+            description: '构造简写、具名插槽、事件简写与 uniform_list 虚拟列表。',
+            href: 'usage/syntax/',
+          },
+          {
+            code: '04',
+            tag: '样式',
+            title: 'Class 与状态变体',
+            description: '静态编译期展开、条件数组、hover/focus 变体与动态边界。',
+            href: 'usage/class/',
+          },
+          {
+            code: '05',
+            tag: '状态',
+            title: 'ID 与有状态元素',
+            description: '理解何时自动注入 Stateful ID，以及嵌套交互节点的命名规则。',
+            href: 'usage/ids/',
+          },
+          {
+            code: '06',
+            tag: '速查',
+            title: 'API 完整参考',
+            description: '一页查阅全部宏、属性映射、事件别名与支持的工具类表。',
+            href: 'reference/api/',
+          },
+        ],
+      },
+      {
+        code: 'Stage 02',
+        name: '主题、组件与工程实践',
+        tagline: '接入设计令牌、集成 gpui-component 控件，并配置编辑器 LSP 与热更新工作流。',
+        items: [
+          {
+            code: '07',
+            tag: '主题',
+            title: '主题与设计令牌',
+            description: '通过 rsx.toml 声明颜色、字号与间距刻度，并启用编译期校验。',
+            href: 'guides/theming/',
+          },
+          {
+            code: '08',
+            tag: '组件库',
+            title: '集成 GPUI Component',
+            description: '在 RSX 中无缝调用 Button、Input、Select 等原生组件并传递插槽。',
+            href: 'guides/gpui-component/',
+          },
+          {
+            code: '09',
+            tag: '工具链',
+            title: 'CLI 与编辑器工具',
+            description: '配置 LSP 诊断补全、格式化、JSX 迁移脚本与 cargo rsx dev。',
+            href: 'guides/tooling/',
+          },
+          {
+            code: '10',
+            tag: '架构',
+            title: '最佳实践',
+            description: '按工作流拆分视图模块、控制重绘粒度并组织可维护的桌面应用。',
+            href: 'guides/best-practices/',
+          },
+        ],
+      },
+      {
+        code: 'Stage 03',
+        name: '性能调优、升级与示例',
+        tagline: '排查编译与渲染瓶颈、完成跨版本升级，并直接参考十个原生可运行示例。',
+        items: [
+          {
+            code: '11',
+            tag: '性能',
+            title: '性能与编译期展开',
+            description: '避免动态 class 回退、减少大列表重排并利用 uniform_list。',
+            href: 'guides/performance/',
+          },
+          {
+            code: '12',
+            tag: '升级',
+            title: '迁移指南',
+            description: '平滑升级 GPUI Kit、切换 Tailwind 4px 刻度并适配最新宏签名。',
+            href: 'guides/migration/',
+          },
+          {
+            code: '13',
+            tag: '排障',
+            title: '常见问题排查',
+            description: '快速定位宏报错、缺失 trait 导入、ID 冲突与热更新异常。',
+            href: 'guides/troubleshooting/',
+          },
+          {
+            code: '14',
+            tag: '实战',
+            title: '可运行示例合集',
+            description: '浏览仓库内置的 10 个原生 GPUI 二进制示例，开箱运行。',
+            href: 'examples/demos/',
+          },
+        ],
+      },
     ]
   : [
-      { title: 'Getting started', description: 'Configure GPUI Kit and render your first native desktop view in minutes.', href: 'getting-started/' },
-      { title: 'Class handling', description: 'Understand static expansion, conditional arrays, state variants, and dynamic limits.', href: 'usage/class/' },
-      { title: 'Runnable demos', description: 'Explore ten native GPUI binaries, from minimal counters to multi-pane consoles.', href: 'examples/demos/' },
-      { title: 'Migration guide', description: 'Upgrade GPUI Kit, adopt Tailwind spacing, and update tooling APIs.', href: 'guides/migration/' },
-      { title: 'API reference', description: 'Look up every macro, constructor rule, event alias, and stateful ID trigger.', href: 'reference/api/' },
+      {
+        code: 'Stage 01',
+        name: 'Foundations & Core Syntax',
+        tagline: 'Configure GPUI Kit, learn how RSX expands at compile time, and master utility classes and stateful IDs.',
+        items: [
+          {
+            code: '01',
+            tag: 'Start',
+            title: 'Getting Started',
+            description: 'Add dependencies, configure gpui_kit, and render your first native window.',
+            href: 'getting-started/',
+          },
+          {
+            code: '02',
+            tag: 'Matrix',
+            title: 'Compatibility',
+            description: 'Verify Rust toolchain requirements, GPUI Kit 0.10.0 pins, and crate features.',
+            href: 'compatibility/',
+          },
+          {
+            code: '03',
+            tag: 'Syntax',
+            title: 'RSX Syntax Reference',
+            description: 'Constructor shorthand, named slots, event handlers, and uniform_list virtualization.',
+            href: 'usage/syntax/',
+          },
+          {
+            code: '04',
+            tag: 'Styling',
+            title: 'Class Handling & Variants',
+            description: 'Compile-time utility expansion, conditional arrays, hover/focus variants, and dynamic limits.',
+            href: 'usage/class/',
+          },
+          {
+            code: '05',
+            tag: 'State',
+            title: 'IDs & Stateful Elements',
+            description: 'Understand when Stateful IDs are required and how nested interactive nodes are keyed.',
+            href: 'usage/ids/',
+          },
+          {
+            code: '06',
+            tag: 'Lookup',
+            title: 'API Reference',
+            description: 'Single-page lookup for every macro, attribute mapping, event alias, and utility table.',
+            href: 'reference/api/',
+          },
+        ],
+      },
+      {
+        code: 'Stage 02',
+        name: 'Theming, Components & Tooling',
+        tagline: 'Wire up design tokens, integrate gpui-component widgets, and set up LSP and hot-reload workflows.',
+        items: [
+          {
+            code: '07',
+            tag: 'Tokens',
+            title: 'Theming & Design Tokens',
+            description: 'Declare colors, typography, and spacing scales in rsx.toml with compile-time validation.',
+            href: 'guides/theming/',
+          },
+          {
+            code: '08',
+            tag: 'Widgets',
+            title: 'GPUI Component Guide',
+            description: 'Compose native Button, Input, and Select widgets cleanly with RSX slots.',
+            href: 'guides/gpui-component/',
+          },
+          {
+            code: '09',
+            tag: 'DX',
+            title: 'CLI & Editor Tooling',
+            description: 'Configure LSP diagnostics, RSX formatting, JSX migration, and cargo rsx dev.',
+            href: 'guides/tooling/',
+          },
+          {
+            code: '10',
+            tag: 'Patterns',
+            title: 'Best Practices',
+            description: 'Split views by workflow, scope redraws cleanly, and structure maintainable desktop apps.',
+            href: 'guides/best-practices/',
+          },
+        ],
+      },
+      {
+        code: 'Stage 03',
+        name: 'Performance, Upgrades & Demos',
+        tagline: 'Eliminate runtime overhead, upgrade smoothly across versions, and study runnable native binaries.',
+        items: [
+          {
+            code: '11',
+            tag: 'Speed',
+            title: 'Performance Guide',
+            description: 'Keep classes static, avoid dynamic matcher fallbacks, and virtualize long queues.',
+            href: 'guides/performance/',
+          },
+          {
+            code: '12',
+            tag: 'Upgrade',
+            title: 'Migration Guide',
+            description: 'Move to GPUI Kit 0.10.0, adopt Tailwind 4px spacing, and update macro calls.',
+            href: 'guides/migration/',
+          },
+          {
+            code: '13',
+            tag: 'Debug',
+            title: 'Troubleshooting',
+            description: 'Resolve macro errors, missing trait imports, ID collisions, and hot-patch issues.',
+            href: 'guides/troubleshooting/',
+          },
+          {
+            code: '14',
+            tag: 'Demos',
+            title: 'Runnable Demos',
+            description: 'Run ten native GPUI binaries shipped in the workspace, from counters to consoles.',
+            href: 'examples/demos/',
+          },
+        ],
+      },
     ];
 
 const macros = zh
   ? [
-      ['rsx!', '默认宽松模式，适合渐进接入与日常开发。'],
-      ['rsx_strict!', '严格模式，不支持的静态 class 直接在编译期报错。'],
+      ['rsx!', '默认宽松模式，适合渐进接入与日常视图开发。'],
+      ['rsx_strict!', '严格模式，未知静态 class 直接在编译期报错。'],
       ['rsx_tw!', '启用 Tailwind 4px 间距刻度（gap-4 → 16px）。'],
       ['rsx_fragment!', '返回 Vec<AnyElement>，适合混合类型的多根节点。'],
-      ['rsx_listener!', '包装 cx.listener，支持 notify 变体自动触发重绘。'],
-      ['rsx_expand!', '返回展开后的 Rust 代码字符串，便于调试检查。'],
+      ['rsx_listener!', '包装 cx.listener，支持 notify 简写自动触发重绘。'],
+      ['rsx_expand!', '返回展开后的 Rust 代码字符串，便于调试核对。'],
     ]
   : [
       ['rsx!', 'Default permissive mode for gradual adoption and everyday views.'],
-      ['rsx_strict!', 'Rejects unsupported static classes at compile time.'],
-      ['rsx_tw!', 'Uses Tailwind 4px spacing units (gap-4 → 16px).'],
+      ['rsx_strict!', 'Rejects unknown static utility classes at compile time.'],
+      ['rsx_tw!', 'Enables Tailwind 4px spacing units (gap-4 → 16px).'],
       ['rsx_fragment!', 'Returns Vec<AnyElement> for heterogeneous root nodes.'],
       ['rsx_listener!', 'Wraps cx.listener with an optional notify shorthand.'],
       ['rsx_expand!', 'Returns generated Rust code as a string for inspection.'],
@@ -95,517 +284,746 @@ const macros = zh
 ---
 
 <div class="home-overview not-content">
-  <section class="features" aria-label={zh ? '核心能力' : 'Core capabilities'}>
-    {features.map((feature) => (
-      <article class="feature-card">
-        <div class="feature-icon" aria-hidden="true">
-          {feature.icon === 'code' && (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="16 18 22 12 16 6"></polyline>
-              <polyline points="8 6 2 12 8 18"></polyline>
-            </svg>
-          )}
-          {feature.icon === 'palette' && (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="13.5" cy="6.5" r="0.5" fill="currentColor"></circle>
-              <circle cx="17.5" cy="10.5" r="0.5" fill="currentColor"></circle>
-              <circle cx="8.5" cy="7.5" r="0.5" fill="currentColor"></circle>
-              <circle cx="6.5" cy="12.5" r="0.5" fill="currentColor"></circle>
-              <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
-            </svg>
-          )}
-          {feature.icon === 'terminal' && (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="4 17 10 11 4 5"></polyline>
-              <line x1="12" y1="19" x2="20" y2="19"></line>
-            </svg>
-          )}
+  <!-- Staged Documentation Roadmap -->
+  <section id="roadmap" class="roadmap-section" aria-labelledby="roadmap-heading">
+    <div class="section-header">
+      <div class="section-title-bar">
+        <h2 id="roadmap-heading">
+          {zh ? '文档路线图（按阶段循序阅读）' : 'Documentation Roadmap'}
+        </h2>
+        <div class="roadmap-progress" id="rsx-roadmap-progress" hidden>
+          <span class="progress-text tabular-nums" id="rsx-roadmap-progress-text"></span>
+          <button type="button" class="progress-reset" id="rsx-roadmap-reset">
+            {zh ? '清空记录' : 'Reset'}
+          </button>
         </div>
-        <h2>{feature.title}</h2>
-        <p>{feature.description}</p>
-        <a class="text-link" href={`${base}${feature.href}`}>
-          <span>{feature.link}</span>
-          <Icon name="right-arrow" size=".85rem" />
-        </a>
-      </article>
-    ))}
-  </section>
-
-  <section class="app-example" aria-labelledby="example-title">
-    <div class="example-copy">
-      <span class="section-eyebrow">{zh ? '完整桌面应用示例' : 'Native Desktop Showcase'}</span>
-      <h2 id="example-title">{zh ? '事故响应控制台' : 'Incident Console'}</h2>
+      </div>
       <p>
         {zh
-          ? '内置于仓库的原生 GPUI 多栏桌面应用，完整演示模块化视图拆分、10 万行级虚拟化队列、严重级别筛选、生命周期流转与事件时间线。'
-          : 'A modular native GPUI desktop application included in the repository—demonstrating multi-pane layouts, virtualized queues up to 100k rows, severity filters, lifecycle transitions, and an event timeline.'}
+          ? '按从入门到工程落地的顺序组织：先掌握核心宏语法与样式规则，再深入主题令牌、组件库集成与性能调优。'
+          : 'Structured from first window to production architecture: master core syntax and styling first, then layer in theming, components, and tooling.'}
       </p>
-      <div class="example-tags">
-        <span>uniform_list</span>
-        <span>rsx.toml tokens</span>
-        <span>rsx_listener!</span>
-      </div>
-      <a class="text-link" href={`${base}examples/incident-console/`}>
-        <span>{zh ? '查看架构与运行方式' : 'Explore architecture & source'}</span>
-        <Icon name="right-arrow" size=".9rem" />
-      </a>
     </div>
 
-    <figure class="example-image">
-      <a class="window-frame" href={`${base}examples/incident-console/`}>
-        <div class="window-bar" aria-hidden="true">
-          <span class="dot"></span>
-          <span class="dot"></span>
-          <span class="dot"></span>
-          <span class="window-title">incident_console — GPUI Native</span>
+    <div class="stage-list">
+      {stages.map((stage) => (
+        <div class="stage-box" data-stage-box>
+          <div class="stage-head">
+            <div class="stage-title-row">
+              <span class="stage-code">{stage.code}</span>
+              <h3>{stage.name}</h3>
+              <span class="stage-progress tabular-nums" data-stage-progress hidden></span>
+            </div>
+            <p>{stage.tagline}</p>
+          </div>
+
+          <div class="stage-grid">
+            {stage.items.map((item) => (
+              <a class="guide-card" href={`${base}${item.href}`} data-guide-href={item.href}>
+                <div class="guide-card-top">
+                  <span class="guide-code-group">
+                    <span class="guide-code">{item.code}</span>
+                    <span class="guide-tag">{item.tag}</span>
+                    <span class="guide-read-badge" aria-label={zh ? '已读' : 'Read'}>
+                      ✓ {zh ? '已读' : 'Read'}
+                    </span>
+                  </span>
+                  <span class="guide-arrow" aria-hidden="true">→</span>
+                </div>
+                <h4>{item.title}</h4>
+                <p>{item.description}</p>
+              </a>
+            ))}
+          </div>
         </div>
-        <img
-          src={`${root}incident-console.png`}
-          width="1600"
-          height="1061"
-          loading="lazy"
-          decoding="async"
-          alt={
-            zh
-              ? '事故响应控制台的原生应用截图，展示侧栏、事件队列和详情面板'
-              : 'Native Incident Console application showing navigation, the incident queue, and the detail panel'
-          }
-        />
-      </a>
-      <figcaption>
-        {zh ? 'Incident Console · 原生 GPUI 窗口实拍' : 'Incident Console · Captured from native GPUI window'}
-      </figcaption>
-    </figure>
+      ))}
+    </div>
   </section>
 
-  <div class="reference-sections">
-    <section class="reading-paths" aria-labelledby="find-your-path">
-      <h2 id="find-your-path">{zh ? '文档导览' : 'Explore the docs'}</h2>
-      <nav class="path-list" aria-labelledby="find-your-path">
-        {paths.map((path) => (
-          <a href={`${base}${path.href}`} class="path-row">
-            <span class="path-copy">
-              <strong>{path.title}</strong>
-              <span>{path.description}</span>
-            </span>
-            <Icon name="right-arrow" size=".95rem" />
-          </a>
-        ))}
-      </nav>
-    </section>
+  <!-- Showcase + Macro Quick Reference -->
+  <section class="showcase-split" aria-label={zh ? '示例与宏速查' : 'Showcase and Macro Reference'}>
+    <div class="showcase-card">
+      <div class="card-eyebrow">{zh ? '原生桌面应用实拍' : 'Native Desktop Showcase'}</div>
+      <h3>{zh ? '事故响应控制台（Incident Console）' : 'Incident Console'}</h3>
+      <p>
+        {zh
+          ? '仓库内置的多栏原生 GPUI 应用，演示模块化视图、10 万行级 uniform_list 虚拟队列、主题令牌与事件时间线。'
+          : 'A modular native GPUI application shipped in the repo—demonstrating multi-pane layouts, 100k-row uniform_list virtualization, rsx.toml tokens, and live timelines.'}
+      </p>
 
-    <section class="macro-section" aria-labelledby="choose-a-macro">
-      <h2 id="choose-a-macro">{zh ? '宏速查表' : 'Choose a macro'}</h2>
-      <p class="spacing-note">
+      <div class="showcase-media-wrap">
+        <a class="showcase-media" href={`${base}examples/incident-console/`}>
+          <img
+            src={`${root}incident-console.png`}
+            width="1600"
+            height="1061"
+            loading="lazy"
+            decoding="async"
+            alt={
+              zh
+                ? '事故响应控制台的原生应用截图，展示侧栏、事件队列和详情面板'
+                : 'Native Incident Console application showing navigation, the incident queue, and the detail panel'
+            }
+          />
+        </a>
+        <button
+          type="button"
+          class="showcase-zoom-btn"
+          data-lightbox-src={`${root}incident-console.png`}
+          data-lightbox-alt={
+            zh
+              ? '事故响应控制台原生应用实拍 — 侧栏、虚拟化队列与详情面板'
+              : 'Native Incident Console — navigation, virtualized queue, and detail panel'
+          }
+          aria-label={zh ? '放大查看截图' : 'Zoom screenshot'}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            <line x1="11" y1="8" x2="11" y2="14"></line>
+            <line x1="8" y1="11" x2="14" y2="11"></line>
+          </svg>
+          <span>{zh ? '查看大图' : 'Zoom'}</span>
+        </button>
+      </div>
+
+      <div class="showcase-footer">
+        <div class="tag-row">
+          <span>uniform_list</span>
+          <span>rsx.toml</span>
+          <span>rsx_listener!</span>
+        </div>
+        <a class="inline-link" href={`${base}examples/incident-console/`}>
+          <span>{zh ? '查看架构与源码' : 'Inspect architecture'}</span>
+          <Icon name="right-arrow" size="0.85rem" />
+        </a>
+      </div>
+    </div>
+
+    <div class="macro-card">
+      <div class="card-eyebrow">{zh ? '宏家族速查' : 'Macro Family'}</div>
+      <h3>{zh ? '按场景选择宏入口' : 'Choose the Right Macro'}</h3>
+      <p>
         {zh ? (
           <>
-            默认数值间距按像素计算（<code>gap-4</code> = 4px）；需要 Tailwind 4px 刻度时请使用 <code>rsx_tw!</code> 或在 <code>rsx.toml</code> 中全局启用。
+            默认数值间距按像素计算（<code>gap-4</code> = 4px）；如需 Tailwind 4px 刻度，使用 <code>rsx_tw!</code> 或在 <code>rsx.toml</code> 全局开启。
           </>
         ) : (
           <>
-            Numeric spacing defaults to pixels (<code>gap-4</code> = 4px). Opt into Tailwind’s 4px scale per block with <code>rsx_tw!</code> or per crate via <code>rsx.toml</code>.
+            Numeric spacing defaults to pixels (<code>gap-4</code> = 4px). Opt into Tailwind’s 4px scale with <code>rsx_tw!</code> or globally via <code>rsx.toml</code>.
           </>
         )}
       </p>
+
       <dl class="macro-list">
-        {macros.map(([macro, description]) => (
-          <div class="macro-row">
+        {macros.map(([macro, desc]) => (
+          <div class="macro-item">
             <dt><code>{macro}</code></dt>
-            <dd>{description}</dd>
+            <dd>{desc}</dd>
           </div>
         ))}
       </dl>
-    </section>
-  </div>
 
-  <aside class="native-note">
-    <p>
-      {zh ? (
-        <>
-          <strong>边界提示：</strong>在线 Playground 仅在浏览器中近似展示静态布局；最终渲染、焦点与交互请在原生 GPUI 应用中验证。运行时拼接的动态 <code>class</code> 由紧凑的 <code>StyleRefinement</code> matcher 处理。
-        </>
-      ) : (
-        <>
-          <strong>Good to know:</strong> The browser playground approximates static layout only—verify final rendering, focus, and interactions in a native GPUI build. Runtime dynamic <code>class</code> strings are handled by a compact <code>StyleRefinement</code> matcher.
-        </>
-      )}
-    </p>
-  </aside>
+      <div class="macro-footer">
+        <a class="inline-link" href={`${base}reference/api/`}>
+          <span>{zh ? '查阅完整 API 参考' : 'Open full API reference'}</span>
+          <Icon name="right-arrow" size="0.85rem" />
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Playground Companion Banner -->
+  <section class="playground-banner" aria-labelledby="playground-banner-title">
+    <div class="banner-copy">
+      <div class="banner-eyebrow">
+        {zh ? '在线沙盒 · 无需本地环境' : 'Interactive Sandbox · Zero Setup'}
+      </div>
+      <h3 id="playground-banner-title">
+        {zh
+          ? '在浏览器中实时试写 RSX、调试主题令牌并查看展开后的 Rust'
+          : 'Try RSX live in your browser, test theme tokens, and inspect expanded Rust'}
+      </h3>
+      <p>
+        {zh
+          ? '在线 Playground 运行编译期相同的解析与诊断逻辑，支持一键格式化、JSX 转换和 URL 分享。注意：浏览器预览仅近似展示静态布局，最终渲染请以原生 GPUI 为准。'
+          : 'The browser Playground runs the real RSX parser and diagnostics with one-click formatting, JSX conversion, and URL sharing. Note: browser preview approximates static layout—verify final rendering in native GPUI.'}
+      </p>
+    </div>
+    <a class="banner-cta" href={`${base}playground/`}>
+      <span>{zh ? '打开 Playground →' : 'Open Playground →'}</span>
+    </a>
+  </section>
 </div>
 
 <style>
   .home-overview {
-    margin: 0;
-  }
-
-  /* Feature Cards */
-  .features {
-    display: grid;
-    gap: 1.25rem;
-    padding-block: 2.5rem 3.25rem;
-  }
-
-  .feature-card {
     display: flex;
     flex-direction: column;
-    padding: 1.5rem;
-    border: 1px solid var(--rsx-border);
-    border-radius: 12px;
-    background: var(--rsx-surface);
-    box-shadow: var(--rsx-shadow-sm);
-    transition: border-color 160ms ease, transform 160ms ease, background-color 160ms ease;
+    gap: 3rem;
+    margin-top: 2.75rem;
+    padding-bottom: 1.5rem;
   }
 
-  .feature-card:hover {
-    border-color: color-mix(in srgb, var(--sl-color-accent) 55%, var(--rsx-border));
-    background: var(--rsx-surface-raised);
-    transform: translateY(-2px);
-  }
-
-  .feature-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.4rem;
-    height: 2.4rem;
-    margin-bottom: 1.05rem;
-    border-radius: 8px;
-    background: var(--sl-color-accent-low);
-    color: var(--sl-color-accent);
-  }
-
-  .feature-card h2 {
-    margin: 0 0 0.6rem;
+  /* Section Header */
+  .section-header h2 {
+    margin: 0;
     color: var(--sl-color-white);
-    font-size: 1.05rem;
-    font-weight: 650;
+    font-size: 1.5rem;
+    font-weight: 750;
     letter-spacing: -0.02em;
   }
 
-  .feature-card p {
-    margin: 0;
-    flex: 1;
+  .section-header p {
+    margin: 0.4rem 0 0;
     color: var(--sl-color-gray-2);
-    font-size: 0.9rem;
-    line-height: 1.75;
+    font-size: 0.92rem;
+    line-height: 1.65;
   }
 
-  .text-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    margin-top: 1.15rem;
-    color: var(--sl-color-text-accent);
-    font-size: 0.86rem;
-    font-weight: 600;
-    text-decoration: none;
+  /* Staged Roadmap */
+  .stage-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    margin-top: 1.5rem;
   }
 
-  .text-link:hover {
-    text-decoration: underline;
-    text-underline-offset: 4px;
-  }
-
-  /* Incident Console Showcase */
-  .app-example {
-    display: grid;
-    gap: 2rem;
-    align-items: center;
-    padding: 2rem;
+  .stage-box {
+    padding: 1.35rem 1.5rem;
     border: 1px solid var(--rsx-border);
-    border-radius: 14px;
-    background: var(--rsx-surface);
-    box-shadow: var(--rsx-shadow-md);
+    border-radius: 1rem;
+    background: var(--rsx-surface-soft);
   }
 
-  .section-eyebrow {
-    display: inline-block;
-    margin-bottom: 0.6rem;
+  .stage-head {
+    margin-bottom: 1.05rem;
+  }
+
+  .stage-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.6rem;
+  }
+
+  .stage-code {
     color: var(--sl-color-text-accent);
-    font-size: 0.76rem;
-    font-weight: 650;
-    letter-spacing: 0.05em;
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
   }
 
-  .example-copy h2 {
-    margin: 0 0 0.9rem;
+  .stage-head h3 {
+    margin: 0;
     color: var(--sl-color-white);
-    font-size: 1.75rem;
-    line-height: 1.28;
+    font-size: 1.12rem;
     font-weight: 700;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.015em;
   }
 
-  .example-copy p {
-    max-width: 44ch;
-    margin: 0;
+  .stage-head p {
+    margin: 0.28rem 0 0;
     color: var(--sl-color-gray-2);
-    font-size: 0.94rem;
-    line-height: 1.78;
+    font-size: 0.84rem;
+    line-height: 1.6;
   }
 
-  .example-tags {
+  .stage-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+
+  .guide-card {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-    margin-top: 1.15rem;
-  }
-
-  .example-tags span {
-    padding: 0.22rem 0.58rem;
+    flex-direction: column;
+    padding: 1rem 1.1rem;
     border: 1px solid var(--rsx-border);
-    border-radius: 6px;
-    background: var(--rsx-surface-raised);
-    color: var(--sl-color-gray-1);
-    font: 500 0.74rem/1.4 var(--sl-font-mono);
-  }
-
-  .example-image {
-    min-width: 0;
-    margin: 0;
-  }
-
-  .window-frame {
-    display: block;
-    border: 1px solid var(--rsx-border-strong);
-    border-radius: 10px;
-    overflow: hidden;
-    background: var(--rsx-surface-raised);
+    border-radius: 0.85rem;
+    background: var(--rsx-surface);
     text-decoration: none;
-    box-shadow: var(--rsx-shadow-lg);
-    transition: transform 180ms ease, border-color 180ms ease;
+    transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
   }
 
-  .window-frame:hover {
-    border-color: var(--sl-color-accent);
-    transform: translateY(-2px);
+  .guide-card:hover {
+    border-color: rgba(16, 185, 129, 0.5);
+    box-shadow: var(--rsx-shadow-sm);
   }
 
-  .window-bar {
+  .guide-card-top {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.55rem 0.85rem;
-    border-bottom: 1px solid var(--rsx-border);
-    background: var(--rsx-surface-raised);
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.55rem;
   }
 
-  .window-bar .dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--sl-color-gray-4);
+  .guide-code-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
   }
 
-  .window-title {
-    margin-inline-start: 0.5rem;
+  .guide-code {
+    color: var(--sl-color-text-accent);
+    font-family: var(--sl-font-mono);
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+
+  .guide-tag {
+    padding: 0.08rem 0.42rem;
+    border-radius: 0.35rem;
+    background: rgba(16, 185, 129, 0.12);
+    color: var(--sl-color-text-accent);
+    font-size: 0.68rem;
+    font-weight: 600;
+  }
+
+  .guide-arrow {
     color: var(--sl-color-gray-3);
-    font: 500 0.7rem/1 var(--sl-font-mono);
+    font-size: 0.82rem;
+    transition: transform 140ms ease, color 140ms ease;
   }
 
-  .example-image img {
+  .guide-card:hover .guide-arrow {
+    color: var(--sl-color-text-accent);
+    transform: translateX(2px);
+  }
+
+  .guide-card h4 {
+    margin: 0;
+    color: var(--sl-color-white);
+    font-size: 0.98rem;
+    font-weight: 700;
+    line-height: 1.35;
+    transition: color 140ms ease;
+  }
+
+  .guide-card:hover h4 {
+    color: var(--sl-color-text-accent);
+  }
+
+  .guide-card p {
+    margin: 0.35rem 0 0;
+    color: var(--sl-color-gray-2);
+    font-size: 0.82rem;
+    line-height: 1.6;
+  }
+
+  /* Showcase & Macro Split */
+  .showcase-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 1.25rem;
+    align-items: stretch;
+  }
+
+  .showcase-card,
+  .macro-card {
+    display: flex;
+    flex-direction: column;
+    padding: 1.4rem 1.5rem;
+    border: 1px solid var(--rsx-border);
+    border-radius: 1rem;
+    background: var(--rsx-surface);
+  }
+
+  .card-eyebrow {
+    color: var(--sl-color-text-accent);
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .showcase-card h3,
+  .macro-card h3 {
+    margin: 0.35rem 0 0;
+    color: var(--sl-color-white);
+    font-size: 1.2rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+  }
+
+  .showcase-card > p,
+  .macro-card > p {
+    margin: 0.45rem 0 0;
+    color: var(--sl-color-gray-2);
+    font-size: 0.86rem;
+    line-height: 1.65;
+  }
+
+  .macro-card > p code {
+    padding: 0.08rem 0.35rem;
+    border-radius: 5px;
+    background: var(--rsx-code-bg);
+    color: var(--rsx-code-text);
+    font-family: var(--sl-font-mono);
+    font-size: 0.82em;
+  }
+
+  .showcase-media {
+    display: block;
+    margin-top: 1.1rem;
+    border: 1px solid var(--rsx-border);
+    border-radius: 0.75rem;
+    overflow: hidden;
+    background: var(--sl-color-bg);
+    transition: border-color 150ms ease;
+  }
+
+  .showcase-media:hover {
+    border-color: rgba(16, 185, 129, 0.5);
+  }
+
+  .showcase-media img {
     display: block;
     width: 100%;
     height: auto;
   }
 
-  .example-image figcaption {
-    margin-top: 0.7rem;
-    color: var(--sl-color-gray-3);
-    font-size: 0.76rem;
-    text-align: right;
-  }
-
-  /* Docs Navigation & Macro Cheat Sheet */
-  .reference-sections {
-    display: grid;
-    gap: 2.5rem;
-    padding-block: 3.5rem 2.75rem;
-  }
-
-  .reference-sections h2 {
-    margin: 0 0 1.2rem;
-    color: var(--sl-color-white);
-    font-size: 1.3rem;
-    font-weight: 700;
-    letter-spacing: -0.025em;
-  }
-
-  .path-list {
-    display: grid;
-    gap: 0.65rem;
-  }
-
-  .path-row {
+  .showcase-footer {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 1rem;
-    padding: 0.95rem 1.1rem;
-    border: 1px solid var(--rsx-border);
-    border-radius: 10px;
-    background: var(--rsx-surface);
-    color: var(--sl-color-gray-1);
-    text-decoration: none;
-    transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: auto;
+    padding-top: 1rem;
   }
 
-  .path-row:hover {
-    border-color: var(--sl-color-accent);
+  .tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .tag-row span {
+    padding: 0.16rem 0.5rem;
+    border: 1px solid var(--rsx-border);
+    border-radius: 0.4rem;
     background: var(--rsx-surface-raised);
-    transform: translateX(2px);
-  }
-
-  .path-copy {
-    display: grid;
-    gap: 0.2rem;
-    flex: 1;
-    min-width: 0;
-  }
-
-  .path-copy strong {
-    color: var(--sl-color-white);
-    font-size: 0.94rem;
-    font-weight: 600;
-  }
-
-  .path-copy > span {
     color: var(--sl-color-gray-2);
-    font-size: 0.84rem;
-    line-height: 1.6;
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
   }
 
-  .path-row svg {
-    flex-shrink: 0;
-    color: var(--sl-color-gray-3);
-    transition: color 140ms ease;
-  }
-
-  .path-row:hover svg,
-  .path-row:hover strong {
+  .inline-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
     color: var(--sl-color-text-accent);
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-decoration: none;
   }
 
-  .spacing-note {
-    margin: 0 0 1rem;
-    color: var(--sl-color-gray-2);
-    font-size: 0.88rem;
-    line-height: 1.7;
+  .inline-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
-  .spacing-note code {
-    padding: 0.1em 0.35em;
-    border: 1px solid var(--rsx-border);
-    border-radius: 4px;
-    background: var(--rsx-code-bg);
-    color: var(--sl-color-white);
-    font-size: 0.82rem;
-  }
-
+  /* Macro List */
   .macro-list {
-    margin: 0;
-    border: 1px solid var(--rsx-border);
-    border-radius: 10px;
-    background: var(--rsx-surface);
-    overflow: hidden;
+    margin: 1rem 0 0;
+    border-top: 1px solid var(--rsx-border);
   }
 
-  .macro-row {
+  .macro-item {
     display: grid;
-    grid-template-columns: 9.2rem 1fr;
+    grid-template-columns: 7.4rem minmax(0, 1fr);
     gap: 0.75rem;
     align-items: baseline;
-    padding: 0.8rem 1rem;
+    padding: 0.68rem 0;
     border-bottom: 1px solid var(--rsx-border);
   }
 
-  .macro-row:last-child {
-    border-bottom: 0;
-  }
-
-  .macro-row dt {
+  .macro-item dt {
     margin: 0;
   }
 
-  .macro-row dt code {
+  .macro-item dt code {
     color: var(--sl-color-text-accent);
-    font: 600 0.83rem/1.4 var(--sl-font-mono);
+    font-family: var(--sl-font-mono);
+    font-size: 0.82rem;
+    font-weight: 650;
   }
 
-  .macro-row dd {
+  .macro-item dd {
     margin: 0;
     color: var(--sl-color-gray-2);
-    font-size: 0.85rem;
-    line-height: 1.6;
+    font-size: 0.82rem;
+    line-height: 1.55;
   }
 
-  /* Footer Note */
-  .native-note {
-    padding: 1.15rem 1.3rem;
-    margin-bottom: 2rem;
-    border: 1px solid var(--rsx-border);
-    border-radius: 10px;
-    background: var(--rsx-surface-raised);
+  .macro-footer {
+    margin-top: auto;
+    padding-top: 1rem;
+  }
+
+  /* Warm Amber Companion Banner */
+  .playground-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    padding: 1.45rem 1.65rem;
+    border: 1px solid var(--rsx-amber-border);
+    border-radius: 1rem;
+    background: var(--rsx-amber-bg);
+  }
+
+  .banner-copy {
+    flex: 1 1 28rem;
+    min-width: 0;
+  }
+
+  .banner-eyebrow {
+    color: var(--rsx-amber);
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .banner-copy h3 {
+    margin: 0.3rem 0 0;
+    color: var(--sl-color-white);
+    font-size: 1.12rem;
+    font-weight: 750;
+    line-height: 1.35;
+  }
+
+  .banner-copy p {
+    margin: 0.4rem 0 0;
     color: var(--sl-color-gray-2);
     font-size: 0.84rem;
-    line-height: 1.75;
+    line-height: 1.65;
   }
 
-  .native-note p {
-    margin: 0;
-  }
-
-  .native-note strong {
+  .banner-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    padding: 0.68rem 1.25rem;
+    border-radius: 0.75rem;
+    background: #d97706;
+    color: #ffffff;
+    font-size: 0.88rem;
     font-weight: 600;
-    color: var(--sl-color-white);
+    text-decoration: none;
+    transition: background-color 140ms ease;
   }
 
-  .native-note code {
-    padding: 0.08em 0.32em;
-    border-radius: 4px;
-    background: var(--rsx-code-bg);
-    color: var(--sl-color-white);
-    font-size: 0.8rem;
+  .banner-cta:hover {
+    background: #f59e0b;
   }
 
-  @media (min-width: 54rem) {
-    .features {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 1.5rem;
-    }
-
-    .app-example {
-      grid-template-columns: 0.85fr 1.15fr;
-      gap: 2.5rem;
-      padding: 2.5rem;
-    }
-
-    .reference-sections {
-      grid-template-columns: 1fr 1fr;
-      gap: 3rem;
+  @media (max-width: 60rem) {
+    .showcase-split {
+      grid-template-columns: 1fr;
     }
   }
 
-  @media (max-width: 38rem) {
-    .features {
-      padding-block: 2rem 2.25rem;
+  @media (max-width: 44rem) {
+    .stage-box {
+      padding: 1.1rem;
     }
 
-    .app-example {
-      padding: 1.25rem;
+    .stage-grid {
+      grid-template-columns: 1fr;
     }
 
-    .example-copy h2 {
-      font-size: 1.45rem;
-    }
-
-    .reference-sections {
-      padding-block: 2.5rem 2rem;
-    }
-
-    .macro-row {
+    .macro-item {
       grid-template-columns: 1fr;
       gap: 0.25rem;
     }
+
+    .playground-banner {
+      padding: 1.2rem;
+    }
+
+    .banner-cta {
+      width: 100%;
+    }
+  }
+
+  /* Local Reading Progress & Lightbox Trigger */
+  .section-title-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .roadmap-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.3rem 0.65rem;
+    border: 1px solid rgba(16, 185, 129, 0.28);
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.08);
+    font-size: 0.76rem;
+  }
+
+  .roadmap-progress[hidden] {
+    display: none;
+  }
+
+  .progress-text {
+    color: var(--sl-color-text-accent);
+    font-weight: 600;
+  }
+
+  .progress-reset {
+    cursor: pointer;
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    font: 500 0.74rem/1.2 var(--sl-font);
+    padding: 0;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .progress-reset:hover {
+    color: var(--sl-color-white);
+  }
+
+  .stage-progress {
+    margin-inline-start: auto;
+    padding: 0.14rem 0.5rem;
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--sl-color-text-accent);
+    font-family: var(--sl-font-mono);
+    font-size: 0.7rem;
+    font-weight: 650;
+  }
+
+  .stage-progress[hidden] {
+    display: none;
+  }
+
+  .guide-read-badge {
+    display: none;
+    padding: 0.1rem 0.42rem;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.16);
+    color: var(--sl-color-text-accent);
+    font-size: 0.68rem;
+    font-weight: 650;
+  }
+
+  .guide-card.is-read {
+    border-color: rgba(16, 185, 129, 0.32);
+  }
+
+  .guide-card.is-read .guide-read-badge {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .showcase-media-wrap {
+    position: relative;
+    margin-top: 1.1rem;
+  }
+
+  .showcase-media-wrap .showcase-media {
+    margin-top: 0;
+  }
+
+  .showcase-zoom-btn {
+    position: absolute;
+    right: 0.65rem;
+    bottom: 0.65rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.32rem 0.62rem;
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    border-radius: 0.5rem;
+    background: rgba(11, 16, 23, 0.82);
+    color: #f8fafc;
+    font: 600 0.72rem/1.2 var(--sl-font);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .showcase-zoom-btn:hover {
+    border-color: #10b981;
+    background: rgba(16, 185, 129, 0.25);
   }
 </style>
+
+<script>
+  const READ_KEY = 'gpui-rsx-read-pages';
+  const isZh = document.documentElement.lang.toLowerCase().startsWith('zh');
+  const progressBox = document.getElementById('rsx-roadmap-progress');
+  const progressText = document.getElementById('rsx-roadmap-progress-text');
+  const resetBtn = document.getElementById('rsx-roadmap-reset');
+  const stageBoxes = document.querySelectorAll<HTMLElement>('[data-stage-box]');
+  const guideCards = document.querySelectorAll<HTMLAnchorElement>('[data-guide-href]');
+
+  const readSet = () => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(READ_KEY) || '[]');
+      return new Set<string>(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      return new Set<string>();
+    }
+  };
+
+  const renderProgress = () => {
+    const visited = readSet();
+    let totalRead = 0;
+
+    guideCards.forEach((card) => {
+      const href = card.dataset.guideHref || '';
+      const isRead = visited.has(href);
+      card.classList.toggle('is-read', isRead);
+      if (isRead) totalRead += 1;
+    });
+
+    stageBoxes.forEach((box) => {
+      const cards = box.querySelectorAll<HTMLAnchorElement>('[data-guide-href]');
+      const badge = box.querySelector<HTMLElement>('[data-stage-progress]');
+      if (!badge) return;
+      let count = 0;
+      cards.forEach((card) => {
+        if (card.classList.contains('is-read')) count += 1;
+      });
+      badge.hidden = count === 0;
+      badge.textContent = `${count} / ${cards.length}`;
+    });
+
+    if (progressBox && progressText) {
+      progressBox.hidden = totalRead === 0;
+      progressText.textContent = isZh
+        ? `已读 ${totalRead} / ${guideCards.length} 篇`
+        : `${totalRead} / ${guideCards.length} read`;
+    }
+  };
+
+  resetBtn?.addEventListener('click', () => {
+    try {
+      localStorage.removeItem(READ_KEY);
+    } catch {}
+    renderProgress();
+  });
+
+  renderProgress();
+</script>

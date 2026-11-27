@@ -4,16 +4,25 @@ const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
 
 <a class="rsx-brand" href={siteTitleHref}>
   <span class="rsx-mark" aria-hidden="true">
-    <svg viewBox="0 0 32 32" width="28" height="28">
-      <rect width="32" height="32" rx="9" fill="currentColor" />
-      <path
-        d="m11.5 10-6 6 6 6m9-12 6 6-6 6M18 8l-4 16"
-        fill="none"
-        stroke="var(--rsx-brand-ink)"
-        stroke-width="2.3"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="28" height="28" fill="none">
+      <defs>
+        <linearGradient id="nav-rsx-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#0f172a" />
+          <stop offset="100%" stop-color="#070b12" />
+        </linearGradient>
+        <linearGradient id="nav-rsx-ring" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#34d399" />
+          <stop offset="55%" stop-color="#10b981" />
+          <stop offset="100%" stop-color="#38bdf8" />
+        </linearGradient>
+        <linearGradient id="nav-rsx-glyph" x1="14" y1="44" x2="50" y2="20" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#34d399" />
+          <stop offset="100%" stop-color="#38bdf8" />
+        </linearGradient>
+      </defs>
+      <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#nav-rsx-bg)" stroke="url(#nav-rsx-ring)" stroke-width="3" />
+      <path d="m22.5 21-10.5 11 10.5 11m19-22 10.5 11-10.5 11" stroke="url(#nav-rsx-glyph)" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="m36 16-8 32" stroke="#ecfdf5" stroke-width="3.8" stroke-linecap="round" />
     </svg>
   </span>
   <span class="rsx-wordmark" translate="no">{siteTitle}</span>
@@ -26,7 +35,6 @@ const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
     align-items: center;
     gap: 0.6rem;
     min-width: 0;
-    color: var(--rsx-action);
     text-decoration: none;
     white-space: nowrap;
   }
@@ -45,18 +53,18 @@ const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
 
   .rsx-wordmark {
     color: var(--sl-color-white);
-    font-size: 1.02rem;
+    font-size: 1rem;
     font-weight: 750;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.025em;
   }
 
   .version {
-    border: 1px solid var(--rsx-border-strong);
+    border: 1px solid rgba(16, 185, 129, 0.28);
     border-radius: 999px;
-    padding: 0.1rem 0.5rem;
-    background: var(--rsx-surface-raised);
-    color: var(--sl-color-gray-2);
-    font: 500 0.68rem/1.45 var(--sl-font-mono);
+    padding: 0.08rem 0.48rem;
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--sl-color-text-accent);
+    font: 600 0.68rem/1.45 var(--sl-font-mono);
   }
 
   @media (max-width: 24rem) {

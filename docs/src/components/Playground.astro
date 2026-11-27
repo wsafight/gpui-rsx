@@ -8,8 +8,17 @@ const text = zh ? {
   strict: '严格诊断',
   tailwind: 'Tailwind 刻度 (4px)',
   format: '格式化 RSX',
+  formatted: '✓ 已格式化',
   convert: '转换 JSX / TSX',
+  reset: '重置模板',
   share: '复制分享链接',
+  shareCopied: '✓ 已复制',
+  copyRust: '复制 Rust',
+  rustCopied: '✓ 已复制',
+  previewLight: '浅色画布',
+  previewDark: '深色画布',
+  previewFull: '宽屏',
+  previewCompact: '紧凑 420px',
   source: '源代码',
   hint: '直接编辑 RSX，或粘贴 JSX 后点击转换',
   expansion: 'Rust 展开结果',
@@ -51,8 +60,17 @@ const text = zh ? {
   strict: 'Strict diagnostics',
   tailwind: 'Tailwind scale (4px)',
   format: 'Format RSX',
+  formatted: '✓ Formatted',
   convert: 'Convert JSX / TSX',
+  reset: 'Reset preset',
   share: 'Copy share link',
+  shareCopied: '✓ Copied',
+  copyRust: 'Copy Rust',
+  rustCopied: '✓ Copied',
+  previewLight: 'Light canvas',
+  previewDark: 'Dark canvas',
+  previewFull: 'Full',
+  previewCompact: '420px',
   source: 'Source',
   hint: 'Edit RSX directly, or paste JSX and click Convert',
   expansion: 'Expanded Rust',
@@ -181,8 +199,9 @@ const presets = [
         <label><input id="rsx-tailwind" type="checkbox" /> {text.tailwind}</label>
       </div>
       <div class="actions">
-        <button id="rsx-format" type="button">{text.format}</button>
+        <button id="rsx-format" type="button" title="Ctrl/Cmd + S">{text.format}</button>
         <button id="rsx-convert" type="button">{text.convert}</button>
+        <button id="rsx-reset" type="button">{text.reset}</button>
         <button id="rsx-share" class="share-button" type="button">{text.share}</button>
       </div>
     </div>
@@ -191,7 +210,10 @@ const presets = [
       <div class="editor-panel">
         <div class="editor-heading">
           <label for="rsx-source">{text.source}<span>RSX</span></label>
-          <span class="editor-hint">{text.hint}</span>
+          <div class="editor-meta">
+            <span id="rsx-cursor" class="cursor-pos" aria-hidden="true">Ln 1, Col 1</span>
+            <span class="editor-hint">{text.hint}</span>
+          </div>
         </div>
         <textarea
           id="rsx-source"
@@ -205,9 +227,25 @@ const presets = [
       <section class="preview-panel">
         <div class="panel-heading">
           <h2>{text.preview}</h2>
-          <span class="live-indicator">{zh ? '实时预览' : 'Live preview'}</span>
+          <div class="preview-controls">
+            <div class="segmented" role="group" aria-label={zh ? '预览宽度' : 'Preview width'}>
+              <button type="button" class="seg-btn is-active" data-preview-width="full">{text.previewFull}</button>
+              <button type="button" class="seg-btn" data-preview-width="compact">{text.previewCompact}</button>
+            </div>
+            <button
+              id="rsx-preview-canvas"
+              type="button"
+              class="canvas-toggle"
+              data-canvas="light"
+              aria-pressed="false"
+            >
+              {text.previewDark}
+            </button>
+          </div>
         </div>
-        <iframe id="rsx-preview" title={text.preview} sandbox=""></iframe>
+        <div class="preview-viewport" data-width="full">
+          <iframe id="rsx-preview" title={text.preview} sandbox=""></iframe>
+        </div>
         <p class="preview-note">{text.previewNote}</p>
       </section>
     </div>
@@ -234,7 +272,10 @@ const presets = [
   <details class="expansion-panel" open>
     <summary>
       <span>{text.expansion}</span>
-      <span class="language-label">RUST</span>
+      <span class="expansion-actions">
+        <span class="language-label">RUST</span>
+        <button id="rsx-copy-expansion" type="button" class="copy-rust-btn">{text.copyRust}</button>
+      </span>
     </summary>
     <pre tabindex="0" aria-label={text.expansion}><code id="rsx-expansion"></code></pre>
   </details>
@@ -266,6 +307,109 @@ const presets = [
   const previewNoteCount = document.querySelector<HTMLElement>('#rsx-preview-note-count')!;
   const previewNoteList = document.querySelector<HTMLUListElement>('#rsx-preview-note-list')!;
   const presetButtons = document.querySelectorAll<HTMLButtonElement>('[data-preset-id]');
+  const cursorPos = document.querySelector<HTMLElement>('#rsx-cursor')!;
+  const previewViewport = document.querySelector<HTMLElement>('.preview-viewport')!;
+  const previewWidthButtons = document.querySelectorAll<HTMLButtonElement>('[data-preview-width]');
+  const previewCanvasBtn = document.querySelector<HTMLButtonElement>('#rsx-preview-canvas')!;
+  const formatBtn = document.querySelector<HTMLButtonElement>('#rsx-format')!;
+  const resetBtn = document.querySelector<HTMLButtonElement>('#rsx-reset')!;
+  const shareBtn = document.querySelector<HTMLButtonElement>('#rsx-share')!;
+  const copyRustBtn = document.querySelector<HTMLButtonElement>('#rsx-copy-expansion')!;
+
+  let activePresetId = presets[0]?.id ?? 'card';
+  let previewCanvas: 'light' | 'dark' = 'light';
+  let lastPreviewMarkup = '';
+
+  const flashButton = (button: HTMLButtonElement, tempText: string, originalText: string) => {
+    button.textContent = tempText;
+    button.classList.add('is-flash');
+    clearTimeout(Number(button.dataset.flashTimer || '0'));
+    const id = window.setTimeout(() => {
+      button.textContent = originalText;
+      button.classList.remove('is-flash');
+    }, 1500);
+    button.dataset.flashTimer = String(id);
+  };
+
+  const updateCursor = () => {
+    const pos = source.selectionStart ?? 0;
+    const before = source.value.slice(0, pos);
+    const lines = before.split('\n');
+    const line = lines.length;
+    const col = lines[lines.length - 1].length + 1;
+    cursorPos.textContent = `Ln ${line}, Col ${col}`;
+  };
+
+  const renderPreviewFrame = (markup: string) => {
+    lastPreviewMarkup = markup;
+    const isDark = previewCanvas === 'dark';
+    const stageBg = isDark ? '#0b1017' : '#f5f6f8';
+    const stageDot = isDark ? '#1e293b' : '#d4d8df';
+    const stageColor = isDark ? '#e2e8f0' : '#27272a';
+    const placeholderBg = isDark ? '#1e293b' : '#f1f5f9';
+    const placeholderText = isDark ? '#94a3b8' : '#475569';
+    const placeholderBorder = isDark ? '#475569' : '#94a3b8';
+    preview.srcdoc = `<!doctype html><html lang="${messages.previewLang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+      :root{color-scheme:${isDark ? 'dark' : 'light'}}*{box-sizing:border-box}body{margin:0;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;color:${stageColor};background:${stageBg}}
+      .preview-stage{min-height:100vh;display:grid;place-items:center;gap:16px;padding:28px;background-image:radial-gradient(${stageDot} .85px,transparent .85px);background-size:16px 16px}
+      .rsx-placeholder{display:inline-block;padding:3px 7px;border:1px dashed ${placeholderBorder};border-radius:5px;background:${placeholderBg};color:${placeholderText};font:11px/1.6 ui-monospace,monospace}
+      pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+      @media(max-width:360px){.preview-stage{padding:16px}}
+      </style></head><body><main class="preview-stage">${markup}</main></body></html>`;
+  };
+
+  const bindIndentEditor = (textarea: HTMLTextAreaElement, onSave?: () => void) => {
+    textarea.addEventListener('keydown', (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's' && onSave) {
+        event.preventDefault();
+        onSave();
+        return;
+      }
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const value = textarea.value;
+        if (event.shiftKey) {
+          const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+          const selected = value.slice(lineStart, end);
+          const unindented = selected.replace(/^( {1,4}|\t)/gm, '');
+          const removedBeforeStart = value.slice(lineStart, start).match(/^( {1,4}|\t)/)?.[0].length ?? 0;
+          textarea.value = value.slice(0, lineStart) + unindented + value.slice(end);
+          textarea.setSelectionRange(
+            Math.max(lineStart, start - removedBeforeStart),
+            lineStart + unindented.length,
+          );
+        } else if (start === end) {
+          textarea.value = value.slice(0, start) + '    ' + value.slice(end);
+          textarea.setSelectionRange(start + 4, start + 4);
+        } else {
+          const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+          const selected = value.slice(lineStart, end);
+          const indented = selected.replace(/^/gm, '    ');
+          textarea.value = value.slice(0, lineStart) + indented + value.slice(end);
+          textarea.setSelectionRange(start + 4, lineStart + indented.length);
+        }
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      } else if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const value = textarea.value;
+        const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+        const currentLine = value.slice(lineStart, start);
+        const indentMatch = currentLine.match(/^[ \t]*/);
+        const baseIndent = indentMatch ? indentMatch[0] : '';
+        const trimmed = currentLine.trimEnd();
+        const extra = (trimmed.endsWith('{') || (trimmed.endsWith('>') && !trimmed.endsWith('/>') && !trimmed.startsWith('</'))) ? '    ' : '';
+        event.preventDefault();
+        const insertion = `\n${baseIndent}${extra}`;
+        textarea.value = value.slice(0, start) + insertion + value.slice(end);
+        const nextPos = start + insertion.length;
+        textarea.setSelectionRange(nextPos, nextPos);
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+  };
 
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   const worker = new Worker(`${base}/playground/worker.js`, { type: 'module' });
@@ -329,7 +473,13 @@ const presets = [
   worker.onmessage = ({ data }) => {
     if (data.id !== sequence) return;
     if (data.error) { setStatus(data.error, 'error'); return; }
-    if (data.operation === 'format') { source.value = data.result; request(); return; }
+    if (data.operation === 'format') {
+      source.value = data.result;
+      updateCursor();
+      flashButton(formatBtn, messages.formatted, messages.format);
+      request();
+      return;
+    }
     if (data.operation === 'convert') {
       if (data.result.Err) { setStatus(data.result.Err, 'error'); return; }
       const converted = data.result.Ok.rsx as string;
@@ -373,13 +523,7 @@ const presets = [
         'unknown syntax': messages.unknown,
       } as Record<string, string>)[label] ?? label.replace(/^component: /, `${messages.component} · `);
     }
-    preview.srcdoc = `<!doctype html><html lang="${messages.previewLang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
-      :root{color-scheme:light}*{box-sizing:border-box}body{margin:0;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;color:#27272a;background:#f5f6f8}
-      .preview-stage{min-height:100vh;display:grid;place-items:center;gap:16px;padding:28px;background-image:radial-gradient(#d4d8df .8px,transparent .8px);background-size:16px 16px}
-      .rsx-placeholder{display:inline-block;padding:3px 7px;border:1px dashed #94a3b8;border-radius:5px;background:#f1f5f9;color:#475569;font:11px/1.6 ui-monospace,monospace}
-      pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
-      @media(max-width:360px){.preview-stage{padding:16px}}
-      </style></head><body><main class="preview-stage">${template.innerHTML}</main></body></html>`;
+    renderPreviewFrame(template.innerHTML);
     const themeNotes: Diagnostic[] = (result.theme_diagnostics ?? []).map((message: string) => ({
       start: 0,
       end: 0,
@@ -398,26 +542,37 @@ const presets = [
 
   worker.onerror = () => { setStatus(messages.failed, 'error'); };
 
+  const applyPreset = (presetId: string) => {
+    const preset = presets.find((item) => item.id === presetId);
+    if (!preset) return;
+    activePresetId = preset.id;
+    presetButtons.forEach((el) => el.classList.toggle('is-active', el.dataset.presetId === preset.id));
+    source.value = preset.source;
+    theme.value = preset.theme;
+    tailwind.checked = preset.tailwind;
+    conversionNotes = [];
+    if (preset.theme) {
+      theme.closest('details')!.open = true;
+    }
+    updateCursor();
+    request();
+  };
+
   presetButtons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const preset = presets.find((item) => item.id === btn.dataset.presetId);
-      if (!preset) return;
-      presetButtons.forEach((el) => el.classList.toggle('is-active', el === btn));
-      source.value = preset.source;
-      theme.value = preset.theme;
-      tailwind.checked = preset.tailwind;
-      conversionNotes = [];
-      if (preset.theme) {
-        theme.closest('details')!.open = true;
-      }
-      request();
-    });
+    btn.addEventListener('click', () => applyPreset(btn.dataset.presetId || 'card'));
   });
 
+  bindIndentEditor(source, () => request('format'));
+  bindIndentEditor(theme);
+
+  source.addEventListener('keyup', updateCursor);
+  source.addEventListener('click', updateCursor);
+  source.addEventListener('focus', updateCursor);
   source.addEventListener('input', () => {
     ++sequence;
     conversionNotes = [];
     presetButtons.forEach((el) => el.classList.remove('is-active'));
+    updateCursor();
     clearTimeout(timer);
     setStatus(messages.checking, 'checking');
     timer = setTimeout(() => request(), 200);
@@ -431,10 +586,43 @@ const presets = [
 
   strict.addEventListener('change', () => request());
   tailwind.addEventListener('change', () => request());
-  document.querySelector('#rsx-format')!.addEventListener('click', () => request('format'));
+  formatBtn.addEventListener('click', () => request('format'));
   document.querySelector('#rsx-convert')!.addEventListener('click', () => request('convert'));
+  resetBtn.addEventListener('click', () => applyPreset(activePresetId));
 
-  document.querySelector('#rsx-share')!.addEventListener('click', async () => {
+  previewWidthButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const widthMode = btn.dataset.previewWidth === 'compact' ? 'compact' : 'full';
+      previewViewport.dataset.width = widthMode;
+      previewWidthButtons.forEach((el) => el.classList.toggle('is-active', el === btn));
+    });
+  });
+
+  previewCanvasBtn.addEventListener('click', () => {
+    previewCanvas = previewCanvas === 'light' ? 'dark' : 'light';
+    const isDark = previewCanvas === 'dark';
+    previewCanvasBtn.dataset.canvas = previewCanvas;
+    previewCanvasBtn.setAttribute('aria-pressed', String(isDark));
+    previewCanvasBtn.textContent = isDark ? messages.previewLight : messages.previewDark;
+    if (lastPreviewMarkup) {
+      renderPreviewFrame(lastPreviewMarkup);
+    }
+  });
+
+  copyRustBtn.addEventListener('click', async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const code = expansion.textContent ?? '';
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      flashButton(copyRustBtn, messages.rustCopied, messages.copyRust);
+    } catch {
+      // Ignore clipboard failures in restricted contexts
+    }
+  });
+
+  shareBtn.addEventListener('click', async () => {
     const encoded = btoa(
       Array.from(
         new TextEncoder().encode(JSON.stringify({
@@ -453,6 +641,7 @@ const presets = [
     try {
       await navigator.clipboard.writeText(url.href);
       setStatus(messages.copied);
+      flashButton(shareBtn, messages.shareCopied, messages.share);
     } catch {
       setStatus(messages.address);
     }
@@ -479,6 +668,7 @@ const presets = [
     }
   }
 
+  updateCursor();
   request();
 </script>
 
@@ -511,7 +701,7 @@ const presets = [
 
   .preset-chip {
     cursor: pointer;
-    padding: 0.36rem 0.78rem;
+    padding: 0.36rem 0.82rem;
     min-height: 2rem;
     border: 1px solid var(--rsx-border);
     border-radius: 999px;
@@ -522,14 +712,14 @@ const presets = [
   }
 
   .preset-chip:hover {
-    border-color: var(--sl-color-accent);
+    border-color: rgba(16, 185, 129, 0.5);
     color: var(--sl-color-white);
   }
 
   .preset-chip.is-active {
-    border-color: var(--sl-color-accent);
-    background: var(--sl-color-accent-low);
-    color: var(--sl-color-accent-high);
+    border-color: rgba(16, 185, 129, 0.38);
+    background: rgba(16, 185, 129, 0.14);
+    color: var(--sl-color-text-accent);
     font-weight: 600;
   }
 
@@ -537,10 +727,9 @@ const presets = [
   .expansion-panel,
   .diagnostics-panel {
     border: 1px solid var(--rsx-border);
-    border-radius: 12px;
+    border-radius: 1rem;
     overflow: hidden;
     background: var(--rsx-surface);
-    box-shadow: var(--rsx-shadow-sm);
   }
 
   .toolbar {
@@ -612,6 +801,19 @@ const presets = [
     border-color: var(--rsx-action-hover);
   }
 
+  .actions button.is-flash,
+  .copy-rust-btn.is-flash {
+    border-color: var(--sl-color-accent);
+    background: rgba(16, 185, 129, 0.16);
+    color: var(--sl-color-text-accent);
+  }
+
+  .actions .share-button.is-flash {
+    background: #047857;
+    border-color: #047857;
+    color: #ffffff;
+  }
+
   .workspace {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -654,6 +856,24 @@ const presets = [
     background: var(--sl-color-accent-low);
     color: var(--sl-color-accent-high);
     font: 600 0.66rem/1.4 var(--sl-font-mono);
+  }
+
+  .editor-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-width: 0;
+  }
+
+  .cursor-pos {
+    padding: 0.12rem 0.45rem;
+    border: 1px solid var(--rsx-border);
+    border-radius: 5px;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-gray-2);
+    font: 500 0.7rem/1.35 var(--sl-font-mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .editor-hint {
@@ -767,6 +987,86 @@ const presets = [
     color: var(--sl-color-gray-1);
   }
 
+  .preview-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+
+  .segmented {
+    display: inline-flex;
+    border: 1px solid var(--rsx-border);
+    border-radius: 7px;
+    overflow: hidden;
+    background: var(--sl-color-bg);
+  }
+
+  .seg-btn {
+    cursor: pointer;
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    padding: 0.24rem 0.56rem;
+    font: 550 0.72rem/1.3 var(--sl-font);
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .seg-btn + .seg-btn {
+    border-inline-start: 1px solid var(--rsx-border);
+  }
+
+  .seg-btn:hover {
+    color: var(--sl-color-white);
+  }
+
+  .seg-btn.is-active {
+    background: rgba(16, 185, 129, 0.16);
+    color: var(--sl-color-text-accent);
+  }
+
+  .canvas-toggle,
+  .copy-rust-btn {
+    cursor: pointer;
+    border: 1px solid var(--rsx-border);
+    border-radius: 7px;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-gray-2);
+    padding: 0.24rem 0.6rem;
+    font: 550 0.72rem/1.3 var(--sl-font);
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  }
+
+  .canvas-toggle:hover,
+  .copy-rust-btn:hover {
+    border-color: rgba(16, 185, 129, 0.5);
+    color: var(--sl-color-white);
+  }
+
+  .canvas-toggle[aria-pressed='true'] {
+    border-color: rgba(16, 185, 129, 0.4);
+    background: rgba(16, 185, 129, 0.14);
+    color: var(--sl-color-text-accent);
+  }
+
+  .preview-viewport {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    background: var(--sl-color-bg);
+    transition: padding 160ms ease;
+  }
+
+  .preview-viewport[data-width='compact'] {
+    padding: 0.85rem;
+  }
+
+  .preview-viewport[data-width='compact'] iframe {
+    max-width: 420px;
+    border: 1px solid var(--rsx-border-strong);
+    border-radius: 0.75rem;
+  }
+
   iframe {
     display: block;
     width: 100%;
@@ -853,8 +1153,11 @@ const presets = [
     display: none;
   }
 
-  .expansion-panel .language-label {
+  .expansion-actions {
     margin-inline-start: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
   }
 
   .expansion-panel[open] summary {

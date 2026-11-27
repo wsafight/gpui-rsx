@@ -1,7 +1,10 @@
 ---
 import DefaultHead from '@astrojs/starlight/components/Head.astro';
 
-const { entry, head } = Astro.locals.starlightRoute;
+const { entry, head, lang } = Astro.locals.starlightRoute;
+const basePath = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
+const isZh = lang.toLowerCase().startsWith('zh');
+
 if (entry.id === '404' || entry.id.endsWith('/404')) {
   // Astro emits the root error route as 404.html, while Starlight formats it as /404/.
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -16,3 +19,209 @@ if (entry.id === '404' || entry.id.endsWith('/404')) {
 }
 ---
 <DefaultHead />
+<script is:inline define:vars={{ basePath, isZh }}>
+  (() => {
+    const READ_KEY = 'gpui-rsx-read-pages';
+    const FOCUS_KEY = 'gpui-rsx-focus-mode';
+
+    const normalizeSlug = (pathname) => {
+      let path = pathname || '/';
+      if (path.startsWith(basePath)) {
+        path = path.slice(basePath.length);
+      } else if (path.startsWith('/')) {
+        path = path.slice(1);
+      }
+      if (path.startsWith('zh-cn/')) {
+        path = path.slice('zh-cn/'.length);
+      } else if (path === 'zh-cn') {
+        path = '';
+      }
+      if (!path || path === '404.html' || path === '404/' || path === 'index.html') {
+        return '';
+      }
+      return path.endsWith('/') ? path : `${path}/`;
+    };
+
+    const recordReadPage = () => {
+      const slug = normalizeSlug(window.location.pathname);
+      if (!slug || slug === 'playground/') return;
+      try {
+        const raw = localStorage.getItem(READ_KEY);
+        const list = Array.isArray(JSON.parse(raw || '[]')) ? JSON.parse(raw || '[]') : [];
+        if (!list.includes(slug)) {
+          list.push(slug);
+          localStorage.setItem(READ_KEY, JSON.stringify(list));
+        }
+      } catch {
+        // Ignore storage errors in restricted contexts
+      }
+    };
+
+    const mountProgressBar = () => {
+      if (document.getElementById('rsx-reading-progress')) return;
+      const track = document.createElement('div');
+      track.id = 'rsx-reading-progress';
+      track.setAttribute('aria-hidden', 'true');
+      const fill = document.createElement('div');
+      fill.id = 'rsx-reading-progress-fill';
+      track.appendChild(fill);
+      document.body.prepend(track);
+
+      const update = () => {
+        const doc = document.documentElement;
+        const max = doc.scrollHeight - window.innerHeight;
+        const pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
+        fill.style.width = `${pct}%`;
+      };
+      window.addEventListener('scroll', update, { passive: true });
+      window.addEventListener('resize', update, { passive: true });
+      update();
+    };
+
+    const mountDock = () => {
+      if (document.getElementById('rsx-float-dock')) return;
+      const dock = document.createElement('div');
+      dock.id = 'rsx-float-dock';
+
+      const isDocArticle =
+        !document.documentElement.hasAttribute('data-has-hero') &&
+        !document.querySelector('.rsx-playground');
+
+      if (isDocArticle) {
+        const focusBtn = document.createElement('button');
+        focusBtn.type = 'button';
+        focusBtn.id = 'rsx-focus-toggle';
+        focusBtn.className = 'rsx-dock-btn rsx-focus-btn';
+        const labelEnter = isZh ? '专注阅读模式' : 'Focus reading mode';
+        const labelExit = isZh ? '退出专注模式' : 'Exit focus mode';
+
+        const applyFocus = (enabled) => {
+          document.documentElement.dataset.focusMode = enabled ? 'true' : 'false';
+          focusBtn.setAttribute('aria-pressed', String(enabled));
+          focusBtn.title = enabled ? labelExit : labelEnter;
+          focusBtn.setAttribute('aria-label', enabled ? labelExit : labelEnter);
+          focusBtn.innerHTML = enabled
+            ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>'
+            : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>';
+        };
+
+        let savedFocus = false;
+        try {
+          savedFocus = localStorage.getItem(FOCUS_KEY) === 'true';
+        } catch {}
+        applyFocus(savedFocus);
+
+        focusBtn.addEventListener('click', () => {
+          const next = document.documentElement.dataset.focusMode !== 'true';
+          applyFocus(next);
+          try {
+            localStorage.setItem(FOCUS_KEY, String(next));
+          } catch {}
+        });
+
+        dock.appendChild(focusBtn);
+      }
+
+      const topBtn = document.createElement('button');
+      topBtn.type = 'button';
+      topBtn.id = 'rsx-back-to-top';
+      topBtn.className = 'rsx-dock-btn rsx-top-btn';
+      const topLabel = isZh ? '回到顶部' : 'Back to top';
+      topBtn.title = topLabel;
+      topBtn.setAttribute('aria-label', topLabel);
+      topBtn.innerHTML =
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>';
+
+      const syncTopVisibility = () => {
+        topBtn.dataset.visible = window.scrollY > 360 ? 'true' : 'false';
+      };
+      window.addEventListener('scroll', syncTopVisibility, { passive: true });
+      syncTopVisibility();
+
+      topBtn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      dock.appendChild(topBtn);
+      document.body.appendChild(dock);
+    };
+
+    const mountLightbox = () => {
+      if (document.getElementById('rsx-lightbox')) return;
+      const overlay = document.createElement('div');
+      overlay.id = 'rsx-lightbox';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.setAttribute('aria-label', isZh ? '图片放大预览' : 'Image preview');
+      overlay.hidden = true;
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'rsx-lightbox-close';
+      closeBtn.setAttribute('aria-label', isZh ? '关闭预览' : 'Close preview');
+      closeBtn.textContent = '×';
+
+      const figure = document.createElement('figure');
+      figure.className = 'rsx-lightbox-figure';
+      const img = document.createElement('img');
+      const caption = document.createElement('figcaption');
+      figure.append(img, caption);
+      overlay.append(closeBtn, figure);
+      document.body.appendChild(overlay);
+
+      const close = () => {
+        overlay.hidden = true;
+        document.body.style.overflow = '';
+      };
+
+      const open = (src, alt) => {
+        img.src = src;
+        img.alt = alt || '';
+        caption.textContent = alt || '';
+        caption.hidden = !alt;
+        overlay.hidden = false;
+        document.body.style.overflow = 'hidden';
+        closeBtn.focus();
+      };
+
+      closeBtn.addEventListener('click', close);
+      overlay.addEventListener('click', (event) => {
+        if (event.target === overlay) close();
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !overlay.hidden) close();
+      });
+
+      document.addEventListener('click', (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+
+        const trigger = target.closest('[data-lightbox-src]');
+        if (trigger instanceof HTMLElement) {
+          event.preventDefault();
+          event.stopPropagation();
+          open(trigger.dataset.lightboxSrc || '', trigger.dataset.lightboxAlt || '');
+          return;
+        }
+
+        if (target instanceof HTMLImageElement && target.closest('.sl-markdown-content')) {
+          if (target.closest('a') || target.classList.contains('no-lightbox')) return;
+          open(target.currentSrc || target.src, target.alt);
+        }
+      });
+    };
+
+    const boot = () => {
+      recordReadPage();
+      mountProgressBar();
+      mountDock();
+      mountLightbox();
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>
