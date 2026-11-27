@@ -1,68 +1,56 @@
 ---
 title: IDs and Keys
-description: How GPUI-RSX generates IDs and how to use keys in loops.
+description: Understand automatic ID generation, keyed loops, and when to specify explicit GPUI element IDs.
 ---
 
-GPUI-RSX generates an ID from the source location when a GPUI API needs element identity. Use `key` for repeated stateful elements, and an explicit `id` when identity must survive source edits.
+GPUI requires an element ID (`.id(...)`) whenever an element uses stateful behavior such as clicks, focus, tooltips, or scrolling. **GPUI-RSX** injects deterministic IDs automatically for static markup—so you only need `key` in loops and explicit `id` when identity must survive source edits.
 
-Most layout and styling calls do not need an ID. The macro only injects one when a stateful GPUI method is used.
+## Quick Decision Guide
+
+| Situation | What to write | Why |
+| --- | --- | --- |
+| Plain layout/styling (`<div class="flex p-4">`) | Nothing | Non-stateful elements do not need an ID |
+| Single interactive element outside a loop | Nothing (auto ID) | Macro derives a deterministic ID from file, line, and column |
+| Stateful element inside `{for ...}` | `key={item.id}` or `id={...}` | Distinguishes repeated rows across reorders and updates |
+| Helper function called multiple times | Explicit `id={...}` or distinct parent ID | Prevents identical auto IDs inside the same GPUI identity scope |
+| Identity must survive line moves / refactors | Explicit `id="save-button"` | Auto IDs include source line & column |
 
 ## Auto IDs
 
-For static RSX outside loops, the macro can generate IDs from the call site. This keeps common markup concise:
+Outside loops, stateful attributes and scroll classes trigger an automatic ID derived from the call site:
 
 ```rust
 rsx! {
-    <button onClick={handler}>
-        {"Click"}
-    </button>
+    <button onClick={handler}>{"Click"}</button>
 }
-```
 
-Static stateful scroll classes also trigger auto IDs:
-
-```rust
 rsx! {
-    <div class="overflow-y-scroll">
-        {"Scrollable content"}
-    </div>
+    <div class="overflow-y-scroll">{"Scrollable content"}</div>
 }
 ```
 
-The generated ID is deterministic for the macro expansion site.
+### What triggers an automatic ID?
 
-Its prefix contains the file path and the element's source line and column. A `key`
-distinguishes repeated values at that site; it does not remove source position from the
-prefix. Use explicit IDs when identity must survive source edits. Editing and recompiling
-alone does not preserve application state across process restarts.
+- **Stateful attributes:** `onClick`, `onHover`, `onDrag`, `onAuxClick`, `onA11yAction`, `active`, `activeClass`, `groupActive`, `tooltip`, `tooltipShowDelay`, `focusable`, `role`, `accessibilityId`, `ariaLabel`, `ariaDescription`, `ariaKeyShortcuts`, `ariaActiveDescendant`, `a11ySyntheticChildren`, `ariaNumericValueStep`, `ariaValue`, `ariaPlaceholder`, `overflowScroll`, `overflowXScroll`, `overflowYScroll`, `restrictScrollToAxis`, `trackScroll`, `externalDragPayload`.
+- **Static scroll classes:** `overflow-scroll`, `overflow-x-scroll`, `overflow-y-scroll`.
 
-Repeated instances also need distinct identities within their GPUI identity scope. Calling
-the same helper twice does not give its internal auto ID a new instance suffix. Give the
-instances distinct parent IDs or pass explicit IDs into the helper.
+> **Non-stateful (no ID injected):** `hover`, `hoverClass`, `focus`, `focusClass`, `group`, `groupHover`, `scrollbarWidth`, `onMouseDown`, `onMouseExit`, `onMousePressure`, `captureMousePressure`, `onPinch`, `capturePinch`, and `captureKeyDown`.
 
-For component tags such as `<ui::card onClick={handler} />`, automatic ID injection depends
-on the constructor's return type. Values implementing both `gpui::InteractiveElement` and
-`gpui::Element` receive an ID, so functions returning `Div` keep working. Other values,
-including `#[component]` builders and gpui-component's `Button`, keep their own event
-setters without an injected `.id()`. The same rule applies to `base={...}` expressions.
+:::note[Accessibility IDs vs. GPUI IDs]
+`accessibilityId` sets the identifier exposed to assistive technology—it does **not** replace GPUI's `.id(...)`. The macro still injects a GPUI element ID before calling `.accessibility_id(...)`. Combine `ariaActiveDescendant` and `a11ySyntheticChildren` with an appropriate `role`.
+:::
 
-Dispatch uses the type and trait bounds visible at the macro call site. Generic or opaque
-element types must expose both bounds for automatic IDs. If `.id()` is available but the
-`Element` bound is hidden, set `id={...}` explicitly. With only `impl IntoElement`, apply
-IDs and stateful methods inside the constructor, where the concrete type is available.
+### Auto IDs on component tags
 
-Common ID-triggering attributes include `onClick`, `onHover`, `onDrag`, `onAuxClick`, `onA11yAction`, `active`, `activeClass`, `groupActive`, `tooltip`, `tooltipShowDelay`, `focusable`, `role`, `accessibilityId`, `ariaLabel`, `ariaDescription`, `ariaKeyShortcuts`, `ariaActiveDescendant`, `a11ySyntheticChildren`, `ariaNumericValueStep`, `ariaValue`, `ariaPlaceholder`, `overflowScroll`, `overflowXScroll`, `overflowYScroll`, `restrictScrollToAxis`, `trackScroll`, `externalDragPayload`, and static `overflow-scroll` class variants.
+For component tags (such as `<ui::card onClick={handler} />`) and `base={...}` expressions, automatic ID injection is type-directed:
 
-Attributes such as `hover`, `hoverClass`, `focus`, `focusClass`, `group`, `groupHover`, `scrollbarWidth`, `onMouseDown`, `onMouseExit`, `onMousePressure`, `captureMousePressure`, `onPinch`, `capturePinch`, and `captureKeyDown` do not by themselves require a stateful ID in the current GPUI target.
-
-`accessibilityId` sets the author-provided identifier exposed to assistive technology. It is not the
-GPUI element identity created by `.id(...)`; the macro still injects a separate GPUI ID before calling
-`.accessibility_id(...)`. `ariaActiveDescendant` and `a11ySyntheticChildren` also need an appropriate
-`role` to produce a meaningful accessibility node.
+- Types implementing **both** `gpui::InteractiveElement` and `gpui::Element` (like functions returning `Div`) receive an auto ID.
+- Component builders (such as `#[component]` structs or `gpui-component`'s `Button`) keep their own setters without an injected `.id()`.
+- For opaque or generic return types where `Element` is hidden, pass `id={...}` explicitly or apply stateful methods inside the constructor where the concrete type is known.
 
 ## Keys in Loops
 
-When rendering repeated stateful elements, provide `key={...}` or an explicit, distinct `id={...}`:
+Inside `{for ...}`, any element with a stateful attribute or scroll class **must** specify `key={...}` or a distinct `id={...}`—otherwise compilation fails:
 
 ```rust
 rsx! {
@@ -76,57 +64,25 @@ rsx! {
 }
 ```
 
-Loops that need stateful IDs produce a compile error if both `key` and `id` are missing.
-An explicit ID takes precedence over `key`; its value must distinguish repeated rows in
-the same identity scope.
+- `key` is a macro-only attribute and never generates a `.key(...)` method call.
+- On non-stateful elements (e.g. `<div key={task.id} class="flex">`), `key` is ignored so the element stays lightweight.
+- Component tags with stateful attribute names still require `key` or `id` in loops because the macro validates loop safety before Rust type resolution.
 
-Component tags with stateful attribute names still require `key` or `id` inside loops,
-even when their builders do not need an injected ID: the macro checks loop safety before
-Rust resolves the type. Key expressions are still evaluated once even when a builder
-does not use the generated ID.
+### Performance of key types
 
-`key` is a macro-only attribute. It never becomes a `.key(...)` method call.
+| Key expression | Generated ID representation | Cost |
+| --- | --- | --- |
+| String literal (`key="toolbar"`) | `concat!(...)` static `&str` | Zero allocation |
+| Owned integer ≤ 64-bit (`u64`, `usize`, `i32`, etc.) | GPUI `(&'static str, u64)` tuple ID | Zero allocation |
+| `u128` / `i128`, borrowed refs, generic `T: Display` | Formatted string fallback | Allocates per render |
 
-## Literal and Dynamic Keys
-
-Literal keys can be expanded with `concat!`:
-
-```rust
-rsx! {
-    <button key="toolbar" onClick={handler} />
-}
-```
-
-Literal keys use `concat!`. Concrete dynamic integer values up to 64 bits (including
-`usize` / `isize`) use GPUI's `(&'static str, u64)` ID without formatting or allocating a
-string. Other `Display` values retain the formatted-string fallback, including `u128` /
-`i128` to avoid truncation. Borrowed integer references and generic `T: Display` values may
-also use that fallback. The expression is borrowed and evaluated once, so a String key is
-not moved. Prefer an owned integer value such as `key={task.id}` for large stateful lists.
-
-Example:
-
-```rust
-rsx! {
-    <button key={task.id} onClick={handler} />
-}
-```
-
-If an element does not need an ID, `key` is ignored:
-
-```rust
-rsx! {
-    <div key={task.id} class="flex items-center">
-        {task.title.as_str()}
-    </div>
-}
-```
-
-The example above stays a plain element because no stateful method is present.
+:::tip[Best practice for large lists]
+Prefer owned integer keys like `key={task.id}` (where `id: u64` or `usize`) so GPUI avoids string formatting and allocation on every render. The key expression is borrowed and evaluated once, so `String` keys are never moved.
+:::
 
 ## Explicit IDs
 
-An explicit `id` always wins:
+An explicit `id` always takes precedence over both `key` and auto IDs:
 
 ```rust
 rsx! {
@@ -136,14 +92,6 @@ rsx! {
 }
 ```
 
-Use explicit IDs when identity must remain stable across source-line movement or refactors.
-
-## When to Add a Key
-
-Add a key when:
-
-- the element appears inside `{for ...}`,
-- the class or attribute uses a GPUI stateful behavior,
-- the identity must remain stable across reorder or update operations.
-
-Keep simple, non-repeated elements keyless and let the macro generate IDs where needed.
+Use an explicit `id` whenever:
+- Element identity must stay stable across source-line edits or refactors.
+- A helper function containing stateful RSX is invoked more than once within the same parent scope.

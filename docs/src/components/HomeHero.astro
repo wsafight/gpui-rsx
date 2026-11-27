@@ -6,138 +6,576 @@ const { lang, entry } = Astro.locals.starlightRoute;
 const isHome = entry.id === '' || entry.id === 'zh-cn';
 const zh = lang.toLowerCase().startsWith('zh');
 const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/${zh ? 'zh-cn/' : ''}`;
-const text = zh ? {
-  first: '用 RSX 编写',
-  second: 'GPUI 原生界面',
-  description: '用直观的标签与工具类组织视图，把条件、循环和事件留给原生 Rust。静态标记在编译期零开销展开为 GPUI builder 调用，完整保留类型检查。',
-  start: '快速开始',
-  try: '在线体验',
-  installation: '安装说明',
-  codeNote: '静态标记与构造简写在编译期直接展开为原生 GPUI 调用。',
-  syntax: '查看语法',
-} : {
-  first: 'Write GPUI views',
-  second: 'with RSX.',
-  description: 'Structure desktop views with readable tags and utility classes while keeping state, loops, and type checking in idiomatic Rust. Static RSX compiles straight to native GPUI builder calls.',
-  start: 'Getting started',
-  try: 'Open playground',
-  installation: 'Installation',
-  codeNote: 'Static markup and constructor shorthand compile directly to GPUI calls.',
-  syntax: 'Read the syntax guide',
-};
-const code = `rsx! {
+
+const text = zh
+  ? {
+      badge: '编译期零开销 RSX 宏 · GPUI 原生桌面界面',
+      first: '用 RSX 编写',
+      second: '原生 GPUI 界面',
+      description:
+        '用简洁的标签与工具类组织桌面视图，把状态、循环与类型检查留在原生 Rust。静态 RSX 在编译期直接展开为 GPUI builder 调用——无虚拟 DOM，无运行时解析开销。',
+      start: '快速开始',
+      try: '在线体验',
+      copyLabel: '复制依赖声明',
+      copied: '已复制',
+      tabRsx: 'RSX 写法',
+      tabExpanded: '展开后的 Rust',
+      codeNoteRsx: '编译期直接展开，保留完整 Rust 类型检查。',
+      codeNoteExpanded: '零虚拟 DOM，直接生成原生 GPUI builder 链。',
+      syntax: '语法参考',
+      compatKit: 'GPUI Kit',
+      compatRust: 'Rust 1.88+',
+      compatRustSub: '宏 / core',
+      compatZero: '零虚拟 DOM',
+      compatZeroSub: '纯编译期展开',
+      compatLink: '兼容性矩阵',
+    }
+  : {
+      badge: 'Compile-time RSX macro for native GPUI apps',
+      first: 'Write native GPUI',
+      second: 'views with RSX.',
+      description:
+        'Structure desktop views with clean tags and utility classes while keeping state, loops, and type checking in idiomatic Rust. Static RSX compiles straight to GPUI builder calls—zero virtual DOM, zero runtime template parsing.',
+      start: 'Get started',
+      try: 'Open playground',
+      copyLabel: 'Copy Cargo dependency',
+      copied: 'Copied',
+      tabRsx: 'RSX input',
+      tabExpanded: 'Expanded Rust',
+      codeNoteRsx: 'Compiles directly to GPUI calls with full Rust type checking.',
+      codeNoteExpanded: 'Zero virtual DOM—pure native GPUI builder chains.',
+      syntax: 'Syntax reference',
+      compatKit: 'GPUI Kit',
+      compatRust: 'Rust 1.88+',
+      compatRustSub: 'macro / core',
+      compatZero: 'Zero VDOM',
+      compatZeroSub: 'compile-time expansion',
+      compatLink: 'Compatibility matrix',
+    };
+
+const rsxCode = `rsx! {
     <div class="flex flex-col gap-[12px] p-[24px]">
         <h1 class="text-xl font-bold">{"Hello, GPUI."}</h1>
-        <p class="text-gray-500">{"Native desktop UI, written in Rust."}</p>
+        <p class="text-gray-500">{"Native desktop UI in Rust."}</p>
         <Button("save") label="Save" primary />
     </div>
 }`;
+
+const expandedCode = `div()
+    .flex()
+    .flex_col()
+    .gap(px(12.0))
+    .p(px(24.0))
+    .child(div().text_xl().font_bold().child("Hello, GPUI."))
+    .child(div().text_color(rgb(0x6b7280)).child("Native desktop UI in Rust."))
+    .child(Button::new("save").label("Save").primary())`;
 ---
 
-{isHome ? <>
-  <section class="home-hero" aria-labelledby="_top">
-    <div class="hero-copy">
-      <h1 class="home-title" id="_top" data-page-title>
-        <span>{text.first}</span>
-        <span>{text.second}</span>
-      </h1>
-      <p class="hero-description">{text.description}</p>
-      <div class="hero-actions">
-        <a class="primary-action" href={`${base}getting-started/`}>
-          {text.start}<Icon name="right-arrow" size="1rem" />
+{isHome ? (
+  <div class="hero-shell">
+    <section class="home-hero" aria-labelledby="_top">
+      <div class="hero-copy">
+        <a class="hero-badge" href={`${base}compatibility/`}>
+          <span class="badge-dot" aria-hidden="true"></span>
+          <span>{text.badge}</span>
         </a>
-        <a class="secondary-action" href={`${base}playground/`}>{text.try}</a>
+
+        <h1 class="home-title" id="_top" data-page-title>
+          <span>{text.first}</span>
+          <span class="title-accent">{text.second}</span>
+        </h1>
+
+        <p class="hero-description">{text.description}</p>
+
+        <div class="hero-actions">
+          <a class="primary-action" href={`${base}getting-started/`}>
+            <span>{text.start}</span>
+            <Icon name="right-arrow" size="1rem" />
+          </a>
+          <a class="secondary-action" href={`${base}playground/`}>
+            <span>{text.try}</span>
+          </a>
+        </div>
+
+        <button
+          type="button"
+          class="install-chip"
+          data-copy-text='gpui-rsx = "0.13.0"'
+          data-copied-label={text.copied}
+          aria-label={text.copyLabel}
+        >
+          <span class="chip-prompt" aria-hidden="true">Cargo.toml</span>
+          <code>gpui-rsx = "0.13.0"</code>
+          <span class="chip-status" aria-live="polite">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+          </span>
+        </button>
       </div>
-      <a class="install-link" href={`${base}getting-started/`} aria-label={text.installation}>
-        <code>gpui-rsx = "0.13.0"</code>
+
+      <figure class="code-showcase" data-active-tab="rsx">
+        <div class="code-toolbar">
+          <div class="code-tabs" role="tablist" aria-label="RSX compilation preview">
+            <button type="button" role="tab" aria-selected="true" data-tab="rsx" class="code-tab is-active">
+              {text.tabRsx}
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-tab="expanded" class="code-tab">
+              {text.tabExpanded}
+            </button>
+          </div>
+          <span class="code-file" data-file-label>src/view.rs</span>
+        </div>
+
+        <div class="code-panel" data-panel="rsx">
+          <Code code={rsxCode} lang="rust" />
+        </div>
+        <div class="code-panel" data-panel="expanded" hidden>
+          <Code code={expandedCode} lang="rust" />
+        </div>
+
+        <figcaption>
+          <span class="code-note" data-note-rsx={text.codeNoteRsx} data-note-expanded={text.codeNoteExpanded}>
+            {text.codeNoteRsx}
+          </span>
+          <a href={`${base}usage/syntax/`}>
+            <span>{text.syntax}</span>
+            <Icon name="right-arrow" size="0.85rem" />
+          </a>
+        </figcaption>
+      </figure>
+    </section>
+
+    <div class="compat-strip">
+      <div class="compat-items">
+        <span class="compat-pill">
+          <span class="compat-label">{text.compatKit}</span>
+          <strong>0.10.0</strong>
+        </span>
+        <span class="compat-pill">
+          <strong>{text.compatRust}</strong>
+          <small>{text.compatRustSub}</small>
+        </span>
+        <span class="compat-pill">
+          <strong>{text.compatZero}</strong>
+          <small>{text.compatZeroSub}</small>
+        </span>
+      </div>
+      <a class="compat-link" href={`${base}compatibility/`}>
+        <span>{text.compatLink}</span>
         <Icon name="right-arrow" size="0.85rem" />
       </a>
     </div>
-
-    <figure class="code-showcase">
-      <div class="code-heading">
-        <span>src/view.rs</span>
-        <span>gpui_rsx::rsx</span>
-      </div>
-      <Code code={code} lang="rust" />
-      <figcaption>
-        <span>{text.codeNote}</span>
-        <a href={`${base}usage/syntax/`}>{text.syntax}<Icon name="right-arrow" size="0.85rem" /></a>
-      </figcaption>
-    </figure>
-  </section>
-
-  <div class="compat-strip">
-    <span>GPUI Kit <strong>0.10.0</strong></span>
-    <span>Rust <strong>1.88+</strong> <small>{zh ? '宏 / core' : 'macro / core'}</small></span>
-    <a href={`${base}compatibility/`}>{zh ? '查看兼容性要求' : 'Check compatibility'}<Icon name="right-arrow" size="0.85rem" /></a>
   </div>
-</> : <DefaultHero />}
+) : (
+  <DefaultHero />
+)}
+
+<script>
+  const showcase = document.querySelector<HTMLElement>('.code-showcase');
+  if (showcase) {
+    const tabs = showcase.querySelectorAll<HTMLButtonElement>('[data-tab]');
+    const panels = showcase.querySelectorAll<HTMLElement>('[data-panel]');
+    const note = showcase.querySelector<HTMLElement>('.code-note');
+    const fileLabel = showcase.querySelector<HTMLElement>('[data-file-label]');
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.tab ?? 'rsx';
+        showcase.dataset.activeTab = target;
+        tabs.forEach((btn) => {
+          const active = btn.dataset.tab === target;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-selected', String(active));
+        });
+        panels.forEach((panel) => {
+          panel.hidden = panel.dataset.panel !== target;
+        });
+        if (note) {
+          note.textContent = target === 'expanded'
+            ? (note.dataset.noteExpanded ?? '')
+            : (note.dataset.noteRsx ?? '');
+        }
+        if (fileLabel) {
+          fileLabel.textContent = target === 'expanded' ? 'macro output' : 'src/view.rs';
+        }
+      });
+    });
+  }
+
+  const copyBtn = document.querySelector<HTMLButtonElement>('.install-chip');
+  if (copyBtn) {
+    const statusEl = copyBtn.querySelector<HTMLElement>('.chip-status');
+    const defaultHtml = statusEl?.innerHTML ?? '';
+    let resetTimer: ReturnType<typeof setTimeout> | undefined;
+
+    copyBtn.addEventListener('click', async () => {
+      const textToCopy = copyBtn.dataset.copyText ?? '';
+      const copiedLabel = copyBtn.dataset.copiedLabel ?? 'Copied';
+      try {
+        await navigator.clipboard.writeText(textToCopy);
+        if (statusEl) {
+          statusEl.textContent = copiedLabel;
+          copyBtn.classList.add('is-copied');
+          clearTimeout(resetTimer);
+          resetTimer = setTimeout(() => {
+            statusEl.innerHTML = defaultHtml;
+            copyBtn.classList.remove('is-copied');
+          }, 1600);
+        }
+      } catch {
+        // Clipboard permission unavailable; ignore silently.
+      }
+    });
+  }
+</script>
 
 <style>
+  .hero-shell {
+    position: relative;
+  }
+
+  .hero-shell::before {
+    content: '';
+    position: absolute;
+    inset: -2.5rem -1rem auto;
+    height: 28rem;
+    background: var(--rsx-glow);
+    pointer-events: none;
+    z-index: -1;
+  }
+
   .home-hero {
     display: grid;
     align-items: center;
     gap: 2.5rem;
-    padding-block: clamp(2.75rem, 6vw, 5rem) 3.5rem;
+    padding-block: clamp(2.5rem, 5.5vw, 4.75rem) 3rem;
   }
 
-  .hero-copy { min-width: 0; }
+  .hero-copy {
+    min-width: 0;
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.34rem 0.78rem;
+    margin-bottom: 1.35rem;
+    border: 1px solid var(--rsx-border-strong);
+    border-radius: 999px;
+    background: var(--rsx-surface);
+    color: var(--sl-color-gray-1);
+    font-size: 0.78rem;
+    font-weight: 500;
+    text-decoration: none;
+    box-shadow: var(--rsx-shadow-sm);
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .hero-badge:hover {
+    border-color: var(--sl-color-accent);
+    background: var(--rsx-surface-raised);
+  }
+
+  .badge-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--sl-color-accent);
+    box-shadow: 0 0 0 3px var(--sl-color-accent-low);
+    flex-shrink: 0;
+  }
 
   .home-hero .home-title {
+    margin: 0;
     color: var(--sl-color-white);
-    font-size: clamp(2.1rem, 3.6vw, 3.15rem);
-    font-weight: 650;
-    letter-spacing: -.045em;
-    line-height: 1.25;
+    font-size: clamp(2.25rem, 4.1vw, 3.4rem);
+    font-weight: 750;
+    letter-spacing: -0.04em;
+    line-height: 1.15;
   }
 
-  .home-title span { display: block; }
+  .home-title span {
+    display: block;
+  }
+
+  .title-accent {
+    color: var(--sl-color-text-accent);
+  }
 
   .hero-description {
-    max-width: 43ch;
-    margin-top: 1.5rem;
+    max-width: 48ch;
+    margin: 1.35rem 0 0;
     color: var(--sl-color-gray-2);
-    font-size: 1rem;
-    line-height: 1.9;
+    font-size: 1.03rem;
+    line-height: 1.78;
     text-wrap: pretty;
   }
 
-  .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem; margin-top: 1.75rem; }
-  .hero-actions a { display: inline-flex; align-items: center; gap: .65rem; font-size: .875rem; font-weight: 600; text-decoration: none; }
-  .primary-action { padding: .7rem 1rem; border-radius: 5px; background: var(--rsx-action); color: var(--rsx-action-text); }
-  .primary-action:hover { background: var(--rsx-action-hover); }
-  .secondary-action { color: var(--sl-color-white); text-underline-offset: 5px; }
-  .secondary-action:hover { text-decoration: underline; }
-  .install-link { display: inline-flex; align-items: center; gap: .75rem; margin-top: 1.5rem; color: var(--sl-color-gray-3); text-decoration: none; }
-  .install-link code { font: .75rem var(--sl-font-mono); }
-  .install-link:hover { color: var(--sl-color-text-accent); }
-
-  .code-showcase { min-width: 0; margin: 0; overflow: hidden; border: 1px solid var(--rsx-border); border-radius: 8px; background: var(--rsx-surface); }
-  .code-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; padding: .85rem 1.2rem; border-bottom: 1px solid var(--rsx-border); font: .7rem var(--sl-font-mono); color: var(--sl-color-gray-2); }
-  .code-heading > span:last-child { color: var(--sl-color-gray-3); }
-  .code-showcase :global(.expressive-code) { margin: 0; }
-  .code-showcase :global(.expressive-code pre) { border: 0; border-radius: 0; }
-  .code-showcase :global(.expressive-code .frame) { box-shadow: none; }
-  figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .85rem 1.2rem; border-top: 1px solid var(--rsx-border); color: var(--sl-color-gray-3); font-size: .7rem; line-height: 1.6; }
-  figcaption a { display: inline-flex; align-items: center; gap: .45rem; color: var(--sl-color-text-accent); text-decoration: none; }
-  figcaption a:hover { text-decoration: underline; text-underline-offset: 3px; }
-
-  .compat-strip { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.75rem; padding-block: 1.15rem; border-block: 1px solid var(--rsx-border); color: var(--sl-color-gray-3); font-size: .75rem; }
-  .compat-strip strong { margin-inline-start: .3rem; color: var(--sl-color-gray-2); font-weight: 550; }
-  .compat-strip small { font-size: .65rem; }
-  .compat-strip a { display: inline-flex; align-items: center; gap: .5rem; margin-inline-start: auto; color: var(--sl-color-text-accent); text-decoration: none; }
-  .compat-strip a:hover { text-decoration: underline; text-underline-offset: 3px; }
-
-  @media (min-width: 60rem) {
-    .home-hero { grid-template-columns: .92fr 1.08fr; gap: 3rem; }
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.85rem;
+    margin-top: 1.85rem;
   }
 
-  @media (max-width: 35rem) {
-    .home-hero { padding-bottom: 2rem; }
-    .hero-description { font-size: .95rem; }
-    .code-heading, figcaption { padding-inline: .9rem; }
-    .compat-strip { gap: .6rem 1.25rem; }
-    .compat-strip a { margin-inline-start: 0; }
+  .hero-actions a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    min-height: 2.75rem;
+    padding: 0.65rem 1.25rem;
+    border-radius: 8px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+  }
+
+  .primary-action {
+    background: var(--rsx-action);
+    color: var(--rsx-action-text);
+    box-shadow: var(--rsx-shadow-sm);
+  }
+
+  .primary-action:hover {
+    background: var(--rsx-action-hover);
+    transform: translateY(-1px);
+  }
+
+  .secondary-action {
+    border: 1px solid var(--rsx-border-strong);
+    background: var(--rsx-surface);
+    color: var(--sl-color-white);
+  }
+
+  .secondary-action:hover {
+    border-color: var(--sl-color-accent);
+    background: var(--rsx-surface-raised);
+    transform: translateY(-1px);
+  }
+
+  .install-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin-top: 1.35rem;
+    padding: 0.45rem 0.85rem;
+    border: 1px solid var(--rsx-border);
+    border-radius: 8px;
+    background: var(--rsx-surface);
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+    font: inherit;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .install-chip:hover {
+    border-color: var(--sl-color-accent);
+    background: var(--rsx-surface-raised);
+  }
+
+  .chip-prompt {
+    padding: 0.12rem 0.42rem;
+    border-radius: 4px;
+    background: var(--rsx-surface-raised);
+    color: var(--sl-color-gray-3);
+    font: 600 0.68rem/1.4 var(--sl-font-mono);
+  }
+
+  .install-chip code {
+    color: var(--sl-color-white);
+    font: 500 0.82rem/1.4 var(--sl-font-mono);
+  }
+
+  .chip-status {
+    display: inline-flex;
+    align-items: center;
+    color: var(--sl-color-gray-3);
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+
+  .install-chip.is-copied .chip-status {
+    color: var(--sl-color-text-accent);
+  }
+
+  /* Code Showcase Card */
+  .code-showcase {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--rsx-border-strong);
+    border-radius: 12px;
+    background: var(--rsx-surface);
+    box-shadow: var(--rsx-shadow-lg);
+  }
+
+  .code-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    padding: 0.65rem 0.9rem;
+    border-bottom: 1px solid var(--rsx-border);
+    background: var(--rsx-surface-raised);
+  }
+
+  .code-tabs {
+    display: inline-flex;
+    gap: 0.25rem;
+    padding: 0.2rem;
+    border-radius: 7px;
+    background: var(--sl-color-bg);
+    border: 1px solid var(--rsx-border);
+  }
+
+  .code-tab {
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    padding: 0.34rem 0.7rem;
+    font: 600 0.75rem/1.3 var(--sl-font);
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .code-tab:hover {
+    color: var(--sl-color-white);
+  }
+
+  .code-tab.is-active {
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+  }
+
+  .code-file {
+    font: 500 0.74rem/1 var(--sl-font-mono);
+    color: var(--sl-color-gray-3);
+  }
+
+  .code-panel :global(.expressive-code) {
+    margin: 0;
+  }
+
+  .code-panel :global(.expressive-code .frame) {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .code-panel :global(.expressive-code pre) {
+    border: 0;
+    border-radius: 0;
+  }
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.8rem 1.05rem;
+    border-top: 1px solid var(--rsx-border);
+    background: var(--rsx-surface-raised);
+    color: var(--sl-color-gray-2);
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
+
+  figcaption a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--sl-color-text-accent);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  figcaption a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* Compatibility Strip */
+  .compat-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem 1.5rem;
+    padding: 0.95rem 1.2rem;
+    border: 1px solid var(--rsx-border);
+    border-radius: 10px;
+    background: var(--rsx-surface);
+    font-size: 0.82rem;
+  }
+
+  .compat-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1.5rem;
+  }
+
+  .compat-pill {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    color: var(--sl-color-gray-2);
+  }
+
+  .compat-pill strong {
+    color: var(--sl-color-white);
+    font-weight: 600;
+  }
+
+  .compat-pill small {
+    color: var(--sl-color-gray-3);
+    font-size: 0.74rem;
+  }
+
+  .compat-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--sl-color-text-accent);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .compat-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  @media (min-width: 62rem) {
+    .home-hero {
+      grid-template-columns: 0.95fr 1.05fr;
+      gap: 3.25rem;
+    }
+  }
+
+  @media (max-width: 38rem) {
+    .home-hero {
+      padding-block: 2rem 2.25rem;
+      gap: 2rem;
+    }
+
+    .hero-description {
+      font-size: 0.96rem;
+    }
+
+    .compat-strip {
+      padding: 0.9rem 1rem;
+    }
   }
 </style>

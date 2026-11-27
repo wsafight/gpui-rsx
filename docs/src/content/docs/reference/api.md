@@ -1,9 +1,9 @@
 ---
 title: API Reference
-description: Compact reference for GPUI-RSX macros, tags, attributes, and generated mappings.
+description: Quick reference for all GPUI-RSX macros, tag constructors, attribute mappings, stateful ID triggers, and return shapes.
 ---
 
-Use this page to look up macro behavior and attribute mappings. For complete examples, see the [syntax reference](/gpui-rsx/usage/syntax/) and [runnable demos](/gpui-rsx/examples/demos/).
+A compact lookup table for **GPUI-RSX** macros, constructors, attribute rules, and generated GPUI mappings. For step-by-step explanations and full examples, see the [Syntax Reference](/gpui-rsx/usage/syntax/) and [Runnable Demos](/gpui-rsx/examples/demos/).
 
 ## Macros
 
@@ -14,86 +14,75 @@ use gpui_rsx::{
 };
 ```
 
-| Macro | Behavior |
+| Macro | Purpose |
 | --- | --- |
-| `rsx!` | Default permissive RSX macro. |
-| `rsx_fragment!` | Always returns `Vec<gpui::AnyElement>` for mixed root types; otherwise follows `rsx!`. |
-| `rsx_permissive!` | Explicit permissive mode; unsupported classes are ignored when safe. |
-| `rsx_strict!` | Unsupported static classes become compile errors; unsupported dynamic classes panic unless `onUnknownClass` handles them. |
-| `rsx_expand!` | Returns a string preview of generated GPUI builder code. |
-| `rsx_tw!` | Uses Tailwind's 4px numeric spacing scale. |
-| `rsx_runtime!` | Generates shared dynamic class helpers at the crate root; enable with `[options] dynamic-runtime = "rsx_runtime"`. See [Performance](/gpui-rsx/guides/performance/). |
-| `rsx_listener!` | `rsx_listener!(cx, handler)` delegates to `cx.listener`; the `notify` form adds a notification after normal return. See [Event listeners](/gpui-rsx/usage/syntax/#event-listeners). |
-| `rsx_update!` | Runs a synchronous `FnOnce` update, calls `cx.notify()` after normal return and preserves the result. See [Explicit state updates](/gpui-rsx/usage/syntax/#explicit-state-updates). |
-| `#[component]` | Generates props and a builder for a named-field struct or synchronous function. See [Components](/gpui-rsx/usage/syntax/#components). |
+| `rsx!` | Default permissive RSX macro (pixel spacing unless configured otherwise). |
+| `rsx_strict!` | Compile-time errors for unsupported static classes; unsupported dynamic tokens panic unless handled by `onUnknownClass`. |
+| `rsx_permissive!` | Explicitly selects permissive class handling while preserving configured spacing scale. |
+| `rsx_tw!` | Uses Tailwind's 4px numeric spacing scale (`gap-4` → `16px`). |
+| `rsx_fragment!` | Always returns `Vec<gpui::AnyElement>` for heterogeneous root elements. |
+| `rsx_expand!` | Returns a string preview of generated GPUI builder code (debug only; no type checking). |
+| `rsx_runtime!` | Emits shared dynamic class helpers at the crate root; pair with `[options] dynamic-runtime = "rsx_runtime"` ([Performance](/gpui-rsx/guides/performance/)). |
+| `rsx_listener!` | Wraps `cx.listener(...)`; the `notify` variant calls `cx.notify()` automatically after normal return ([Event listeners](/gpui-rsx/usage/syntax/#event-listeners)). |
+| `rsx_update!` | Executes a synchronous `FnOnce` update, calls `cx.notify()` on normal return, and returns the closure's value ([Explicit state updates](/gpui-rsx/usage/syntax/#explicit-state-updates)). |
+| `#[component]` | Generates a typed props builder for a named-field struct or synchronous function ([Components](/gpui-rsx/usage/syntax/#components)). |
 
-Generated GPUI paths default to `::gpui`. Configure `[options] gpui-path` for a renamed
-dependency or crate-root re-export; see [Compatibility](/gpui-rsx/compatibility/#existing-dependency-aliases)
-for supported paths, target placement and derive limitations.
+> Generated GPUI paths default to `::gpui`. Override via `[options] gpui-path` in `rsx.toml` when using a renamed dependency ([Compatibility](/gpui-rsx/compatibility/#existing-dependency-aliases)).
 
 ## Element Constructors
 
 | RSX tag | Generated constructor |
 | --- | --- |
 | `div`, `span`, `section`, `article`, `header`, `footer`, `main`, `nav`, `aside` | `div()` |
-| `h1` through `h6`, `p`, `label`, `a` | `div()` |
+| `h1`–`h6`, `p`, `label`, `a` | `div()` |
 | `button`, `input`, `textarea`, `select`, `form` | `div()` |
 | `ul`, `ol`, `li` | `div()` |
 | `svg` | `svg()` |
 | `img src={source}` or `img source={source}` | `img(source)` |
 | `canvas prepaint={a} paint={b}` | `canvas(a, b)` |
 | `uniform_list count={n} render={f}` | `uniform_list(id_or_auto, n, f)` |
-| `MyComponent` | `MyComponent()` |
+| `MyComponent` / `ui::TaskCard` | `MyComponent()` / `ui::TaskCard()` |
 | `Button("id")` / `Tab()` | `Button::new("id")` / `Tab::new()` |
 | `widget("a", 1)` | `widget("a", 1)` |
-| `ui::TaskCard` | `ui::TaskCard()` |
-| any tag with `base={expr}` | `expr` |
+| Any tag with `base={expr}` | `expr` |
 
 ## Attribute Rules
 
-| RSX | Generated form |
+| RSX | Generated code |
 | --- | --- |
 | `<div flex />` | `.flex()` |
 | `<div gap={px(4.0)} />` | `.gap(px(4.0))` |
-| `<div class="flex gap-4" />` | compile-time class method expansion |
-| `<div class={["flex", cond && "gap-4"]} />` | compile-time conditional method chain |
-| `<div class={classes} />` | generated runtime class matcher (`StyleRefinement`) |
+| `<div class="flex gap-4" />` | Compile-time class method chain |
+| `<div class={["flex", cond && "gap-4"]} />` | Compile-time conditional method chain |
+| `<div class={classes} />` | Runtime `StyleRefinement` class matcher |
 | `<div visible={cond} />` | `.visible()` or `.invisible()` |
 | `<img grayscale />` / `<uniform_list yFlipped ... />` | `.grayscale(true)` / `.y_flipped(true)` |
-| `<Button("id") />` / `<Button base={Button::new("id")} />` | starts method chain from `Button::new("id")` |
-| `<div slot="header">...</div>` (inside component) | calls `.header(div()...)` on parent component builder |
-| `<button key={id} onClick={h} />` | generated composite `.id(...)` plus `.on_click(h)` |
+| `<Button("id") />` / `<Button base={Button::new("id")} />` | Starts method chain from `Button::new("id")` |
+| `<div slot="header">...</div>` (inside component) | Calls `.header(div()...)` on parent component builder |
+| `<button key={id} onClick={h} />` | Generated composite `.id(...)` + `.on_click(h)` |
 
-`id`, `key`, and `base` are macro-level attributes. `id` generates `.id(...)`; `key` and `base` are consumed by the macro.
+`id`, `key`, and `base` are macro-level attributes: `id` emits `.id(...)`, while `key` and `base` are consumed by the macro.
 
-## CamelCase Mapping
+## CamelCase Attribute Aliases
 
 | RSX attribute | GPUI method |
 | --- | --- |
-| `onClick` | `on_click` |
-| `onMouseDown` | `on_mouse_down` |
-| `onMouseUp` | `on_mouse_up` |
-| `onMouseMove` | `on_mouse_move` |
-| `onHover` | `on_hover` |
-| `onDrag` | `on_drag` |
-| `onDrop` | `on_drop` |
+| `onClick` / `onHover` | `on_click` / `on_hover` |
+| `onMouseDown` / `onMouseUp` / `onMouseMove` | `on_mouse_down` / `on_mouse_up` / `on_mouse_move` |
+| `onDrag` / `onDrop` | `on_drag` / `on_drop` |
 | `onKeyDown` / `onKeyUp` | `on_key_down` / `on_key_up` |
 | `captureKeyDown` / `captureKeyUp` | `capture_key_down` / `capture_key_up` |
-| `backgroundColor` | `bg` |
-| `textColor` | `text_color` |
-| `fontSize` | `text_size` |
-| `fontWeight` | `font_weight` |
-| `lineHeight` | `line_height` |
+| `backgroundColor` / `textColor` | `bg` / `text_color` |
+| `fontSize` / `fontWeight` / `lineHeight` | `text_size` / `font_weight` / `line_height` |
 | `minWidth` / `maxWidth` | `min_w` / `max_w` |
 | `minHeight` / `maxHeight` | `min_h` / `max_h` |
 | `gapX` / `gapY` | `gap_x` / `gap_y` |
-| `overflowScroll` | `overflow_scroll` |
-| `overflowXScroll` / `overflowYScroll` | `overflow_x_scroll` / `overflow_y_scroll` |
+| `overflowScroll` / `overflowXScroll` / `overflowYScroll` | `overflow_scroll` / `overflow_x_scroll` / `overflow_y_scroll` |
 | `trackScroll` | `track_scroll` |
 | `groupHover` / `groupActive` | `group_hover` / `group_active` |
 | `tabIndex` / `tabStop` | `tab_index` / `tab_stop` |
 
-Multi-argument methods use tuple values:
+Pass multi-argument methods as tuples:
 
 ```rust
 rsx! {
@@ -104,39 +93,36 @@ rsx! {
 }
 ```
 
-`groupDragOver` / `group_drag_over` is not available as an attribute because GPUI requires an
-explicit drag data type. Use `when` or `base` and call `group_drag_over::<YourType>(...)` directly.
+> `groupDragOver` / `group_drag_over` is not supported as an attribute because GPUI requires an explicit drag payload type parameter. Call `group_drag_over::<YourType>(...)` inside `when` or `base`.
 
 ## Conditional Attributes
 
-| Attribute | Shape | Generated idea |
+| Attribute | Syntax | Expansion |
 | --- | --- | --- |
-| `when` | `when={(condition, |el| ... )}` | `.when(condition, closure)` |
-| `whenSome` | `whenSome={(option, |el, value| ... )}` | `.when_some(option, closure)` |
+| `when` | `when={(condition, |el| ...)}` | `.when(condition, closure)` |
+| `whenSome` | `whenSome={(option, |el, val| ...)}` | `.when_some(option, closure)` |
 | `whenClass` | `whenClass={(condition, "class list")}` | `.when(condition, |el| el...)` |
 
 `whenClass` requires a string literal and rejects stateful scroll classes.
 
 ## Class Support Summary
 
-Static class strings are the broadest and fastest path. Dynamic class strings support the common runtime matcher subset.
-
 | Area | Examples |
 | --- | --- |
 | Layout | `flex`, `flex-col`, `grid`, `hidden`, `absolute`, `relative` |
 | Alignment | `items-center`, `justify-between`, `content-stretch`, `self-center` |
-| Spacing | `gap-4`, `gap-x-2`, `p-4`, `px-2`, `m-4`, `mt-2` |
+| Spacing | `gap-4`, `gap-x-2`, `p-4`, `px-2`, `m-4`, `mt-2`, `-m-2` |
 | Sizing | `w-full`, `w-64`, `w-[280px]`, `w-[37.5%]`, `w-6/24` |
 | Colors | `bg-blue-500`, `text-white`, `border-gray-300`, `bg-[#ff0000]` |
 | Typography | `text-sm`, `text-2xl`, `font-bold`, `text-center`, `truncate`, `text-ellipsis-start`, `text-ellipsis-middle` |
 | Borders | `border`, `border-t`, `border-2`, `rounded-md`, `rounded-full` |
 | Misc | `cursor-pointer`, `debug-outline`, `shadow-md`, `opacity-50`, `col-span-full` |
 
-Numeric utilities use direct pixel semantics: `w-64` means `w(px(64.0))`.
+Numeric utilities default to direct pixels (`w-64` → `w(px(64.0))`).
 
 ## Stateful ID Triggers
 
-The macro injects IDs for attributes and static classes that require GPUI stateful identity:
+The macro injects `.id(...)` automatically when any of the following are present:
 
 | Category | Names |
 | --- | --- |
@@ -145,28 +131,16 @@ The macro injects IDs for attributes and static classes that require GPUI statef
 | Accessibility | `role`, `accessibilityId`, `ariaLabel`, `ariaDescription`, `ariaKeyShortcuts`, `ariaActiveDescendant`, `a11ySyntheticChildren`, and other `aria*` attributes |
 | Scroll classes | `overflow-scroll`, `overflow-x-scroll`, `overflow-y-scroll` |
 
-Inside `{for ...}`, stateful elements must provide `id={...}` or `key={...}`. `groupHover`
-does not require an ID; `groupActive` does.
-
-`scrollbarWidth` is a `Styled` method and does not inject an ID. Mouse exit, pressure, and pinch
-handlers are `InteractiveElement` methods and likewise remain non-stateful.
+Inside `{for ...}`, stateful elements must specify `id={...}` or `key={...}`. `groupHover`, `scrollbarWidth`, and mouse exit/pressure/pinch handlers do **not** require a stateful ID.
 
 ## Return Shapes
 
-| RSX body | Return expression |
+| RSX body | Generated return type / form |
 | --- | --- |
-| Single element | generated GPUI element expression |
-| Fragment `<>...</>` | `vec![...]`; `Vec<AnyElement>` when it contains a `for` loop or `{...spread}` |
-| Nested fragment | children added directly to the enclosing element, fragment or loop |
+| Single element | Concrete GPUI element expression |
+| Fragment `<>...</>` | `vec![...]` (or `Vec<AnyElement>` if containing `{for ...}` or `{...spread}`) |
+| Nested fragment | Flattened directly into the enclosing element, fragment, or loop |
 | Child expression `{expr}` | `.child(expr)` |
 | Spread `{...iter}` | `.children(iter)` |
-| For loop `{for item in iter { ... }}` | `.children(iter.into_iter().map(...))` or `.flat_map(...)` |
-
-### Editor analysis and conversion options
-
-`RustAnalysis` includes local `components` and cached `class_tokens` (UTF-8 ranges,
-classification and optional RGBA). Use full analysis after mode/configuration changes.
-`convert::convert_with_options` accepts `ConversionOptions`; `tailwind = true` preserves
-numeric classes and returns an `rsx_tw!` expression. The original `convert` returns a pixel body.
-WASM adds `analyze_with_theme(source, strict, tailwind, theme)` with `theme_diagnostics`,
-and `convert_with_options(source, tailwind)`. Existing exports remain available.
+| `if` / `match` child | `.when(...)` or `.child(...)` depending on branch structure |
+| `{for ...}` child | `.children(...)` collecting loop iterations |

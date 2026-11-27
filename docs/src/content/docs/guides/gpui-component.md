@@ -1,25 +1,27 @@
 ---
 title: gpui-component
-description: Use GPUI-RSX with gpui-component builders without duplicate GPUI crate instances.
+description: Integrate gpui-component controls with GPUI-RSX cleanly using GPUI Kit without duplicate engine types.
 ---
 
-Use Kit's native controls through `gpui::component`. The controls and your application must resolve to the same GPUI source. The `component` binary in the [demo index](/gpui-rsx/examples/demos/) includes a Button, Input, and Popover you can try.
+Use native controls from `gpui-component` through **GPUI Kit** (`gpui::component`) so your application and its components always share one GPUI engine instance. Try the `component` binary from [Runnable Demos](/gpui-rsx/examples/demos/) to see `Button`, `Input`, and `Popover` working together.
 
-## Dependency Shape
+## 1. Unified Dependency Setup
 
-The demo uses:
+Depend on `gpui-kit` aliased as `gpui`:
 
-```toml
+```toml title="Cargo.toml"
 [dependencies]
 gpui = { package = "gpui-kit", version = "=0.10.0" }
-gpui-rsx = { path = ".." }
+gpui-rsx = "0.13.0"
 ```
 
-Kit supplies the matching GPUI snapshot, component library and assets. Commit the application lockfile. Initialize with `gpui::init(cx)` and open windows with `gpui::open_window(...)`.
+GPUI Kit exports styled controls via `gpui::component`, unstyled primitives via `gpui::base`, and icon assets via `gpui::assets`. Before opening windows, call `gpui::init(cx)` and mount views with `gpui::open_window(...)`.
 
-## Constructor Arguments and `base`
+## 2. Constructing Controls: `<Tag(...)>` vs `base={...}`
 
-Component builders that construct via `Type::new(...)` can pass arguments directly in `<Tag(...)>`:
+### Constructor shorthand (recommended)
+
+Pass `Type::new(...)` arguments directly in parentheses after the tag name:
 
 ```rust
 use gpui::component::button::{Button, ButtonVariants as _};
@@ -27,53 +29,48 @@ use gpui::component::Sizable as _;
 
 rsx! {
     <Button("save")
-        label={"Save"}
+        label="Save"
         small
         primary
     />
 }
+// Expands to:
+// Button::new("save").label("Save").small().primary()
 ```
 
-Uppercase type paths expand `<Button("save") ... />` to `Button::new("save")` and `<Tab() ... />` to `Tab::new()`, while lowercase helper paths call `helper(...)`.
+- Uppercase paths expand `<Button("save") />` to `Button::new("save")` and `<Tab() />` to `Tab::new()`.
+- Lowercase paths call the function directly (`<widget("a") />` → `widget("a")`).
 
-When you already have a preconfigured builder or need methods that cannot be written as attributes, use the macro-only `base` attribute:
+### Preconfigured builders with `base={...}`
+
+Use the macro-only `base` attribute when you already have a builder expression or need component methods whose names collide with GPUI stateful attributes:
 
 ```rust
+// Tab::aria_label is a component builder method, not GPUI's stateful aria_label
 rsx! {
-    <Button
-        base={Button::new("save")}
-        label={"Save"}
-        small
-        primary
+    <Tab
+        base={Tab::new().label("Overview").aria_label("Overview tab")}
+        underline
     />
 }
 ```
 
-The `base` attribute replaces the inferred constructor and does not generate a `.base(...)` method call.
+:::note[`base` is macro-only]
+`base={...}` replaces the inferred constructor and never emits a `.base(...)` method call. Do not combine `base` and `<Tag(...)>` on the same element.
+:::
 
-Use `base` for component methods whose names overlap GPUI stateful attributes. For example,
-`gpui::component::tab::Tab::aria_label` is a component builder; writing it as an RSX attribute would
-be classified as GPUI's stateful `aria_label`. Keep the component-specific chain explicit:
+## 3. Import Extension Traits
 
-```rust
-<Tab base={Tab::new().label("Overview").aria_label("Overview tab")} underline />
-```
-
-Kit exports styled components through `gpui::component` and unstyled behavior through
-`gpui::base`. The serializable `Edges` helper is exported by `gpui::base` and `gpui::component`; all layers share the same engine.
-
-## Import Extension Traits
-
-Many `gpui-component` methods come from extension traits. Import those traits explicitly near the component usage:
+Many `gpui-component` styling and variant methods (such as `.primary()` or `.small()`) live on extension traits. Import them near your RSX view so generated chains type-check cleanly:
 
 ```rust
-use gpui::component::button::ButtonVariants as _;
+use gpui::component::button::{Button, ButtonVariants as _};
 use gpui::component::Sizable as _;
 ```
 
-This keeps macro-generated method chains type-checkable and makes missing trait imports easy to diagnose.
+## 4. Verify Single Engine Identity
 
-## Compatibility Check
+If Rust reports mismatched GPUI types between your app and a component, check for duplicate `gpui-pre` crate instances first:
 
 ```bash
 cargo check --manifest-path demo/Cargo.toml --bins --locked
@@ -81,4 +78,4 @@ cargo xtask check-gpui
 cargo tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
 ```
 
-If component types do not line up, inspect the tree first. Most failures come from duplicate GPUI crate instances.
+Commit your `Cargo.lock` so all contributors resolve the same unified Kit graph.

@@ -1,20 +1,21 @@
 ---
 title: Playground
-description: Expand RSX, diagnose classes and preview static layouts in your browser.
+description: Expand RSX, diagnose classes, test rsx.toml tokens, and preview static layouts right in your browser.
 tableOfContents: false
 ---
 import Playground from '../../components/Playground.astro';
 
-Change the example's spacing, text, or colors and compare the preview with **Expanded Rust**. Enter an RSX macro body, without the outer `rsx!` call. The parser runs locally in WebAssembly and shares the macro's Rust core.
+Try **GPUI-RSX** without installing a Rust toolchain. Pick a preset or edit the RSX body directly (no outer `rsx! { ... }` wrapper needed) to inspect the live static layout, generated Rust expansion, and compiler diagnostics—all powered locally by WebAssembly sharing the macro's Rust core.
 
 <Playground />
 
-Use **Convert JSX / TSX** after pasting a JSX expression or TSX module. Conversion notes
-identify behavior that needs a Rust implementation. The layout preview approximates static
-styles; use a native GPUI application to verify rendering and interactions.
+:::tip[Tips for using the Playground]
+- **Convert JSX / TSX:** Paste a JSX snippet or TSX component and click **Convert JSX / TSX** to generate RSX plus review notes for Rust-side handlers.
+- **Jump to errors:** Click any diagnostic item at the bottom to highlight the exact span in the source or theme editor.
+- **Spacing scale:** Numeric utilities default to pixels (`p-4` = 4px). Toggle **Tailwind scale (4px)** to test 4px units.
+- **Shareable links:** Your code never leaves the browser; **Copy share link** encodes the snippet, theme, and toggles directly into the URL hash.
+:::
 
-Omitted styles and behaviors appear in a separate, collapsible note below the preview. Rust expressions and custom components keep a placeholder in the layout.
-
-:::tip[Spacing and sharing]
-Numeric spacing defaults to pixels: `p-4` means 4px. Enable **Tailwind scale** for 4px units. Source stays in your browser; share links include it in the URL fragment. Click a diagnostic to select the relevant source.
+:::note[Preview scope]
+The browser preview approximates static layout styles only. Rust expressions and custom components appear as placeholders, and any omitted attributes or dynamic classes are listed below the preview. Always verify final rendering, focus, and interactions in a native GPUI build.
 :::

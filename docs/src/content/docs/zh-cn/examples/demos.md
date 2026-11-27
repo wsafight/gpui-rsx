@@ -1,48 +1,50 @@
 ---
 title: 可运行示例
-description: 选择原生 GPUI 示例，运行交互，并查找对应 API。
+description: 浏览并运行十个内置原生 GPUI 桌面示例，从极简计数器到十万行级多栏控制台。
 ---
 
-`demo/` crate 提供十个桌面示例，使用本地 GPUI-RSX 0.11 源码和锁定的 GPUI Kit 依赖。可以先用小示例了解单项 API，再用控制台观察多个面板之间的状态变化。
+仓库的 `demo/` crate 内置了**十个可直接运行的原生 GPUI 桌面应用**，全部锁定在已验证的 GPUI Kit 依赖组合上。新手可以从 `starter` 或 `counter` 入手，进阶开发者可直接查看 `incident_console` 的模块化架构。
 
-## 选择示例
+## 运行任意示例
 
-在仓库根目录运行下面的命令，将 `counter` 换成表中的名称：
+在仓库根目录执行（将 `counter` 替换为下表中的任意二进制名称）：
 
 ```sh
 cargo run --manifest-path demo/Cargo.toml --bin counter --locked
 ```
 
-该 crate 固定使用 Rust 1.98.1。构建前请安装对应平台的原生依赖，版本组合见[兼容性](/gpui-rsx/zh-cn/compatibility/)。
+> `demo/` 锁定 Rust `1.98.1`。构建前请确认已安装当前操作系统的原生图形编译依赖，详见[兼容性](/gpui-rsx/zh-cn/compatibility/)。
 
-| 二进制名称 | 可以尝试的操作 | 对应写法 |
-| --- | --- | --- |
-| `starter` | 运行 README 中的计数器。 | 完整最小应用、原生 Button、`rsx_listener!`。 |
-| `hello` | 打开最小视图。 | 静态 RSX、语义主题色、显式像素间距。 |
-| `counter` | 增加、减少，再重置数值。 | `rsx_listener!`、`rsx_update!`、条件 class、原生 Button 禁用状态。 |
-| `palette` | 对照色块、class 名称和颜色值。 | 动态 class 表达式。 |
-| `task_list` | 完成或重新打开指定任务。 | 重复有状态控件的 key、捕获任务 ID、派生完成数量。 |
-| `component` | 在输入框打字，再打开 Popover。 | Kit Button/Input/Popover、函数组件、上下文注入、children prop。 |
-| `syntax_gallery` | 切换条件、反转列表，再滚动查看其他语法。 | Fragment、spread、带 key 的循环、组件、状态 variant、负边距、SVG/图片/canvas。 |
-| `api_surface` | 切换条件样式、悬停查看 group 状态。 | Flex 别名、无障碍属性、tooltip、group 状态。 |
-| `project_dashboard` | 筛选任务、切换密度、完成任务、添加后续工作。 | 共享 token、选择同步、条件详情 Fragment、空状态恢复。 |
-| `incident_console` | 筛选、认领、推进事故状态并注入信号。 | 多面板拆分、共享动态 class runtime、生命周期方法、时间线、空状态。 |
+## 示例总览
 
-## 当前版本能力的用法
+| 二进制名称 | 难度 | 交互体验 | 重点展示的 API |
+| --- | --- | --- | --- |
+| `starter` | 入门 | 运行 README 中的极简计数器 | 最小完整应用启动、原生 `Button`、`rsx_listener!` |
+| `hello` | 入门 | 打开极简欢迎视图 | 静态 RSX、语义主题色、显式像素间距 |
+| `counter` | 入门 | 递增、递减与重置计数 | `rsx_listener!`、`rsx_update!`、条件 class、禁用态按钮 |
+| `palette` | 入门 | 对比色板与对应 class 名称 | 动态 class 表达式与颜色工具类 |
+| `task_list` | 进阶 | 勾选完成与重新打开单个任务 | 循环中带 `key` 的有状态控件、捕获 ID、派生统计 |
+| `component` | 进阶 | 输入文本并触发弹窗 | Kit `Button` / `Input` / `Popover`、`#[component]`、子节点传递 |
+| `syntax_gallery` | 进阶 | 切换条件、反转列表并滚动浏览 | Fragment、展开子节点、带 key 循环、状态变体、负外边距、`<svg>` / `<img>` / `<canvas>` |
+| `api_surface` | 进阶 | 切换条件样式并悬停触发分组状态 | Flex 别名、无障碍属性、Tooltip、Group 状态 |
+| `project_dashboard` | 实战 | 筛选任务、切换密度、新增跟进项 | 共享 `rsx.toml` 令牌、选中项校准、空状态恢复 |
+| `incident_console` | 实战 | 筛选 10 万行队列、分配负责人、注入信号 | 模块化多栏面板、`<uniform_list>`、共享动态运行时、事件时间线 |
 
-计数器的增减操作使用 `rsx_listener!(cx, notify, ...)`；重置操作使用由 handler 负责通知的 listener，再调用 `rsx_update!`。这样每次操作只通知一次。这些辅助宏是可选写法，直接使用 `cx.listener` 仍然有效。
+## `demo/` 中的亮点实践
 
-语法示例通过 `rsx_fragment!` 和 spread 添加子节点，并用重叠头像展示 0.11 的负边距 class。负尺寸有不同的布局规则：GPUI 会将负宽高、负最大尺寸限制为零，并忽略负最小尺寸。支持范围见 [Class 处理](/gpui-rsx/zh-cn/usage/class/)。
+- **状态辅助宏（`counter`）：** 常规操作使用 `rsx_listener!(cx, notify, ...)` 自动通知重绘，重置逻辑使用 `rsx_update!` 将多步修改合并为一次通知；直接手写 `cx.listener(...)` 同样完全支持。
+- **共享主题配置（`demo/rsx.toml`）：** 启用了 `gpui-component` 主题预设与 `dynamic-runtime = "rsx_runtime"`。小型示例直接使用语义主题色，两个控制台应用则复用自定义项目令牌。
+- **负外边距与 Fragment（`syntax_gallery`）：** 演示了 `rsx_fragment!` 子节点展开，以及用负外边距实现的叠层头像效果。
 
-`demo/rsx.toml` 启用了 Kit 主题预设和共享动态 runtime。基础示例使用语义主题色，两个控制台使用同一组项目配色 token。固定布局尽量使用静态 class，动态字符串支持的工具类范围更小。
+## 无窗口自动化测试
 
-## 不开窗口检查行为
+无需打开桌面窗口即可验证模型流转、真实 GPUI 布局、元素身份、回调与编译失败诊断：
 
 ```sh
 cargo +1.98.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --locked
 cargo +1.98.1 test --manifest-path demo/Cargo.toml --doc --locked
 ```
 
-测试覆盖模型状态转换、真实 GPUI 布局、ID、回调和语法拒绝行为，不比较截图。`api_contract`、`generated_api_contract`、`semantics_contract` 是编译契约，不属于可交互示例。
+> `api_contract`、`generated_api_contract` 与 `semantics_contract` 属于编译期合约测试目标，不是交互式图形示例。
 
-需要修改后自动重启应用时，可使用[开发重载流程](/gpui-rsx/zh-cn/guides/performance/#测量开发重载)。每次重启都会重置应用状态。
+如需了解开发期的快速重载循环，请参阅[测量开发重载](/gpui-rsx/zh-cn/guides/performance/#测量开发重载)。

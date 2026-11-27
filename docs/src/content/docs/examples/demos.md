@@ -1,48 +1,50 @@
 ---
 title: Runnable Demos
-description: Choose a native GPUI example, run it, and find the APIs it demonstrates.
+description: Explore and run ten native GPUI desktop demos covering counters, components, layouts, and multi-pane consoles.
 ---
 
-The `demo/` crate contains ten desktop examples. They use the local GPUI-RSX 0.11 source and the locked GPUI Kit dependency set. Start with a small view to learn one API, or open a console to follow state across several panels.
+The repository's `demo/` crate ships **ten runnable native GPUI applications** pinned against the verified GPUI Kit dependency set. Start with `starter` or `counter` to learn a single concept, or launch `incident_console` to study a complete multi-pane desktop app.
 
-## Choose an example
+## Run Any Demo
 
-Run from the repository root, replacing `counter` with any binary below:
+Run from the repository root (replace `counter` with any binary name below):
 
 ```sh
 cargo run --manifest-path demo/Cargo.toml --bin counter --locked
 ```
 
-The crate pins Rust 1.98.1. Install the native dependencies for your platform before building; see [compatibility](/gpui-rsx/compatibility/).
+> The demo crate pins Rust `1.98.1`. Install your platform's native graphics dependencies first—see [Compatibility](/gpui-rsx/compatibility/).
 
-| Binary | What to try | Source / API focus |
-| --- | --- | --- |
-| `starter` | Run the README's counter. | Minimal complete app, native Button, `rsx_listener!`. |
-| `hello` | Open a minimal view. | Static RSX, semantic theme colors, explicit pixel spacing. |
-| `counter` | Increase, decrease, then reset the count. | `rsx_listener!`, `rsx_update!`, conditional classes, disabled native Button. |
-| `palette` | Compare swatches and their class names. | Dynamic class expressions and color values. |
-| `task_list` | Complete and reopen individual tasks. | Keys on repeated stateful controls, captured task IDs, derived completion counts. |
-| `component` | Type into the input and open the popover. | Kit Button/Input/Popover, function components, context injection, child props. |
-| `syntax_gallery` | Toggle conditions and reverse rows. Scroll to compare the other syntax examples. | Fragments, spread, keyed loops, components, state variants, negative margins, SVG/image/canvas. |
-| `api_surface` | Toggle conditional styles and hover the group. | Flex aliases, accessibility attributes, tooltips, group states. |
-| `project_dashboard` | Filter work, change density, complete items, and add a follow-up. | Shared tokens, selection reconciliation, conditional detail fragments, empty-state recovery. |
-| `incident_console` | Filter, assign, advance status, and inject a signal. | Modular panels, shared runtime classes, lifecycle methods, timeline, empty states. |
+## Demo Catalog
 
-## Features used in the current version
+| Binary | Level | What to try | APIs demonstrated |
+| --- | --- | --- | --- |
+| `starter` | Beginner | Run the minimal counter from the README | Minimal app bootstrap, native `Button`, `rsx_listener!` |
+| `hello` | Beginner | Open a clean single-panel view | Static RSX, semantic theme colors, explicit pixel spacing |
+| `counter` | Beginner | Increment, decrement, and reset state | `rsx_listener!`, `rsx_update!`, conditional classes, disabled `Button` |
+| `palette` | Beginner | Compare color swatches and class names | Dynamic class expressions and color utilities |
+| `task_list` | Intermediate | Complete and reopen individual tasks | Keyed stateful loops, captured IDs, derived counts |
+| `component` | Intermediate | Type into inputs and open popovers | Kit `Button` / `Input` / `Popover`, `#[component]`, child props |
+| `syntax_gallery` | Intermediate | Toggle conditions, reverse rows, and scroll | Fragments, spread, keyed loops, state variants, negative margins, `<svg>` / `<img>` / `<canvas>` |
+| `api_surface` | Intermediate | Toggle conditional styles and hover groups | Flex aliases, accessibility attributes, tooltips, group states |
+| `project_dashboard` | Advanced | Filter work, adjust density, add follow-ups | Shared `rsx.toml` tokens, selection reconciliation, empty-state recovery |
+| `incident_console` | Advanced | Filter 100k rows, assign owners, inject signals | Modular panels, `<uniform_list>`, shared dynamic runtime, event timeline |
 
-The counter uses `rsx_listener!(cx, notify, ...)` for increment/decrement. Reset uses the handler-managed form with `rsx_update!`, so each action sends one notification. These are optional helpers; direct `cx.listener` callbacks remain valid.
+## Highlights in `demo/`
 
-The syntax gallery uses `rsx_fragment!` with spread children and shows 0.11 negative margin classes with overlapping avatars. Negative sizes have different layout behavior: GPUI clamps widths, heights, and maximum sizes to zero and ignores negative minimum sizes. See [Class Handling](/gpui-rsx/usage/class/).
+- **State helpers (`counter`):** Uses `rsx_listener!(cx, notify, ...)` for single-step updates and `rsx_update!` when grouping state changes into one notification. Direct `cx.listener(...)` callbacks remain supported everywhere.
+- **Shared tokens (`demo/rsx.toml`):** Enables the `gpui-component` theme preset and `dynamic-runtime = "rsx_runtime"`. Small demos use semantic theme classes, while `project_dashboard` and `incident_console` share custom project tokens.
+- **Negative margins (`syntax_gallery`):** Shows overlapping avatars with negative margin classes and `rsx_fragment!` spread children.
 
-`demo/rsx.toml` enables the Kit theme preset and shared dynamic runtime. Small examples use semantic theme colors. The two consoles share named project colors so their panels stay consistent. Keep fixed layout classes static; dynamic class strings support a smaller utility set.
+## Headless Tests & Contracts
 
-## Check behavior without opening windows
+Verify layout, element identity, callbacks, and rejected syntax without opening desktop windows:
 
 ```sh
 cargo +1.98.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --locked
 cargo +1.98.1 test --manifest-path demo/Cargo.toml --doc --locked
 ```
 
-These tests cover model transitions, real GPUI layout, IDs, callbacks, and rejected syntax. They do not compare screenshots. `api_contract`, `generated_api_contract`, and `semantics_contract` are compile contracts, so they are not listed as interactive examples.
+> `api_contract`, `generated_api_contract`, and `semantics_contract` are compile-time contract binaries rather than interactive GUI apps.
 
-For a rebuild/restart loop, use the [development reload workflow](/gpui-rsx/guides/performance/#measure-development-reloads). It resets application state on each restart.
+For fast rebuild/restart loops during UI iteration, see [Measure development reloads](/gpui-rsx/guides/performance/#measure-development-reloads).

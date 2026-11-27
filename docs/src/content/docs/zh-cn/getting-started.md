@@ -1,45 +1,66 @@
 ---
 title: 快速开始
-description: 安装 GPUI-RSX 并渲染第一个 GPUI 视图。
+description: 安装 GPUI-RSX，配置 GPUI Kit，并运行你的第一个原生 GPUI 桌面视图。
 ---
 
-用 RSX 标签和 Rust 表达式编写 GPUI 视图，宏会在编译期将静态标记展开为 GPUI builder 调用。本页从依赖配置开始，带你打开第一个窗口。
+几分钟内从零跑通一个原生 GPUI 桌面窗口。**GPUI-RSX** 会在编译期把类 JSX 标记直接展开为原生 GPUI builder 调用——没有虚拟 DOM，也没有运行时模板解析开销。
 
-:::note[GPUI 元素与 HTML-like 名称]
-`button`、`input` 等名称是 GPUI `div()` 的别名，不提供 HTML 输入和表单行为。使用组件库控件时，请显式指定构造方式，例如 `<Button("save") label={"Save"} />` 或 `<Button base={Button::new("save")} label={"Save"} />`；导入和构造规则见[组件](/gpui-rsx/zh-cn/usage/syntax/#组件)。
+:::caution[上手前先了解两件事]
+1. **类 HTML 标签本质都是 GPUI 容器：** `div`、`span`、`button`、`input`、`form` 都会展开为 GPUI 的 `div()`，不包含浏览器表单或焦点语义。需要原生交互控件时，请使用组件构造语法，例如 `<Button("save") label="保存" primary />`（详见[组件语法](/gpui-rsx/zh-cn/usage/syntax/#组件)）。
+2. **默认按像素计算间距：** `p-4`、`gap-4` 默认表示 `4px`。若习惯 Tailwind 的 4px 刻度（`gap-4` → `16px`），请使用 `rsx_tw!` 或在 [`rsx.toml`](/gpui-rsx/zh-cn/guides/theming/) 中为整个 crate 开启。
 :::
 
-## 安装
+## 1. 添加依赖
 
-在应用的 `Cargo.toml` 中添加 GPUI Kit 和 GPUI-RSX；将 Kit 命名为 `gpui`，供宏展开使用：
+在 `Cargo.toml` 中引入 **GPUI Kit**（重命名为 `gpui`，确保宏展开路径一致）与 **GPUI-RSX**：
 
-```toml
+```toml title="Cargo.toml"
 [dependencies]
 gpui = { package = "gpui-kit", version = "=0.10.0" }
 gpui-rsx = "0.13.0"
 ```
 
-Kit 固定配套的 `gpui-pre` 快照，并导出 GPUI、组件和资源。应用应提交 `Cargo.lock`，固定完整依赖图。
+GPUI Kit 锁定了匹配的 `gpui-pre` 快照，并统一重导出引擎、`gpui-component` 控件与图标资源。建议将 `Cargo.lock` 提交到仓库，确保团队构建一致。
 
-如果你从 Zed Git 或官方 `gpui = "0.2.2"` 迁移，请采用[迁移指南](/gpui-rsx/zh-cn/guides/migration/)中的当前 Kit 迁移章节。
+> 如果你正在从 Zed Git 依赖或官方 `gpui = "0.2.2"` 迁移，请参阅[迁移指南](/gpui-rsx/zh-cn/guides/migration/)。
 
-## 完整视图
+## 2. 编写第一个视图
 
-创建 `src/main.rs`，写入下面的完整视图。需要同时引入 GPUI 和 prelude，让宏生成的 builder 方法在作用域内可用。
+将 `src/main.rs` 替换为下面的完整计数器示例。请务必同时导入 `gpui::*` 和 `gpui::prelude::*`，让宏展开后的 builder 方法位于当前作用域中：
 
-```rust
-use gpui::*;
+```rust title="src/main.rs"
+use gpui::component::{
+    ActiveTheme as _,
+    button::{Button, ButtonVariants as _},
+};
 use gpui::prelude::*;
-use gpui_rsx::rsx;
+use gpui::*;
+use gpui_rsx::{rsx, rsx_listener};
 
-struct HelloView;
+#[derive(Default)]
+struct CounterView {
+    count: usize,
+}
 
-impl Render for HelloView {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+impl Render for CounterView {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         rsx! {
-            <div class="size-full flex flex-col gap-[12px] p-[24px]">
-                <h1 class="text-xl font-bold">{"Hello GPUI-RSX"}</h1>
-                <p class="text-gray-600">{"This markup expands to GPUI builder calls."}</p>
+            <div
+                class="size-full flex flex-col gap-[16px] p-[24px]"
+                bg={cx.theme().background}
+                text_color={cx.theme().foreground}
+            >
+                <h1 class="text-xl font-bold">{format!("Count: {}", self.count)}</h1>
+                <p class="text-sm text-gray-500">
+                    {"静态 RSX 会在编译期直接展开为原生 GPUI builder 调用。"}
+                </p>
+                <Button("increment")
+                    label="加一"
+                    primary
+                    onClick={rsx_listener!(cx, notify, |view, _, _, _| {
+                        view.count += 1;
+                    })}
+                />
             </div>
         }
     }
@@ -49,36 +70,40 @@ fn main() {
     application().with_assets(assets::Assets).run(|cx: &mut App| {
         gpui::init(cx);
         gpui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|_cx| HelloView)
-        }).unwrap();
+            cx.new(|_| CounterView::default())
+        })
+        .expect("failed to open window");
         cx.activate(true);
     });
 }
 ```
 
-## 运行应用
+## 3. 运行应用
 
-在应用目录执行：
+在应用根目录执行：
 
 ```sh
 cargo run
 ```
 
-GPUI 需要对应平台的原生构建依赖。请参考[兼容性矩阵](/gpui-rsx/zh-cn/compatibility/)对齐 GPUI Kit、Rust 和组件版本。
+GPUI 依赖当前操作系统的原生图形编译环境。请参考[兼容性矩阵](/gpui-rsx/zh-cn/compatibility/)核对 Rust、GPUI Kit 与组件库版本。
 
-想先试用现成应用，可以从[可运行示例](/gpui-rsx/zh-cn/examples/demos/)选择：`counter` 适合了解事件，`component` 适合查看原生控件。
+:::tip[想先直接运行现成示例？]
+在本仓库根目录下，可以直接体验内置的十个[可运行示例](/gpui-rsx/zh-cn/examples/demos/)：
 
-## 第一个元素
-
-最小的 RSX 表达式会创建一个 GPUI `div()`：
-
-```rust
-rsx! {
-    <div>{"Hello, GPUI!"}</div>
-}
+```sh
+cargo run --manifest-path demo/Cargo.toml --bin starter --locked
+cargo run --manifest-path demo/Cargo.toml --bin incident_console --locked
 ```
+:::
 
-文本子节点既可以写成字符串字面量，也可以写成 Rust 表达式：
+## 核心心智模型
+
+窗口跑起来之后，掌握下面四个模式就能覆盖 90% 的日常界面开发：
+
+### 元素与文本子节点
+
+每个标签都会展开为 GPUI builder 链，你可以在标签内自由混写字符串字面量与 Rust 表达式：
 
 ```rust
 rsx! {
@@ -87,53 +112,21 @@ rsx! {
         {self.count.to_string()}
     </div>
 }
+// 编译期展开为：
+// div().child("Count: ").child(self.count.to_string())
 ```
 
-## 属性
+### 标志、值属性与驼峰别名
 
-Flag 属性会变成无参方法调用：
+| RSX 写法 | 展开结果 | 适用场景 |
+| --- | --- | --- |
+| `<div flex flex_col rounded_md />` | `.flex().flex_col().rounded_md()` | 无参布尔标志方法 |
+| `<div gap={px(16.0)} bg={rgb(0x3b82f6)} />` | `.gap(px(16.0)).bg(rgb(0x3b82f6))` | 强类型 Rust 数值与主题色 |
+| `<button onClick={handler} textColor={rgb(0xffffff)} />` | `.on_click(handler).text_color(...)` | 用驼峰别名映射 GPUI 的下划线方法 |
 
-```rust
-rsx! {
-    <div flex flex_col rounded_md />
-}
-```
+### 静态与条件 `class`
 
-Value 属性会把 Rust 表达式传给 builder 方法：
-
-```rust
-rsx! {
-    <div gap={px(16.0)} bg={rgb(0x3b82f6)} />
-}
-```
-
-GPUI 使用 snake_case 的地方，可以用 CamelCase alias：
-
-```rust
-rsx! {
-    <button onClick={handler} textColor={rgb(0xffffff)}>
-        {"Save"}
-    </button>
-}
-```
-
-## Class 属性
-
-稳定的 Tailwind-like 工具类列表建议使用 `class`：
-
-```rust
-rsx! {
-    <div class="flex flex-col gap-4 p-4 bg-blue-500 text-white">
-        {"Content"}
-    </div>
-}
-```
-
-:::note[默认间距以像素为单位]
-`p-4` 和 `gap-4` 表示 4px。若需要每单位 4px 的 Tailwind 刻度，请使用 `rsx_tw!` 或[项目配置](/gpui-rsx/zh-cn/guides/theming/)。`gap_4` 等具名属性继续使用 GPUI 原生单位，不受 class 刻度影响。
-:::
-
-静态 class 字符串以及条件字面量数组都会在编译期直接展开，无运行时解析开销：
+静态字符串与 `clsx` 风格的条件数组都会在**编译期完全展开**，零运行时解析成本：
 
 ```rust
 rsx! {
@@ -143,58 +136,21 @@ rsx! {
             if selected { "bg-blue-500 text-white" } else { "bg-gray-100" },
             disabled && "opacity-50",
         ]}
+        w={px(self.sidebar_width)}
+        bg={cx.theme().background}
     >
         {label.as_str()}
     </div>
 }
 ```
 
-如果尺寸或颜色本来就是计算好的 Rust 表达式，直接写成具名属性最直观：
+当 `class` 字符串在运行时动态拼接（`class={row_class}`）时，宏会生成紧凑的 `StyleRefinement` 匹配器。动态字符串不支持 `hover:` / `active:` 等状态变体与带状态的滚动类，完整边界请阅读 [Class 处理](/gpui-rsx/zh-cn/usage/class/)。
 
-```rust
-rsx! {
-    <div class="flex" w={px(self.sidebar_width)} bg={cx.theme().background} />
-}
-```
+### 交互控件与带 `key` 的列表
 
-对于必须在运行时外部拼装的字符串（`class={row_class}`），宏会生成基于 `StyleRefinement` 的轻量匹配器。动态字符串不支持状态前缀（`hover:`、`active:`）和有状态滚动类；完整能力边界见 [Class 处理](/gpui-rsx/zh-cn/usage/class/)。
-
-## 控件、事件与列表
-
-使用 `gpui-component` 控件时，可以直接用 `<Button("id")>` 传入构造参数（展开为 `Button::new("id")`），配合 `rsx_listener!(cx, notify, ...)` 更新状态并自动通知重绘：
-
-```rust
-use gpui::component::button::{Button, ButtonVariants as _};
-use gpui_rsx::{rsx, rsx_listener};
-
-rsx! {
-    <Button("increment")
-        label="增加"
-        primary
-        onClick={rsx_listener!(cx, notify, |view, _, _, _| {
-            view.count += 1;
-        })}
-    />
-}
-```
-
-原生 GPUI 容器同样可以直接接收 `cx.listener(...)`：
-
-```rust
-rsx! {
-    <button
-        class="px-8 py-4 bg-blue-500 text-white rounded-md cursor-pointer"
-        onClick={cx.listener(|view, _, _window, cx| {
-            view.count += 1;
-            cx.notify();
-        })}
-    >
-        {"Increment"}
-    </button>
-}
-```
-
-在 `{for ...}` 中渲染重复的可交互元素时，添加 `key={...}` 让每行保持稳定的元素身份（若等高列表超过几百条，可改用虚拟列表 `<uniform_list>`）：
+- **组件构造：** 用括号直传构造参数（`<Button("save") ... />` → `Button::new("save")`）。
+- **事件更新：** 使用 `rsx_listener!(cx, notify, |view, _, _, _| { ... })` 自动在状态变更后触发重绘，也可以继续手写 `cx.listener(...)`。
+- **循环列表：** 在 `{for ...}` 中渲染带交互状态的元素时，务必提供 `key={...}` 维持稳定身份。数百行以上的等高列表请直接使用 `<uniform_list>`。
 
 ```rust
 rsx! {
@@ -208,28 +164,11 @@ rsx! {
 }
 ```
 
-## 检查 Demo
+## 下一步阅读
 
-仓库内置 demo crate，用来验证真实 GPUI 集成：
-
-```bash
-cargo check --manifest-path demo/Cargo.toml --bins --locked
-```
-
-demo lockfile 会固定 Kit、GPUI 快照和 `gpui-component`，方便复现兼容性问题。
-
-可以直接运行完整的多面板示例：
-
-```bash
-cargo run --manifest-path demo/Cargo.toml --bin incident_console --locked
-```
-
-## 下一步
-
-- 用[主题与设计令牌](/gpui-rsx/zh-cn/guides/theming/)统一颜色、间距与排版。
-- 阅读 [CLI 与编辑器](/gpui-rsx/zh-cn/guides/tooling/)配置补全、诊断与格式化。
-- 阅读[语法参考](/gpui-rsx/zh-cn/usage/syntax/)了解元素、属性、子节点和 Fragment。
-- 在依赖动态 class 前阅读 [Class 处理](/gpui-rsx/zh-cn/usage/class/)。
-- 在循环中渲染可交互行前阅读 [ID 与 Key](/gpui-rsx/zh-cn/usage/ids/)。
-- 阅读[事故响应控制台](/gpui-rsx/zh-cn/examples/incident-console/)查看模块化应用示例。
-- 对齐 GPUI、gpui-component、Rust 和 demo lockfile 时阅读 [兼容性](/gpui-rsx/zh-cn/compatibility/)。
+- **[语法参考](/gpui-rsx/zh-cn/usage/syntax/)** — 全面掌握标签、Fragment、循环、`#[component]` 与具名插槽。
+- **[Class 处理](/gpui-rsx/zh-cn/usage/class/)** — 深入了解静态展开、条件数组、状态变体与动态匹配边界。
+- **[主题与设计令牌](/gpui-rsx/zh-cn/guides/theming/)** — 用 `rsx.toml` 统一管理颜色、间距与字体令牌。
+- **[ID 与 Key](/gpui-rsx/zh-cn/usage/ids/)** — 理解自动 ID 生成机制及循环中 `key` / `id` 的选择。
+- **[CLI 与编辑器](/gpui-rsx/zh-cn/guides/tooling/)** — 配置 VS Code / Zed LSP、格式化、Lint 与 `cargo rsx dev`。
+- **[事故响应控制台](/gpui-rsx/zh-cn/examples/incident-console/)** — 学习完整的多栏原生桌面应用架构。

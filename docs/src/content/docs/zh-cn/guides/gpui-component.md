@@ -1,25 +1,27 @@
 ---
 title: gpui-component
-description: 配合 gpui-component builder 使用 GPUI-RSX，并避免重复 GPUI crate 实例。
+description: 通过 GPUI Kit 在 GPUI-RSX 中无冲突地集成 gpui-component 原生控件。
 ---
 
-通过 `gpui::component` 使用 Kit 提供的原生控件。控件与应用必须解析到同一个 GPUI 来源。[示例索引](/gpui-rsx/zh-cn/examples/demos/)中的 `component` 包含可操作的 Button、Input 和 Popover。
+通过 **GPUI Kit** 的 `gpui::component` 模块使用原生控件，可确保应用代码与组件库始终共享同一份 GPUI 引擎实例。你可以运行[可运行示例](/gpui-rsx/zh-cn/examples/demos/)中的 `component` 程序，直接体验 `Button`、`Input` 与 `Popover`。
 
-## 依赖形态
+## 1. 统一依赖配置
 
-demo 使用：
+将 `gpui-kit` 重命名为 `gpui`：
 
-```toml
+```toml title="Cargo.toml"
 [dependencies]
 gpui = { package = "gpui-kit", version = "=0.10.0" }
-gpui-rsx = { path = ".." }
+gpui-rsx = "0.13.0"
 ```
 
-Kit 统一提供配套的 GPUI 快照、组件和资源。应用应提交 lockfile；调用 `gpui::init(cx)` 初始化，再用 `gpui::open_window(...)` 打开窗口。
+GPUI Kit 通过 `gpui::component` 导出带样式的控件，通过 `gpui::base` 导出无样式基础行为，并通过 `gpui::assets` 提供图标资源。打开窗口前请调用 `gpui::init(cx)`，并使用 `gpui::open_window(...)` 挂载根视图。
 
-## 构造参数简写 `<Tag(...)>` 与 `base`
+## 2. 构造控件：`<Tag(...)>` 与 `base={...}`
 
-通过 `Type::new(...)` 构造的组件可以直接在标签名后传入构造参数：
+### 构造简写（推荐）
+
+对于通过 `Type::new(...)` 构造的组件，可以直接在标签名后的括号内传参：
 
 ```rust
 use gpui::component::button::{Button, ButtonVariants as _};
@@ -27,53 +29,48 @@ use gpui::component::Sizable as _;
 
 rsx! {
     <Button("save")
-        label={"Save"}
+        label="保存"
         small
         primary
     />
 }
+// 编译期展开为：
+// Button::new("save").label("保存").small().primary()
 ```
 
-大写类型路径会将 `<Button("save") ... />` 展开为 `Button::new("save")`、将 `<Tab() ... />` 展开为 `Tab::new()`；小写函数路径则调用 `helper(...)`。
+- 大写路径会展开为 `Type::new(...)`（例如 `<Button("save") />` → `Button::new("save")`，`<Tab() />` → `Tab::new()`）。
+- 小写路径会直接调用同名工厂函数（`<widget("a") />` → `widget("a")`）。
 
-如果需要复用预先配置的 builder，或调用不适合作为属性书写的方法链，仍可使用宏专用的 `base` 属性：
+### 使用 `base={...}` 传入预配置构造器
+
+当你手里已有构造好的 builder，或需要调用与 GPUI 有状态属性重名的组件方法时，请使用宏专用的 `base` 属性：
 
 ```rust
+// Tab::aria_label 是组件自身方法，写成属性会被识别为 GPUI 的有状态 aria_label
 rsx! {
-    <Button
-        base={Button::new("save")}
-        label={"Save"}
-        small
-        primary
+    <Tab
+        base={Tab::new().label("概览").aria_label("概览标签页")}
+        underline
     />
 }
 ```
 
-`base` 会替换推导出的构造器，不会生成 `.base(...)` 方法调用。
+:::note[`base` 仅由宏消费]
+`base={...}` 会直接替换推导出的构造函数，不会生成 `.base(...)` 调用；不能在同一个元素上同时使用 `base` 和 `<Tag(...)>`。
+:::
 
-组件方法名与 GPUI stateful 属性重名时也应使用 `base`。例如
-`gpui::component::tab::Tab::aria_label` 是组件 builder；直接写成 RSX 属性会按 GPUI 的
-stateful `aria_label` 分类。应显式保留组件方法链：
+## 3. 导入扩展 Trait
 
-```rust
-<Tab base={Tab::new().label("Overview").aria_label("Overview tab")} underline />
-```
-
-Kit 通过 `gpui::component` 导出带样式的组件，通过 `gpui::base` 导出基础行为。
-可序列化的 `Edges` helper 从 `gpui::base` 或 `gpui::component` 导入；各层共享同一套渲染引擎类型。
-
-## 显式导入扩展 Trait
-
-很多 `gpui-component` 方法来自扩展 trait。建议在组件使用处显式导入：
+`gpui-component` 的许多样式与变体方法（如 `.primary()`、`.small()`）定义在扩展 trait 上。在视图模块顶部显式导入它们，能让编译错误更直观：
 
 ```rust
-use gpui::component::button::ButtonVariants as _;
+use gpui::component::button::{Button, ButtonVariants as _};
 use gpui::component::Sizable as _;
 ```
 
-这样宏生成的方法链可以正常通过类型检查，缺少 trait 导入时也更容易定位。
+## 4. 校验单一引擎实例
 
-## 兼容性检查
+如果编译器报组件与应用之间的 GPUI 类型不匹配，优先排查是否存在多个 `gpui-pre` 实例：
 
 ```bash
 cargo check --manifest-path demo/Cargo.toml --bins --locked
@@ -81,4 +78,4 @@ cargo xtask check-gpui
 cargo tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
 ```
 
-如果组件类型不匹配，先查看依赖树。大多数问题来自重复 GPUI crate 实例。
+请提交应用的 `Cargo.lock`，确保团队解析出完全一致的 Kit 依赖图。

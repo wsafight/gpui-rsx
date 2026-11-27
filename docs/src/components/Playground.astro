@@ -1,30 +1,93 @@
 ---
 const zh = Astro.locals.starlightRoute.lang.toLowerCase().startsWith('zh');
 const text = zh ? {
-  theme: '主题（rsx.toml，可选）', themeHint: '静态 token 用于预览；Rust 表达式仅展示。', themeLimit: '主题超过 20,000 字符限制。',
-  strict: '严格诊断', tailwind: 'Tailwind 刻度', format: '格式化 RSX', convert: '转换 JSX / TSX', share: '复制分享链接',
-  source: '源代码', hint: '编辑 RSX，或粘贴 JSX 后转换', expansion: 'Rust 展开结果', preview: '静态布局预览',
-  previewNote: '静态布局近似展示，实际效果请在原生应用中验证。', diagnostics: '诊断与转换提示',
-  previewCount: '{count} 处样式或行为未模拟', previewLang: 'zh-CN', expression: '{ Rust 表达式 }', children: '{ 子节点 }', loop: '循环模板', component: '组件', unknown: '未知语法', behavior: '属性 / 交互行为', dynamic: '动态 class',
-  loading: '正在加载 Rust 解析器…', checking: '正在检查…', limit: '源码超过 Playground 的 100,000 字符限制。',
-  empty: '没有诊断信息。', failed: '解析器未能加载，请刷新页面重试。', tooLong: '源码过长，无法生成分享链接。',
-  copied: '分享链接已复制。', address: '分享链接已更新到地址栏。', invalid: '分享链接无效，已使用默认示例。',
-  diagnosticsCount: '{count} 条诊断。', conversionCount: '{count} 条转换提示需要检查。',
-  tailwindScale: 'Tailwind：每单位 4px。', pixelScale: '默认：每单位 1px。',
-  error: '错误', warning: '警告', info: '提示', review: '待检查', conversion: '转换提示',
+  presetsLabel: '示例模板',
+  theme: '主题配置（rsx.toml，可选）',
+  themeHint: '静态 token 会实时呈现在预览中；Rust 表达式仅作展开展示。',
+  themeLimit: '主题超过 20,000 字符限制。',
+  strict: '严格诊断',
+  tailwind: 'Tailwind 刻度 (4px)',
+  format: '格式化 RSX',
+  convert: '转换 JSX / TSX',
+  share: '复制分享链接',
+  source: '源代码',
+  hint: '直接编辑 RSX，或粘贴 JSX 后点击转换',
+  expansion: 'Rust 展开结果',
+  preview: '静态布局预览',
+  previewNote: '浏览器仅近似展示静态布局，最终渲染与交互请在原生 GPUI 应用中验证。',
+  diagnostics: '诊断与转换提示',
+  previewCount: '{count} 处样式或行为未模拟',
+  previewLang: 'zh-CN',
+  expression: '{ Rust 表达式 }',
+  children: '{ 子节点 }',
+  loop: '循环模板',
+  component: '组件',
+  unknown: '未知语法',
+  behavior: '属性 / 交互行为',
+  dynamic: '动态 class',
+  loading: '正在加载 Rust 解析器…',
+  checking: '正在分析…',
+  limit: '源码超过 Playground 的 100,000 字符限制。',
+  empty: '没有诊断信息。',
+  failed: '解析器未能加载，请刷新页面重试。',
+  tooLong: '源码过长，无法生成分享链接。',
+  copied: '分享链接已复制。',
+  address: '分享链接已更新到地址栏。',
+  invalid: '分享链接无效，已恢复默认示例。',
+  diagnosticsCount: '{count} 条诊断。',
+  conversionCount: '{count} 条转换提示需要检查。',
+  tailwindScale: 'Tailwind 刻度：每单位 4px。',
+  pixelScale: '默认像素刻度：每单位 1px。',
+  error: '错误',
+  warning: '警告',
+  info: '提示',
+  review: '待检查',
+  conversion: '转换提示',
 } : {
-  theme: 'Theme (rsx.toml, optional)', themeHint: 'Static tokens appear in preview; Rust expressions are displayed only.', themeLimit: 'Theme exceeds the 20,000 character limit.',
-  strict: 'Strict diagnostics', tailwind: 'Tailwind scale', format: 'Format RSX', convert: 'Convert JSX / TSX', share: 'Copy share link',
-  source: 'Source', hint: 'Edit RSX, or paste JSX to convert', expansion: 'Expanded Rust', preview: 'Static layout preview',
-  previewNote: 'Approximate static layout. Verify the final result in your native app.', diagnostics: 'Diagnostics & conversion notes',
-  previewCount: '{count} element(s) have styles or behavior omitted', previewLang: 'en', expression: '{ Rust expression }', children: '{ children }', loop: 'Loop template', component: 'Component', unknown: 'Unknown syntax', behavior: 'Attributes / interactions', dynamic: 'Dynamic classes',
-  loading: 'Loading the Rust parser…', checking: 'Checking…', limit: 'Source exceeds the 100,000 character playground limit.',
-  empty: 'No diagnostics.', failed: 'The parser could not load. Reload to retry.', tooLong: 'Source is too long for a share link.',
-  copied: 'Share link copied.', address: 'Share link is in the address bar.', invalid: 'Invalid share link; using the example.',
-  diagnosticsCount: '{count} diagnostic(s).', conversionCount: '{count} conversion note(s) need review.',
-  tailwindScale: 'Tailwind: 4px per unit.', pixelScale: 'Default: 1px per unit.',
-  error: 'error', warning: 'warning', info: 'info', review: 'review', conversion: 'conversion',
+  presetsLabel: 'Presets',
+  theme: 'Theme (rsx.toml, optional)',
+  themeHint: 'Static tokens appear in preview; Rust expressions are shown in the expansion only.',
+  themeLimit: 'Theme exceeds the 20,000 character limit.',
+  strict: 'Strict diagnostics',
+  tailwind: 'Tailwind scale (4px)',
+  format: 'Format RSX',
+  convert: 'Convert JSX / TSX',
+  share: 'Copy share link',
+  source: 'Source',
+  hint: 'Edit RSX directly, or paste JSX and click Convert',
+  expansion: 'Expanded Rust',
+  preview: 'Static layout preview',
+  previewNote: 'Approximate static layout only. Verify final rendering and interactions in your native GPUI app.',
+  diagnostics: 'Diagnostics & conversion notes',
+  previewCount: '{count} element(s) have styles or behavior omitted',
+  previewLang: 'en',
+  expression: '{ Rust expression }',
+  children: '{ children }',
+  loop: 'Loop template',
+  component: 'Component',
+  unknown: 'Unknown syntax',
+  behavior: 'Attributes / interactions',
+  dynamic: 'Dynamic classes',
+  loading: 'Loading the Rust parser…',
+  checking: 'Analyzing…',
+  limit: 'Source exceeds the 100,000 character playground limit.',
+  empty: 'No diagnostics.',
+  failed: 'The parser could not load. Reload to retry.',
+  tooLong: 'Source is too long for a share link.',
+  copied: 'Share link copied.',
+  address: 'Share link is in the address bar.',
+  invalid: 'Invalid share link; using the default example.',
+  diagnosticsCount: '{count} diagnostic(s).',
+  conversionCount: '{count} conversion note(s) need review.',
+  tailwindScale: 'Tailwind scale: 4px per unit.',
+  pixelScale: 'Default pixel scale: 1px per unit.',
+  error: 'error',
+  warning: 'warning',
+  info: 'info',
+  review: 'review',
+  conversion: 'conversion',
 };
+
 const example = `<div class="flex flex-col gap-[20px] p-[24px] w-full max-w-[420px] bg-white border border-zinc-200 rounded-lg">
     <div class="flex flex-col gap-[8px]">
         <h1 class="text-xl font-semibold text-zinc-900">{"${zh ? '发布前检查' : 'Release checklist'}"}</h1>
@@ -39,8 +102,78 @@ const example = `<div class="flex flex-col gap-[20px] p-[24px] w-full max-w-[420
         <button class="px-[16px] py-[10px] bg-teal-700 text-white text-sm font-medium rounded-md hover:bg-teal-800">{"${zh ? '审阅变更' : 'Review changes'}"}</button>
     </div>
 </div>`;
+
+const presets = [
+  {
+    id: 'card',
+    label: zh ? '发布卡片' : 'Checklist card',
+    tailwind: false,
+    theme: '',
+    source: example,
+  },
+  {
+    id: 'conditional',
+    label: zh ? '条件样式数组' : 'Conditional classes',
+    tailwind: true,
+    theme: '',
+    source: `<div class="flex flex-col gap-3 p-6 w-full max-w-[420px] bg-white border border-zinc-200 rounded-xl">
+    <div class="flex items-center justify-between">
+        <span class="text-base font-semibold text-zinc-900">{"${zh ? '部署状态' : 'Deployment status'}"}</span>
+        <span class={[
+            "px-2.5 py-1 rounded-full text-xs font-medium",
+            if is_ready { "bg-emerald-100 text-emerald-800" } else { "bg-amber-100 text-amber-800" },
+        ]}>{"${zh ? '就绪' : 'Ready'}"}</span>
+    </div>
+    <p class="text-sm text-zinc-600">{"${zh ? '条件分支中的字面量 class 在编译期零开销展开。' : 'Literal branches inside class arrays expand at compile time.'}"}</p>
+</div>`,
+  },
+  {
+    id: 'tokens',
+    label: zh ? '设计令牌主题' : 'Design tokens',
+    tailwind: false,
+    theme: `[colors]\nbrand = "#0d7a66"\nsurface = "#f4faf7"\n\n[radius]\ncard = "14px"\n\n[spacing]\ngutter = "16px"`,
+    source: `<div class="flex flex-col gap-gutter p-gutter w-full max-w-[400px] bg-surface border border-zinc-200 rounded-card">
+    <h2 class="text-lg font-bold text-brand">{"${zh ? '共享设计令牌' : 'Shared design tokens'}"}</h2>
+    <p class="text-sm text-zinc-700">{"${zh ? '在 rsx.toml 中定义的颜色、圆角和间距会直接展开为 GPUI 调用。' : 'Colors, radii, and spacing from rsx.toml compile directly to GPUI calls.'}"}</p>
+</div>`,
+  },
+  {
+    id: 'jsx',
+    label: zh ? 'JSX 待转换' : 'JSX to convert',
+    tailwind: true,
+    theme: '',
+    source: `<div className="flex items-center justify-between p-4 bg-white rounded-lg border border-zinc-200">
+    <div>
+        <h3 className="text-base font-semibold text-zinc-900">${zh ? '从 React 迁移' : 'Migrate from React'}</h3>
+        <p className="text-sm text-zinc-500">${zh ? '点击上方“转换 JSX / TSX”查看结果' : 'Click "Convert JSX / TSX" above to transform'}</p>
+    </div>
+    <button className="px-4 py-2 bg-teal-700 text-white rounded-md text-sm">${zh ? '继续' : 'Continue'}</button>
+</div>`,
+  },
+];
 ---
-<div class="rsx-playground not-content" data-messages={JSON.stringify(text)} data-pagefind-ignore>
+
+<div
+  class="rsx-playground not-content"
+  data-messages={JSON.stringify(text)}
+  data-presets={JSON.stringify(presets)}
+  data-pagefind-ignore
+>
+  <div class="preset-bar" role="group" aria-label={text.presetsLabel}>
+    <span class="preset-label">{text.presetsLabel}</span>
+    <div class="preset-list">
+      {presets.map((preset, index) => (
+        <button
+          type="button"
+          class={`preset-chip ${index === 0 ? 'is-active' : ''}`}
+          data-preset-id={preset.id}
+        >
+          {preset.label}
+        </button>
+      ))}
+    </div>
+  </div>
+
   <div class="workbench">
     <div class="toolbar">
       <div class="options">
@@ -53,40 +186,74 @@ const example = `<div class="flex flex-col gap-[20px] p-[24px] w-full max-w-[420
         <button id="rsx-share" class="share-button" type="button">{text.share}</button>
       </div>
     </div>
+
     <div class="workspace">
       <div class="editor-panel">
-        <div class="editor-heading"><label for="rsx-source">{text.source}<span>RSX</span></label><span class="editor-hint">{text.hint}</span></div>
-        <textarea id="rsx-source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="rsx-status">{example}</textarea>
+        <div class="editor-heading">
+          <label for="rsx-source">{text.source}<span>RSX</span></label>
+          <span class="editor-hint">{text.hint}</span>
+        </div>
+        <textarea
+          id="rsx-source"
+          spellcheck="false"
+          autocapitalize="off"
+          autocomplete="off"
+          aria-describedby="rsx-status"
+        >{example}</textarea>
       </div>
+
       <section class="preview-panel">
-        <div class="panel-heading"><h2>{text.preview}</h2><span class="live-indicator">{zh ? '实时预览' : 'Live preview'}</span></div>
+        <div class="panel-heading">
+          <h2>{text.preview}</h2>
+          <span class="live-indicator">{zh ? '实时预览' : 'Live preview'}</span>
+        </div>
         <iframe id="rsx-preview" title={text.preview} sandbox=""></iframe>
         <p class="preview-note">{text.previewNote}</p>
       </section>
     </div>
+
     <details class="theme-panel">
       <summary>{text.theme}</summary>
       <p>{text.themeHint}</p>
-      <textarea id="rsx-theme" spellcheck="false" aria-label={text.theme} placeholder={'[colors]\nbrand = "#0f766e"'}></textarea>
+      <textarea
+        id="rsx-theme"
+        spellcheck="false"
+        aria-label={text.theme}
+        placeholder={'[colors]\nbrand = "#0f766e"'}
+      ></textarea>
     </details>
+
     <p id="rsx-status" data-state="checking" role="status" aria-live="polite">{text.loading}</p>
   </div>
+
   <details id="rsx-preview-notes" class="preview-limitations" hidden>
     <summary id="rsx-preview-note-count"></summary>
     <ul id="rsx-preview-note-list"></ul>
   </details>
-  <details class="expansion-panel">
-    <summary><span>{text.expansion}</span><span class="language-label">RUST</span></summary>
+
+  <details class="expansion-panel" open>
+    <summary>
+      <span>{text.expansion}</span>
+      <span class="language-label">RUST</span>
+    </summary>
     <pre tabindex="0" aria-label={text.expansion}><code id="rsx-expansion"></code></pre>
   </details>
+
   <section class="diagnostics-panel">
-    <div class="panel-heading"><h2>{text.diagnostics}</h2><span id="rsx-diagnostic-count">0</span></div>
+    <div class="panel-heading">
+      <h2>{text.diagnostics}</h2>
+      <span id="rsx-diagnostic-count" class="diag-badge">0</span>
+    </div>
     <ul id="rsx-diagnostics" aria-label={text.diagnostics}></ul>
   </section>
 </div>
 
 <script>
-  const messages = JSON.parse(document.querySelector<HTMLElement>('.rsx-playground')!.dataset.messages!) as Record<string, string>;
+  const root = document.querySelector<HTMLElement>('.rsx-playground')!;
+  const messages = JSON.parse(root.dataset.messages!) as Record<string, string>;
+  type Preset = { id: string; label: string; tailwind: boolean; theme: string; source: string };
+  const presets = JSON.parse(root.dataset.presets!) as Preset[];
+
   const source = document.querySelector<HTMLTextAreaElement>('#rsx-source')!;
   const theme = document.querySelector<HTMLTextAreaElement>('#rsx-theme')!;
   const strict = document.querySelector<HTMLInputElement>('#rsx-strict')!;
@@ -98,24 +265,36 @@ const example = `<div class="flex flex-col gap-[20px] p-[24px] w-full max-w-[420
   const previewNotes = document.querySelector<HTMLDetailsElement>('#rsx-preview-notes')!;
   const previewNoteCount = document.querySelector<HTMLElement>('#rsx-preview-note-count')!;
   const previewNoteList = document.querySelector<HTMLUListElement>('#rsx-preview-note-list')!;
+  const presetButtons = document.querySelectorAll<HTMLButtonElement>('[data-preset-id]');
+
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   const worker = new Worker(`${base}/playground/worker.js`, { type: 'module' });
   let sequence = 0;
   let timer: ReturnType<typeof setTimeout>;
-  type Diagnostic = {start: number; end: number; message: string; severity?: string; target?: 'theme'};
+  type Diagnostic = { start: number; end: number; message: string; severity?: string; target?: 'theme' };
   let conversionNotes: Diagnostic[] = [];
+
   const setStatus = (message: string, state = 'ready') => {
     status.textContent = message;
     status.dataset.state = state;
   };
+
   const request = (operation = 'analyze') => {
     clearTimeout(timer);
     const id = ++sequence;
     if (source.value.length > 100_000) { setStatus(messages.limit, 'error'); return; }
     if (theme.value.length > 20_000) { setStatus(messages.themeLimit, 'error'); return; }
     setStatus(messages.checking, 'checking');
-    worker.postMessage({ id, operation, source: source.value, strict: strict.checked, tailwind: tailwind.checked, theme: theme.value });
+    worker.postMessage({
+      id,
+      operation,
+      source: source.value,
+      strict: strict.checked,
+      tailwind: tailwind.checked,
+      theme: theme.value,
+    });
   };
+
   const showDiagnostics = (items: Diagnostic[]) => {
     diagnostics.replaceChildren();
     document.querySelector('#rsx-diagnostic-count')!.textContent = String(items.length);
@@ -131,12 +310,22 @@ const example = `<div class="flex flex-col gap-[20px] p-[24px] w-full max-w-[420
         const decoder = new TextDecoder();
         if (item.target === 'theme') theme.closest('details')!.open = true;
         editor.focus();
-        editor.setSelectionRange(decoder.decode(bytes.slice(0,item.start)).length, decoder.decode(bytes.slice(0,item.end)).length);
+        editor.setSelectionRange(
+          decoder.decode(bytes.slice(0, item.start)).length,
+          decoder.decode(bytes.slice(0, item.end)).length,
+        );
       });
-      li.append(button); diagnostics.append(li);
+      li.append(button);
+      diagnostics.append(li);
     }
-    if (!items.length) { const li = document.createElement('li'); li.className = 'empty-diagnostics'; li.textContent = messages.empty; diagnostics.append(li); }
+    if (!items.length) {
+      const li = document.createElement('li');
+      li.className = 'empty-diagnostics';
+      li.textContent = messages.empty;
+      diagnostics.append(li);
+    }
   };
+
   worker.onmessage = ({ data }) => {
     if (data.id !== sequence) return;
     if (data.error) { setStatus(data.error, 'error'); return; }
@@ -145,14 +334,18 @@ const example = `<div class="flex flex-col gap-[20px] p-[24px] w-full max-w-[420
       if (data.result.Err) { setStatus(data.result.Err, 'error'); return; }
       const converted = data.result.Ok.rsx as string;
       source.value = converted.startsWith('rsx_tw! {\n') ? converted.slice('rsx_tw! {\n'.length, -2) : converted;
-      conversionNotes = data.result.Ok.diagnostics.map((note: {message: string}) => ({start: 0, end: 0, message: note.message, severity: 'conversion'}));
+      conversionNotes = data.result.Ok.diagnostics.map((note: { message: string }) => ({
+        start: 0,
+        end: 0,
+        message: note.message,
+        severity: 'conversion',
+      }));
       request();
       return;
     }
     const result = data.result;
     expansion.textContent = result.expansion.Ok ?? result.expansion.Err;
-    const html = result.preview.Ok ?? `<pre>${String(result.preview.Err).replace(/[&<>]/g, (c:string) => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]!))}</pre>`;
-    // Keep renderer annotations outside the layout so they cannot change the UI being previewed.
+    const html = result.preview.Ok ?? `<pre>${String(result.preview.Err).replace(/[&<>]/g, (c: string) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!))}</pre>`;
     const template = document.createElement('template');
     template.innerHTML = html;
     const omitted = template.content.querySelectorAll<HTMLElement>('small.rsx-placeholder[title]');
@@ -162,7 +355,9 @@ const example = `<div class="flex flex-col gap-[20px] p-[24px] w-full max-w-[420
       const tag = document.createElement('code');
       tag.textContent = `<${annotation.parentElement?.dataset.rsxTag ?? 'element'}>`;
       const reason = document.createElement('span');
-      reason.textContent = annotation.title.replaceAll('attribute/behavior', messages.behavior).replaceAll('dynamic class', messages.dynamic);
+      reason.textContent = annotation.title
+        .replaceAll('attribute/behavior', messages.behavior)
+        .replaceAll('dynamic class', messages.dynamic);
       item.append(tag, reason);
       previewNoteList.append(item);
       annotation.remove();
@@ -171,107 +366,568 @@ const example = `<div class="flex flex-col gap-[20px] p-[24px] w-full max-w-[420
     previewNoteCount.textContent = messages.previewCount.replace('{count}', String(omitted.length));
     for (const placeholder of template.content.querySelectorAll<HTMLElement>('.rsx-placeholder')) {
       const label = placeholder.textContent ?? '';
-      placeholder.textContent = ({'{expression}': messages.expression, '{children}': messages.children, 'loop template': messages.loop, 'unknown syntax': messages.unknown} as Record<string, string>)[label]
-        ?? label.replace(/^component: /, `${messages.component} · `);
+      placeholder.textContent = ({
+        '{expression}': messages.expression,
+        '{children}': messages.children,
+        'loop template': messages.loop,
+        'unknown syntax': messages.unknown,
+      } as Record<string, string>)[label] ?? label.replace(/^component: /, `${messages.component} · `);
     }
     preview.srcdoc = `<!doctype html><html lang="${messages.previewLang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
       :root{color-scheme:light}*{box-sizing:border-box}body{margin:0;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;color:#27272a;background:#f5f6f8}
-      .preview-stage{min-height:100vh;display:grid;place-items:center;gap:16px;padding:28px;background-image:radial-gradient(#dce0e5 .7px,transparent .7px);background-size:16px 16px}
-      .rsx-placeholder{display:inline-block;padding:3px 7px;border:1px dashed #94a3b8;border-radius:4px;background:#f1f5f9;color:#475569;font:11px/1.6 ui-monospace,monospace}
+      .preview-stage{min-height:100vh;display:grid;place-items:center;gap:16px;padding:28px;background-image:radial-gradient(#d4d8df .8px,transparent .8px);background-size:16px 16px}
+      .rsx-placeholder{display:inline-block;padding:3px 7px;border:1px dashed #94a3b8;border-radius:5px;background:#f1f5f9;color:#475569;font:11px/1.6 ui-monospace,monospace}
       pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
       @media(max-width:360px){.preview-stage{padding:16px}}
       </style></head><body><main class="preview-stage">${template.innerHTML}</main></body></html>`;
-    const themeNotes: Diagnostic[] = (result.theme_diagnostics ?? []).map((message: string) => ({start:0,end:0,message,severity:'error',target:'theme'}));
+    const themeNotes: Diagnostic[] = (result.theme_diagnostics ?? []).map((message: string) => ({
+      start: 0,
+      end: 0,
+      message,
+      severity: 'error',
+      target: 'theme',
+    }));
     showDiagnostics([...themeNotes, ...result.diagnostics, ...conversionNotes]);
     const countMessage = messages.diagnosticsCount.replace('{count}', String(result.diagnostics.length + themeNotes.length));
     const notesMessage = conversionNotes.length ? messages.conversionCount.replace('{count}', String(conversionNotes.length)) : '';
-    setStatus(`${countMessage} ${notesMessage} ${result.tailwind ? messages.tailwindScale : messages.pixelScale}`, themeNotes.length || result.diagnostics.some((item: Diagnostic) => item.severity === 'error') ? 'error' : 'ready');
+    setStatus(
+      `${countMessage} ${notesMessage} ${result.tailwind ? messages.tailwindScale : messages.pixelScale}`,
+      themeNotes.length || result.diagnostics.some((item: Diagnostic) => item.severity === 'error') ? 'error' : 'ready',
+    );
   };
+
   worker.onerror = () => { setStatus(messages.failed, 'error'); };
+
+  presetButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const preset = presets.find((item) => item.id === btn.dataset.presetId);
+      if (!preset) return;
+      presetButtons.forEach((el) => el.classList.toggle('is-active', el === btn));
+      source.value = preset.source;
+      theme.value = preset.theme;
+      tailwind.checked = preset.tailwind;
+      conversionNotes = [];
+      if (preset.theme) {
+        theme.closest('details')!.open = true;
+      }
+      request();
+    });
+  });
+
   source.addEventListener('input', () => {
-    ++sequence; // Invalidate pending results before the debounce, including format/convert replies.
+    ++sequence;
     conversionNotes = [];
+    presetButtons.forEach((el) => el.classList.remove('is-active'));
     clearTimeout(timer);
     setStatus(messages.checking, 'checking');
     timer = setTimeout(() => request(), 200);
   });
-  theme.addEventListener('input', () => { ++sequence; clearTimeout(timer); timer = setTimeout(() => request(), 200); });
+
+  theme.addEventListener('input', () => {
+    ++sequence;
+    clearTimeout(timer);
+    timer = setTimeout(() => request(), 200);
+  });
+
   strict.addEventListener('change', () => request());
   tailwind.addEventListener('change', () => request());
   document.querySelector('#rsx-format')!.addEventListener('click', () => request('format'));
   document.querySelector('#rsx-convert')!.addEventListener('click', () => request('convert'));
+
   document.querySelector('#rsx-share')!.addEventListener('click', async () => {
-    const encoded = btoa(Array.from(new TextEncoder().encode(JSON.stringify({source:source.value,strict:strict.checked,tailwind:tailwind.checked,theme:theme.value})), byte => String.fromCharCode(byte)).join(''));
+    const encoded = btoa(
+      Array.from(
+        new TextEncoder().encode(JSON.stringify({
+          source: source.value,
+          strict: strict.checked,
+          tailwind: tailwind.checked,
+          theme: theme.value,
+        })),
+        (byte) => String.fromCharCode(byte),
+      ).join(''),
+    );
     if (encoded.length > 16_000) { setStatus(messages.tooLong, 'error'); return; }
-    const url = new URL(location.href); url.hash = encoded;
-    history.replaceState(null,'',url);
-    try { await navigator.clipboard.writeText(url.href); setStatus(messages.copied); }
-    catch { setStatus(messages.address); }
+    const url = new URL(location.href);
+    url.hash = encoded;
+    history.replaceState(null, '', url);
+    try {
+      await navigator.clipboard.writeText(url.href);
+      setStatus(messages.copied);
+    } catch {
+      setStatus(messages.address);
+    }
   });
+
   if (location.hash.length > 1 && location.hash.length <= 16_001) {
     try {
-      const shared = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(1)),c => c.charCodeAt(0))));
-      if (typeof shared.source === 'string' && shared.source.length <= 100_000 && (shared.theme === undefined || (typeof shared.theme === 'string' && shared.theme.length <= 20_000))) {
-        source.value = shared.source; theme.value = shared.theme ?? ''; strict.checked = shared.strict !== false; tailwind.checked = shared.tailwind === true;
+      const shared = JSON.parse(
+        new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(1)), (c) => c.charCodeAt(0))),
+      );
+      if (
+        typeof shared.source === 'string' &&
+        shared.source.length <= 100_000 &&
+        (shared.theme === undefined || (typeof shared.theme === 'string' && shared.theme.length <= 20_000))
+      ) {
+        source.value = shared.source;
+        theme.value = shared.theme ?? '';
+        strict.checked = shared.strict !== false;
+        tailwind.checked = shared.tailwind === true;
+        presetButtons.forEach((el) => el.classList.remove('is-active'));
       }
-    } catch { setStatus(messages.invalid, 'error'); }
+    } catch {
+      setStatus(messages.invalid, 'error');
+    }
   }
+
   request();
 </script>
 
 <style>
-  .theme-panel { padding:.7rem 1rem; border-top:1px solid var(--rsx-border); }
-  .theme-panel p { font-size:.75rem; }
-  #rsx-theme { width:100%; min-height:110px; font:12px/1.6 var(--sl-font-mono); }
-  .rsx-playground { margin-block:1.75rem; }
-  .workbench,.expansion-panel,.diagnostics-panel { border:1px solid var(--rsx-border); border-radius:10px; overflow:hidden; background:var(--rsx-surface); }
-  .workspace { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .editor-panel,.preview-panel { display:flex; flex-direction:column; min-width:0; }
-  .editor-panel { border-inline-end:1px solid var(--rsx-border); }
-  .toolbar { display:flex; flex-wrap:wrap; justify-content:space-between; gap:1rem; align-items:center; padding:.8rem 1rem; background:var(--rsx-surface-raised); border-bottom:1px solid var(--rsx-border); }
-  .options,.actions { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; }
-  .actions { gap:.4rem; }
-  .toolbar label { display:flex; gap:.4rem; align-items:center; font-size:.75rem; cursor:pointer; }
-  input { accent-color:var(--rsx-action); width:.9rem; height:.9rem; }
-  button { cursor:pointer; background:var(--rsx-surface); color:var(--sl-color-text); border:1px solid var(--rsx-border); border-radius:5px; min-height:2.25rem; padding:.4rem .65rem; font:500 .72rem var(--sl-font); }
-  button:hover { border-color:var(--sl-color-accent); }
-  .share-button { background:var(--rsx-action); color:var(--rsx-action-text); border-color:var(--rsx-action); }
-  .share-button:hover { background:var(--rsx-action-hover); }
-  .editor-heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.7rem 1rem; border-bottom:1px solid var(--rsx-border); }
-  .editor-heading label { font-size:.8rem; font-weight:600; }
-  .editor-heading label span { margin-inline-start:.65rem; font:.6rem var(--sl-font-mono); color:var(--sl-color-text-accent); }
-  .editor-hint { font-size:.7rem; color:var(--sl-color-gray-3); }
-  textarea { display:block; flex:1; width:100%; min-height:27rem; resize:vertical; font:12px/1.8 var(--sl-font-mono); color:var(--sl-color-text); background:var(--sl-color-bg); border:0; border-radius:0; padding:1rem; tab-size:4; }
-  textarea:focus-visible { outline-offset:-3px; }
-  #rsx-status { display:flex; align-items:baseline; gap:.6rem; padding:.65rem 1rem; margin:0; border-top:1px solid var(--rsx-border); font-size:.72rem; color:var(--sl-color-gray-2); min-height:2.5rem; }
-  #rsx-status::before { content:''; width:6px; height:6px; flex-shrink:0; border-radius:50%; background:var(--sl-color-accent); }
-  #rsx-status[data-state='checking']::before { background:var(--sl-color-gray-3); }
-  #rsx-status[data-state='error']::before { background:#dc704e; }
-  .panel-heading { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:.7rem 1rem; border-bottom:1px solid var(--rsx-border); }
-  .panel-heading h2 { font-size:.8rem; font-weight:600; color:var(--sl-color-white); margin:0; }
-  .panel-heading > span,.language-label { font:.6rem var(--sl-font-mono); color:var(--sl-color-gray-3); }
-  .panel-heading .live-indicator { display:flex; align-items:center; gap:.4rem; font:.65rem var(--sl-font); }
-  .live-indicator::before { content:''; width:5px; height:5px; border-radius:50%; background:var(--sl-color-accent); }
-  pre { max-height:26rem; margin:0; overflow:auto; font:12px/1.8 var(--sl-font-mono); padding:1rem; background:var(--sl-color-bg); }
-  iframe { display:block; width:100%; flex:1; min-height:24rem; background:#f5f6f8; border:0; }
-  .preview-note { font-size:.65rem; line-height:1.6; color:var(--sl-color-gray-3); padding:.65rem 1rem; margin:0; border-top:1px solid var(--rsx-border); }
-  .preview-limitations { margin-top:.75rem; padding:.65rem .85rem; border-inline-start:2px solid var(--rsx-border); color:var(--sl-color-gray-2); font-size:.75rem; }
-  .preview-limitations summary { cursor:pointer; }
-  .preview-limitations ul { list-style:none; margin:.75rem 0 0; padding:0; }
-  .preview-limitations :global(li) { display:flex; gap:.6rem; flex-wrap:wrap; padding:.3rem 0; }
-  .preview-limitations :global(code) { color:var(--sl-color-text-accent); }
-  .expansion-panel { margin-top:1rem; }
-  .expansion-panel summary { display:flex; align-items:center; gap:.6rem; padding:.8rem 1rem; cursor:pointer; color:var(--sl-color-gray-1); font-size:.8rem; font-weight:600; }
-  .expansion-panel summary::before { content:'›'; font-size:1rem; line-height:1; color:var(--sl-color-gray-3); }
-  .expansion-panel[open] summary::before { transform:rotate(90deg); }
-  .expansion-panel summary::-webkit-details-marker { display:none; }
-  .expansion-panel .language-label { margin-inline-start:auto; font-weight:400; }
-  .expansion-panel[open] summary { border-bottom:1px solid var(--rsx-border); }
-  .diagnostics-panel { margin-top:1rem; }
-  #rsx-diagnostics { list-style:none; padding:1rem; margin:0; font-size:.8rem; }
-  #rsx-diagnostics :global(li + li) { margin-top:.5rem; }
-  #rsx-diagnostics :global(button) { width:100%; text-align:left; white-space:pre-wrap; overflow-wrap:anywhere; font-size:.75rem; padding:.6rem .75rem; }
-  #rsx-diagnostics :global(button[data-severity='error']) { border-inline-start:3px solid #dc704e; }
-  #rsx-diagnostics :global(.empty-diagnostics) { color:var(--sl-color-gray-3); }
-  @media (max-width:64rem) { .workspace { grid-template-columns:1fr; } .editor-panel { border-inline-end:0; border-bottom:1px solid var(--rsx-border); } .editor-hint { display:none; } .toolbar { padding:.8rem; } textarea { min-height:22rem; } iframe { flex:none; height:25rem; } }
+  .rsx-playground {
+    margin-block: 1.5rem 2.5rem;
+  }
+
+  .preset-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 0.9rem;
+    margin-bottom: 1rem;
+  }
+
+  .preset-label {
+    color: var(--sl-color-gray-3);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  .preset-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .preset-chip {
+    cursor: pointer;
+    padding: 0.36rem 0.78rem;
+    min-height: 2rem;
+    border: 1px solid var(--rsx-border);
+    border-radius: 999px;
+    background: var(--rsx-surface);
+    color: var(--sl-color-gray-2);
+    font: 500 0.78rem/1.3 var(--sl-font);
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  }
+
+  .preset-chip:hover {
+    border-color: var(--sl-color-accent);
+    color: var(--sl-color-white);
+  }
+
+  .preset-chip.is-active {
+    border-color: var(--sl-color-accent);
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    font-weight: 600;
+  }
+
+  .workbench,
+  .expansion-panel,
+  .diagnostics-panel {
+    border: 1px solid var(--rsx-border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--rsx-surface);
+    box-shadow: var(--rsx-shadow-sm);
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.85rem 1rem;
+    align-items: center;
+    padding: 0.85rem 1.1rem;
+    background: var(--rsx-surface-raised);
+    border-bottom: 1px solid var(--rsx-border);
+  }
+
+  .options,
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+  }
+
+  .actions {
+    gap: 0.45rem;
+  }
+
+  .toolbar label {
+    display: inline-flex;
+    gap: 0.45rem;
+    align-items: center;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-1);
+    cursor: pointer;
+  }
+
+  input {
+    accent-color: var(--rsx-action);
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+
+  .actions button,
+  #rsx-diagnostics :global(button) {
+    cursor: pointer;
+    background: var(--rsx-surface);
+    color: var(--sl-color-gray-1);
+    border: 1px solid var(--rsx-border-strong);
+    border-radius: 7px;
+    min-height: 2.25rem;
+    padding: 0.4rem 0.8rem;
+    font: 550 0.78rem/1.3 var(--sl-font);
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .actions button:hover,
+  #rsx-diagnostics :global(button:hover) {
+    border-color: var(--sl-color-accent);
+    background: var(--rsx-surface-hover);
+  }
+
+  .actions .share-button {
+    background: var(--rsx-action);
+    color: var(--rsx-action-text);
+    border-color: var(--rsx-action);
+  }
+
+  .actions .share-button:hover {
+    background: var(--rsx-action-hover);
+    border-color: var(--rsx-action-hover);
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .editor-panel,
+  .preview-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .editor-panel {
+    border-inline-end: 1px solid var(--rsx-border);
+  }
+
+  .editor-heading,
+  .panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.72rem 1.05rem;
+    border-bottom: 1px solid var(--rsx-border);
+    background: var(--rsx-surface);
+  }
+
+  .editor-heading label,
+  .panel-heading h2 {
+    margin: 0;
+    font-size: 0.84rem;
+    font-weight: 650;
+    color: var(--sl-color-white);
+  }
+
+  .editor-heading label span {
+    margin-inline-start: 0.55rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    font: 600 0.66rem/1.4 var(--sl-font-mono);
+  }
+
+  .editor-hint {
+    font-size: 0.74rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  textarea {
+    display: block;
+    flex: 1;
+    width: 100%;
+    min-height: 26rem;
+    resize: vertical;
+    font: 13px/1.75 var(--sl-font-mono);
+    color: var(--sl-color-white);
+    background: var(--sl-color-bg);
+    border: 0;
+    border-radius: 0;
+    padding: 1.05rem;
+    tab-size: 4;
+  }
+
+  textarea:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .theme-panel {
+    padding: 0.78rem 1.05rem;
+    border-top: 1px solid var(--rsx-border);
+    background: var(--rsx-surface-raised);
+  }
+
+  .theme-panel summary {
+    cursor: pointer;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .theme-panel p {
+    margin: 0.45rem 0 0.65rem;
+    font-size: 0.8rem;
+    color: var(--sl-color-gray-2);
+  }
+
+  #rsx-theme {
+    width: 100%;
+    min-height: 112px;
+    border: 1px solid var(--rsx-border);
+    border-radius: 8px;
+    font: 12.5px/1.65 var(--sl-font-mono);
+  }
+
+  #rsx-status {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.7rem 1.05rem;
+    margin: 0;
+    border-top: 1px solid var(--rsx-border);
+    background: var(--rsx-surface);
+    font-size: 0.78rem;
+    color: var(--sl-color-gray-2);
+    min-height: 2.6rem;
+  }
+
+  #rsx-status::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--sl-color-accent);
+  }
+
+  #rsx-status[data-state='checking']::before {
+    background: var(--sl-color-gray-3);
+  }
+
+  #rsx-status[data-state='error']::before {
+    background: var(--rsx-danger);
+  }
+
+  .panel-heading > span,
+  .language-label {
+    font: 500 0.68rem/1.3 var(--sl-font-mono);
+    color: var(--sl-color-gray-3);
+  }
+
+  .panel-heading .live-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font: 550 0.74rem/1.3 var(--sl-font);
+    color: var(--sl-color-gray-2);
+  }
+
+  .live-indicator::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--sl-color-accent);
+  }
+
+  .diag-badge {
+    padding: 0.14rem 0.5rem;
+    border-radius: 999px;
+    background: var(--rsx-surface-raised);
+    border: 1px solid var(--rsx-border);
+    color: var(--sl-color-gray-1);
+  }
+
+  iframe {
+    display: block;
+    width: 100%;
+    flex: 1;
+    min-height: 24rem;
+    background: #f5f6f8;
+    border: 0;
+  }
+
+  .preview-note {
+    font-size: 0.74rem;
+    line-height: 1.6;
+    color: var(--sl-color-gray-3);
+    padding: 0.65rem 1.05rem;
+    margin: 0;
+    border-top: 1px solid var(--rsx-border);
+    background: var(--rsx-surface-raised);
+  }
+
+  .preview-limitations {
+    margin-top: 0.9rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--rsx-border);
+    border-inline-start: 3px solid var(--sl-color-accent);
+    border-radius: 0 8px 8px 0;
+    background: var(--rsx-surface);
+    color: var(--sl-color-gray-2);
+    font-size: 0.82rem;
+  }
+
+  .preview-limitations summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .preview-limitations ul {
+    list-style: none;
+    margin: 0.7rem 0 0;
+    padding: 0;
+  }
+
+  .preview-limitations :global(li) {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    padding: 0.3rem 0;
+  }
+
+  .preview-limitations :global(code) {
+    color: var(--sl-color-text-accent);
+  }
+
+  .expansion-panel,
+  .diagnostics-panel {
+    margin-top: 1.1rem;
+  }
+
+  .expansion-panel summary {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.85rem 1.05rem;
+    cursor: pointer;
+    color: var(--sl-color-white);
+    font-size: 0.86rem;
+    font-weight: 650;
+    background: var(--rsx-surface-raised);
+  }
+
+  .expansion-panel summary::before {
+    content: '›';
+    font-size: 1.1rem;
+    line-height: 1;
+    color: var(--sl-color-gray-3);
+    transition: transform 140ms ease;
+  }
+
+  .expansion-panel[open] summary::before {
+    transform: rotate(90deg);
+  }
+
+  .expansion-panel summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .expansion-panel .language-label {
+    margin-inline-start: auto;
+  }
+
+  .expansion-panel[open] summary {
+    border-bottom: 1px solid var(--rsx-border);
+  }
+
+  pre {
+    max-height: 24rem;
+    margin: 0;
+    overflow: auto;
+    font: 12.5px/1.75 var(--sl-font-mono);
+    padding: 1.05rem;
+    color: var(--sl-color-gray-1);
+    background: var(--sl-color-bg);
+  }
+
+  #rsx-diagnostics {
+    list-style: none;
+    padding: 1rem 1.05rem;
+    margin: 0;
+    font-size: 0.84rem;
+  }
+
+  #rsx-diagnostics :global(li + li) {
+    margin-top: 0.5rem;
+  }
+
+  #rsx-diagnostics :global(button) {
+    width: 100%;
+    text-align: left;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.8rem;
+    padding: 0.65rem 0.85rem;
+  }
+
+  #rsx-diagnostics :global(button[data-severity='error']) {
+    border-inline-start: 3px solid var(--rsx-danger);
+  }
+
+  #rsx-diagnostics :global(button[data-severity='warning']) {
+    border-inline-start: 3px solid var(--rsx-warning);
+  }
+
+  #rsx-diagnostics :global(.empty-diagnostics) {
+    color: var(--sl-color-gray-3);
+  }
+
+  @media (max-width: 64rem) {
+    .workspace {
+      grid-template-columns: 1fr;
+    }
+
+    .editor-panel {
+      border-inline-end: 0;
+      border-bottom: 1px solid var(--rsx-border);
+    }
+
+    .editor-hint {
+      display: none;
+    }
+
+    .toolbar {
+      padding: 0.8rem;
+    }
+
+    textarea {
+      min-height: 21rem;
+    }
+
+    iframe {
+      flex: none;
+      height: 24rem;
+    }
+  }
 </style>

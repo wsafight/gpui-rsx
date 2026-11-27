@@ -1,13 +1,11 @@
 ---
 title: 兼容性
-description: GPUI Kit、gpui-pre、gpui-component、Rust 和 demo lockfile 的兼容性说明。
+description: GPUI Kit、gpui-pre、gpui-component、Rust 工具链与自定义依赖别名的兼容性说明。
 ---
 
-当前验证目标是 GPUI Kit 及其固定的 `gpui-pre` 快照。`gpui-pre-*` 是 Longbridge
-发布的 Zed GPUI 快照包；其版本号与官方 `gpui` crate 独立。
+GPUI-RSX 当前的主要验证目标是 **GPUI Kit** 及其锁定的 `gpui-pre` 快照（由 Longbridge 发布的 Zed GPUI 快照系列，版本号与官方 `gpui` crate 相互独立）。
 
-宏与 core crate 不依赖 GPUI 运行时。demo 将 `gpui-kit` 命名为 `gpui`，保留
-RSX 展开与 GPUI derive 使用的 `gpui::` 路径。
+宏与 core crate 本身不依赖 GPUI 运行时。将 `gpui-kit` 重命名为 `gpui` 可以让 RSX 展开代码与 GPUI derive 宏自然对齐。
 
 <!-- gpui-rsx:compat:start -->
 ### 已验证的兼容版本
@@ -27,66 +25,62 @@ gpui-rsx = "0.13.0"
 
 ## 验证范围
 
-| 目标 | 验证方式 | 覆盖边界 |
+| 目标 | 验证方式 | 覆盖范围 |
 | --- | --- | --- |
-| 矩阵中锁定的 Kit 快照 | Linux/macOS CI 中的生成 API 合约、demo 构建、测试和 doctest | 已映射 GPUI 方法及文档中 Kit 集成方式的主要目标 |
-| 改名后的 Kit 依赖 | demo CI 中的独立 fixture，不声明 `gpui` crate 别名 | 配置 GPUI 路径、组件、ID、Fragment、内联动态 class 与共享运行时 |
-| 官方 `gpui = "=0.2.2"` | 独立 macOS fixture，共用回归用例 | key、组件默认值、Fragment、事件、身份标识与状态更新，不覆盖完整生成 API 合约 |
-| 其他版本、来源或后端 | 本矩阵未覆盖 | 接入前独立验证应用依赖图、生成代码和实际行为 |
+| **上方锁定的 Kit 快照** | Linux / macOS CI 中的生成 API 合约、demo 构建、测试与 doctest | 完整的已映射 GPUI 方法面与文档中的 Kit 集成 |
+| **改名后的 Kit 依赖** | demo CI 中的独立 fixture（无 `gpui` 别名） | 自定义 `gpui-path`、组件、ID、Fragment、内联动态 class 与共享运行时 |
+| **官方 `gpui = "=0.2.2"`** | 独立 macOS fixture，共用核心回归用例 | key、组件默认值、Fragment、事件、身份标识与状态更新（不覆盖完整 API 表） |
+| **其他版本、来源或后端** | 本矩阵未覆盖 | 接入前请自行验证依赖图、生成代码与运行时行为 |
 
-宏不依赖 GPUI 运行时，不代表兼容任意 GPUI 版本。需要保留默认的 `gpui` 依赖名或配置 `gpui-path`，
-导入相关 trait，并采用对应组件的构造方式。`doctor` 和 `check-gpui` 检查解析后的依赖图；
-检查通过不代表 RSX 已通过类型检查，也不能代替应用测试。
+:::note[无运行时依赖 ≠ 兼容任意版本]
+宏 crate 不依赖 GPUI 运行时，并不代表生成的代码能适配每一个 GPUI 版本。请保留默认的 `gpui` 别名（或配置 `gpui-path`）、导入所需 trait 并匹配组件构造方式。`doctor` 与 `check-gpui` 仅检查解析后的依赖图，不能替代编译器类型检查或应用测试。
+:::
 
-先用锁定组合建立可工作的基线，再逐项调整依赖。报告未验证组合的兼容问题时，请提供
-manifest、lockfile、最小失败 RSX 和编译器输出。
+排查未验证组合的问题时，建议先用上方锁定组合建立可运行基线，再逐项调整依赖。
 
 ## 已有依赖别名
 
-优先采用上面的 `gpui = { package = "gpui-kit", ... }` 写法。应用已有名为 `engine`
-的依赖时，可以在 crate 根部提供生成代码所需的名称：
+推荐直接使用 `gpui = { package = "gpui-kit", ... }`。如果项目已经把依赖命名为其他名称（如 `engine`），有两种适配方式：
 
-```toml
+### 方式一：在 crate 根部声明别名
+
+```toml title="Cargo.toml"
 [dependencies]
 engine = { package = "gpui-kit", version = "=0.10.0" }
 ```
 
-```rust
+```rust title="src/main.rs"
 extern crate engine as gpui;
 ```
 
-默认配置下，使用 RSX 的每个 binary、example 或集成测试 target 都需在自己的 crate
-根部声明该别名。也可以在项目的 `rsx.toml` 中配置绝对 GPUI 路径：
+默认配置下，每个使用 RSX 的 binary、example 或集成测试 target 都需要在各自的 crate 根部声明该别名。
 
-```toml
+### 方式二：在 `rsx.toml` 中配置 `gpui-path`
+
+```toml title="rsx.toml"
 [options]
 gpui-path = "::engine"
 ```
 
-该选项覆盖标记、组件、自动 ID、动态 key、`rsx_listener!`、`rsx_update!` 和
-`rsx_runtime!()` 中的生成路径。crate 根部的重新导出也可使用 `crate::ui`。
-路径不能包含泛型参数或以 `self`、`super` 开头；采用 crate 内重新导出时，每个
-target 都应提供对应导出。显式的 `rsx_runtime!(::other_engine)` 优先于此配置。
+- 统一覆盖标记、组件、自动 ID、动态 key、`rsx_listener!`、`rsx_update!` 与 `rsx_runtime!()` 中的生成路径。
+- 支持 crate 根部重导出路径（如 `crate::ui`），但每个 target 都必须提供相同导出。
+- 路径不能包含泛型参数，也不能以 `self` 或 `super` 开头。
+- 显式调用 `rsx_runtime!(::other_engine)` 优先级高于此配置。
+- 启用自定义 `gpui-path` 后，`#[component]` 函数通过 `ViewElement` 实现 `IntoElement`；使用旧版 `Component` trait 的 GPUI 0.2.x 仅支持默认的 `gpui` 依赖名。
 
-配置路径后，`#[component]` 函数通过 `ViewElement` 实现 `IntoElement`，因此路径必须指向提供它的
-GPUI。使用 `Component` 的 GPUI 0.2.x 仅在默认 `gpui` 依赖名下支持这些生成的函数组件。
+:::tip[自动追踪首次新增的 `rsx.toml`]
+宏展开会自动追踪已存在的 `rsx.toml`。如果希望在新增配置文件后无需改动 Rust 源码即触发重编译，可在包中添加 `build.rs`：
 
-宏展开会追踪已经存在的 `rsx.toml`。若要自动识别首次编译后新增的配置，请在使用宏的
-包中添加以下 `build.rs`，已有构建脚本时则合并这条指令：
-
-```rust
+```rust title="build.rs"
 fn main() {
     println!("cargo:rerun-if-changed=rsx.toml");
 }
 ```
 
-Demo 已接入该脚本，无需修改 Rust 源码即可识别配置的新增、修改、删除和重新创建。
-被追踪的文件缺失时，Cargo 会重复构建；暂时禁用配置时可保留空的 `rsx.toml`，避免
-重复构建。未接入构建脚本的项目，首次新增配置后需要修改一次 Rust 源码以触发宏展开。
+当追踪文件不存在时 Cargo 会重复触发构建脚本；若需临时关闭配置，保留一个空的 `rsx.toml` 即可。
+:::
 
-用户表达式、显式 prop 类型和 GPUI 自身的 derive 宏仍需各自的导入。
-例如上游 `#[derive(engine::IntoElement)]` 可能仍生成 `gpui::` 引用，因而需要用户别名。
-`#[component]` 生成的函数组件直接使用配置路径。以下 fixture 无需 `gpui` 别名：
+用户表达式、显式 prop 类型与 GPUI 自身的 derive 宏仍沿用各自的导入规则（例如上游 `#[derive(engine::IntoElement)]` 仍可能引用 `gpui::`）。可运行下方 fixture 验证无 `gpui` 别名场景：
 
 ```bash
 cargo +1.98.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --target-dir demo/target
@@ -94,49 +88,38 @@ cargo +1.98.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --targ
 
 ## 当前 Demo 矩阵
 
-| 项目 | 值 |
+| 项目 | 说明 |
 | --- | --- |
-| 渲染后端 | Kit 默认的 `gpui-pre`，通过 crates.io 获取 |
+| 渲染后端 | Kit 默认的 `gpui-pre`（来自 crates.io） |
 | GPUI-RSX 根 crate MSRV | `1.88.0` |
-| Demo Rust toolchain | `1.98.1` |
+| Demo Rust 工具链 | `1.98.1` |
 | Demo 检查命令 | `cargo +1.98.1 check --manifest-path demo/Cargo.toml --bins --locked` |
 
-根 crate 的 MSRV 与 demo 的工具链分开管理；编写宏无需安装 GPUI 平台依赖。
+根 crate 的 MSRV 与 demo 工具链分开管理；参与宏本身开发时无需安装 GPUI 平台图形依赖。
 
 ## 官方 GPUI 0.2.2 回归检查
 
-独立的 macOS fixture 使用 `gpui = "=0.2.2"`，启用 `font-kit`、`runtime_shaders`
-与 `test-support`，以及 GPUI-RSX 的 `tailwind-scale`，编译并运行动态字符串 key、组件
-数值默认值、混合根节点 Fragment、监听器签名、身份标识和显式状态更新回归。
-它与 Kit demo 测试共用回归源码：
+独立的 macOS fixture 针对 `gpui = "=0.2.2"`（启用 `font-kit`、`runtime_shaders`、`test-support` 与 `tailwind-scale`）验证动态字符串 key、组件数值默认值、混合根节点 Fragment、监听器签名、身份标识与显式状态更新：
 
 ```bash
 cargo test --manifest-path tests/fixtures/gpui-0.2.2/Cargo.toml
 ```
 
-此检查覆盖上述反馈中的宏行为；完整生成的 GPUI API 仍以上方矩阵中的 Kit 快照为目标。
+## 保持单一 GPUI 类型身份
 
-## 保持同一份 GPUI 类型
+统一通过 Kit 的 `gpui::component`、`gpui::base` 与 `gpui::platform` 导入类型：
 
-通过 `gpui::component`、`gpui::base` 和 `gpui::platform` 使用 Kit 的导出。
-在打开窗口前调用 `gpui::init(cx)`，使用 `gpui::open_window(...)` 挂载根视图；
-图标资源可通过 `application().with_assets(gpui::assets::Assets)` 加载。
+- 打开窗口前调用 `gpui::init(cx)`。
+- 使用 `gpui::open_window(...)` 挂载根视图。
+- 通过 `application().with_assets(gpui::assets::Assets)` 加载图标资源。
 
-应用无需再直接添加旧 Zed Git 的 `gpui`、`gpui_platform` 或旧 Git 组件库。
-每个 crate 实例拥有独立的 Rust 类型；同名类型来自不同 GPUI 实例时无法互换。
+不要同时混用旧的 Zed Git `gpui`、`gpui_platform` 或独立 Git 组件库——不同 crate 实例会产生互不兼容的同名 Rust 类型。运行以下命令检查依赖树中是否只有唯一引擎实例：
 
 ```bash
 cargo xtask check-gpui
 cargo tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
 ```
 
-`check-gpui` 检查唯一的渲染引擎、配套 platform/macros 快照版本，以及 Kit、base、
-component 是否引用同一份 GPUI。它输出已验证的包版本 JSON，供 CI 使用。
+## 同步更新版本
 
-## 更新配套版本
-
-随 Kit 的正式发布更新依赖。兼容性 workflow 选择 crates.io 中最新的非撤回正式版本，
-修改 demo 的精确 Kit 版本，再更新配套 lockfile、API 表、快照、规范及本矩阵。
-Linux 和 macOS 对同一份补丁验证通过后才创建修复 PR；失败时更新单一追踪 Issue。
-
-GPUI Fast 是可选后端，当前 demo 和兼容性矩阵验证 Kit 默认的 gpui-pre 后端。
+跟随 GPUI Kit 正式版本升级。兼容性工作流会自动选取 crates.io 上最新的非撤回 Kit 版本，同步更新 demo 锁定版本、lockfile、API 表、快照、规范及本页矩阵。GPUI Fast 为可选后端，当前矩阵默认验证 `gpui-pre` 后端。

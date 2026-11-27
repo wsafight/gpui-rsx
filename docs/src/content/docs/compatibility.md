@@ -1,14 +1,11 @@
 ---
 title: Compatibility
-description: GPUI Kit, gpui-pre, gpui-component, Rust, and demo lockfile compatibility notes.
+description: Verified GPUI Kit, gpui-pre, gpui-component, Rust toolchain, and custom alias compatibility details.
 ---
 
-The current verified target is GPUI Kit and its exact `gpui-pre` snapshot.
-Longbridge publishes the `gpui-pre-*` family as snapshots of Zed GPUI; its version
-numbers are independent of the official `gpui` crate.
+GPUI-RSX's primary verified target is **GPUI Kit** and its exact `gpui-pre` snapshot (published by Longbridge with independent version numbers from the official `gpui` crate).
 
-The macro and core crates have no GPUI runtime dependency. The demo names
-`gpui-kit` as `gpui` to preserve paths used by RSX expansions and GPUI derives.
+The macro and core crates have no GPUI runtime dependency. Aliasing `gpui-kit` as `gpui` keeps generated `gpui::` paths and GPUI derives aligned automatically.
 
 <!-- gpui-rsx:compat:start -->
 ### Verified Compatibility
@@ -28,76 +25,62 @@ gpui-rsx = "0.13.0"
 
 ## Verification Scope
 
-| Target | Validation | Scope |
+| Target | How it is validated | Coverage |
 | --- | --- | --- |
-| Kit snapshot pinned in the matrix | Generated API contract, demo builds, tests and doctests in Linux/macOS CI | Primary target for the mapped GPUI methods and documented Kit integration |
-| Renamed Kit dependency | Separate fixture in the demo CI job, without a `gpui` crate alias | Configured GPUI paths, components, IDs, fragments, inline dynamic classes and shared runtimes |
-| Official `gpui = "=0.2.2"` | Separate macOS fixture sharing regression cases | Key, component-default, fragment, event, identity and state-update cases; not the full generated API contract |
-| Other versions, sources or backends | Not covered by this matrix | Validate the application's dependency graph, generated code and behavior before adopting |
+| **Pinned Kit snapshot** (above) | Generated API contract, demo builds, tests, and doctests on Linux & macOS CI | Full mapped GPUI method surface and documented Kit integration |
+| **Renamed Kit dependency** | Dedicated demo CI fixture without a `gpui` crate alias | Configured `gpui-path`, components, IDs, fragments, inline dynamic classes, and shared runtimes |
+| **Official `gpui = "=0.2.2"`** | Dedicated macOS fixture sharing core regression cases | Keys, component defaults, fragments, events, identity, and state updates (not the full API surface) |
+| **Other versions or backends** | Not covered by this matrix | Validate your dependency graph, generated code, and runtime behavior before adopting |
 
-The macro having no GPUI runtime dependency does not establish compatibility with every
-GPUI version. Keep the default `gpui` dependency name or configure `gpui-path`, import the
-required traits, and use the appropriate component constructors. The `doctor` and
-`check-gpui` commands inspect the resolved dependency graph; a successful result does not
-type-check RSX or replace application tests.
+:::note[No runtime dependency ≠ universal compatibility]
+Having no GPUI runtime dependency in the macro crate does not guarantee compatibility with every GPUI release. Keep the default `gpui` alias (or configure `gpui-path`), import required traits, and use matching component constructors. Remember that `doctor` and `check-gpui` verify the resolved dependency graph—they do not type-check RSX or replace application tests.
+:::
 
-Use the pinned combination to establish a baseline before changing one dependency at a
-time. For an unverified combination, include the manifest, lockfile, smallest failing RSX
-and compiler output when reporting a compatibility problem.
+When diagnosing an unverified combination, establish a working baseline with the pinned matrix first, then change one dependency at a time.
 
 ## Existing dependency aliases
 
-Prefer the `gpui = { package = "gpui-kit", ... }` form above. If an application
-already names that dependency `engine`, expose the expected crate name at its root:
+Prefer `gpui = { package = "gpui-kit", ... }`. If your crate already names the dependency something else (for example, `engine`), you have two options:
 
-```toml
+### Option A: Crate-root alias
+
+```toml title="Cargo.toml"
 [dependencies]
 engine = { package = "gpui-kit", version = "=0.10.0" }
 ```
 
-```rust
+```rust title="src/main.rs"
 extern crate engine as gpui;
 ```
 
-Each binary, example or integration-test target using RSX needs that alias in its own
-crate root when using the default configuration. Alternatively, set an absolute GPUI path
-in the project's `rsx.toml`:
+With the default configuration, every binary, example, or integration-test target that uses RSX needs that alias in its own crate root.
 
-```toml
+### Option B: Configure `gpui-path` in `rsx.toml`
+
+```toml title="rsx.toml"
 [options]
 gpui-path = "::engine"
 ```
 
-This option covers generated references in markup, components, automatic IDs, dynamic
-keys, `rsx_listener!`, `rsx_update!` and `rsx_runtime!()`. `crate::ui` also works for a
-crate-root re-export. Paths cannot contain generic arguments or start with `self` or
-`super`; every target using a crate-local re-export must provide that re-export.
-The explicit `rsx_runtime!(::other_engine)` argument overrides this option.
+- Covers generated paths in markup, components, automatic IDs, dynamic keys, `rsx_listener!`, `rsx_update!`, and `rsx_runtime!()`.
+- Supports crate-root re-exports such as `crate::ui` (each target must expose that re-export).
+- Paths cannot contain generic arguments or start with `self` or `super`.
+- An explicit `rsx_runtime!(::other_engine)` overrides this setting.
+- With a custom `gpui-path`, `#[component]` functions implement `IntoElement` via `ViewElement`, so GPUI 0.2.x (which uses `Component`) supports `#[component]` functions only under the default `gpui` crate name.
 
-With a configured path, `#[component]` functions implement `IntoElement` through
-`ViewElement`, so the path must point at a GPUI that provides it. GPUI 0.2.x (which uses
-`Component`) supports these generated function components only with the default `gpui` name.
+:::tip[Track `rsx.toml` creation automatically]
+Existing `rsx.toml` files are tracked during macro expansion. To detect a newly created `rsx.toml` without editing Rust source files, add this to your crate's `build.rs`:
 
-Existing `rsx.toml` files are tracked by macro expansions. To also detect a file first
-created after compilation, add this to the consuming package's `build.rs` (or merge the
-directive into its existing build script):
-
-```rust
+```rust title="build.rs"
 fn main() {
     println!("cargo:rerun-if-changed=rsx.toml");
 }
 ```
 
-The demo includes this build script. It tracks config creation, edits, deletion and
-recreation without touching Rust source. Cargo rebuilds while the tracked file is absent;
-keep an empty `rsx.toml` to disable configuration without repeated rebuilds. Without this
-build integration, creating the config requires a Rust source edit to trigger expansion.
+If the tracked file is absent, Cargo re-runs the build script; keep an empty `rsx.toml` if you want to disable configuration without repeated rebuilds.
+:::
 
-User expressions, explicit prop types and GPUI's own derive macros retain their own
-imports. For example, an upstream `#[derive(engine::IntoElement)]` may still generate
-`gpui::` references and require a user alias. Function components generated by
-`#[component]` use the configured path directly. The fixture below verifies operation
-without a `gpui` alias:
+User expressions, explicit prop types, and GPUI's own derive macros still follow their own imports (for instance, `#[derive(engine::IntoElement)]` may still reference `gpui::`). Verify the renamed-dependency fixture locally with:
 
 ```bash
 cargo +1.98.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --target-dir demo/target
@@ -107,54 +90,38 @@ cargo +1.98.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --targ
 
 | Item | Value |
 | --- | --- |
-| Rendering backend | Kit's default `gpui-pre`, published on crates.io |
-| GPUI-RSX root MSRV | `1.88.0` |
+| Rendering backend | Kit's default `gpui-pre` from crates.io |
+| GPUI-RSX root crate MSRV | `1.88.0` |
 | Demo Rust toolchain | `1.98.1` |
-| Demo check | `cargo +1.98.1 check --manifest-path demo/Cargo.toml --bins --locked` |
+| Demo check command | `cargo +1.98.1 check --manifest-path demo/Cargo.toml --bins --locked` |
 
-The root MSRV and demo toolchain are managed separately. Working on the macro does
-not require GPUI platform dependencies.
+The root crate MSRV and demo toolchain are managed separately—developing the macro itself does not require GPUI platform libraries.
 
 ## Published GPUI 0.2.2 Regression Checks
 
-A separate macOS fixture compiles and runs dynamic string keys, numeric component
-defaults, mixed root fragments, listener signatures, identity and explicit state updates
-against `gpui = "=0.2.2"`. It uses `font-kit`, `runtime_shaders`, `test-support` and
-GPUI-RSX's `tailwind-scale`, sharing regression sources with the Kit demo tests:
+A dedicated macOS fixture verifies dynamic string keys, numeric component defaults, mixed root fragments, listener signatures, element identity, and explicit state updates against `gpui = "=0.2.2"` (with `font-kit`, `runtime_shaders`, `test-support`, and `tailwind-scale`):
 
 ```bash
 cargo test --manifest-path tests/fixtures/gpui-0.2.2/Cargo.toml
 ```
 
-These checks cover the reported macro behaviors; the full generated GPUI API surface
-continues to target the Kit snapshot in the matrix above.
-
 ## Share One GPUI Type Identity
 
-Use Kit's exports through `gpui::component`, `gpui::base` and `gpui::platform`.
-Call `gpui::init(cx)` before opening windows and use `gpui::open_window(...)` to
-mount the root. Load icons with `application().with_assets(gpui::assets::Assets)`.
+Use Kit's unified re-exports through `gpui::component`, `gpui::base`, and `gpui::platform`:
 
-Applications no longer need direct dependencies on the old Zed Git `gpui`,
-`gpui_platform`, or Git component library. Each crate instance owns distinct Rust
-types; types from different GPUI instances cannot be interchanged.
+- Call `gpui::init(cx)` before opening windows.
+- Mount roots with `gpui::open_window(...)`.
+- Load icons via `application().with_assets(gpui::assets::Assets)`.
+
+Do not mix direct Zed Git `gpui`, `gpui_platform`, or standalone Git component dependencies alongside GPUI Kit—each crate instance defines distinct Rust types that cannot be interchanged.
+
+Verify your dependency tree has a single engine instance:
 
 ```bash
 cargo xtask check-gpui
 cargo tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
 ```
 
-`check-gpui` requires one rendering engine, matching platform/macros snapshot
-versions, and the same GPUI instance in Kit, base and component. It prints the
-verified package versions as JSON for CI.
+## Keeping Versions in Sync
 
-## Update the Matching Set
-
-Follow Kit's published releases. The compatibility workflow selects the latest
-stable, non-yanked Kit on crates.io, updates the exact demo pin, and regenerates
-the lockfile, API tables, snapshots, specification and this matrix. Linux and
-macOS validate the same patch before a repair PR is created; failures update one
-tracking issue.
-
-GPUI Fast is optional. The demo and compatibility matrix cover Kit's default
-gpui-pre backend.
+Follow GPUI Kit's stable releases. The compatibility workflow tracks the latest non-yanked Kit release on crates.io, updates the demo pin, and regenerates the lockfile, API tables, snapshots, specification, and this matrix. GPUI Fast is optional; the verified matrix covers Kit's default `gpui-pre` backend.

@@ -1,45 +1,66 @@
 ---
 title: Getting Started
-description: Install GPUI-RSX and render a first GPUI view.
+description: Install GPUI-RSX, configure GPUI Kit, and render your first native desktop view.
 ---
 
-Write a GPUI view with RSX tags and Rust expressions. The macro expands static markup into GPUI builder calls at compile time. This guide sets up the dependencies and opens a first window.
+Get from zero to a running native GPUI window in a few minutes. **GPUI-RSX** expands JSX-like markup into plain GPUI builder calls at compile time—there is no virtual DOM and no runtime template parser.
 
-:::note[GPUI elements and HTML-like names]
-Names such as `button` and `input` are aliases for GPUI `div()`, with no HTML input or form behavior. For a component library's controls, use explicit constructors such as `<Button("save") label={"Save"} />` or `<Button base={Button::new("save")} label={"Save"} />`; see [Components](/gpui-rsx/usage/syntax/#components) for imports and construction rules.
+:::caution[Two things to know up front]
+1. **HTML-like tags are GPUI containers:** `div`, `span`, `button`, `input`, and `form` all expand to GPUI `div()`. They do not add browser form or keyboard semantics. For interactive native controls, use component builders such as `<Button("save") label="Save" primary />` (see [Components](/gpui-rsx/usage/syntax/#components)).
+2. **Pixel spacing by default:** `p-4` and `gap-4` mean `4px`. If you prefer Tailwind's 4px scale (`gap-4` → `16px`), use `rsx_tw!` or enable it crate-wide in [`rsx.toml`](/gpui-rsx/guides/theming/).
 :::
 
-## Install
+## 1. Add dependencies
 
-Add GPUI Kit, aliased as `gpui` for macro-generated paths, and GPUI-RSX:
+Add **GPUI Kit** (aliased as `gpui` so macro-generated paths resolve cleanly) and **GPUI-RSX** to your `Cargo.toml`:
 
-```toml
+```toml title="Cargo.toml"
 [dependencies]
 gpui = { package = "gpui-kit", version = "=0.10.0" }
 gpui-rsx = "0.13.0"
 ```
 
-Kit pins its matching `gpui-pre` snapshot and re-exports GPUI, components and assets. Commit `Cargo.lock` to reproduce the complete dependency graph.
+GPUI Kit pins its matching `gpui-pre` snapshot and re-exports the engine, `gpui-component` controls, and icons. Commit `Cargo.lock` so builds stay reproducible across machines.
 
-If you are upgrading from Zed Git or the official `gpui = "0.2.2"` package, follow the current Kit section in the [migration guide](/gpui-rsx/guides/migration/).
+> Upgrading from Zed Git `gpui` or the official `gpui = "0.2.2"` crate? Follow the [Migration Guide](/gpui-rsx/guides/migration/).
 
-## Complete View
+## 2. Write your first view
 
-Create `src/main.rs` with a complete view. Import both GPUI and its prelude so the generated builder methods are in scope.
+Replace `src/main.rs` with a complete counter view. Always import `gpui::*` and `gpui::prelude::*` so generated builder methods are in scope:
 
-```rust
-use gpui::*;
+```rust title="src/main.rs"
+use gpui::component::{
+    ActiveTheme as _,
+    button::{Button, ButtonVariants as _},
+};
 use gpui::prelude::*;
-use gpui_rsx::rsx;
+use gpui::*;
+use gpui_rsx::{rsx, rsx_listener};
 
-struct HelloView;
+#[derive(Default)]
+struct CounterView {
+    count: usize,
+}
 
-impl Render for HelloView {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+impl Render for CounterView {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         rsx! {
-            <div class="size-full flex flex-col gap-[12px] p-[24px]">
-                <h1 class="text-xl font-bold">{"Hello GPUI-RSX"}</h1>
-                <p class="text-gray-600">{"This markup expands to GPUI builder calls."}</p>
+            <div
+                class="size-full flex flex-col gap-[16px] p-[24px]"
+                bg={cx.theme().background}
+                text_color={cx.theme().foreground}
+            >
+                <h1 class="text-xl font-bold">{format!("Count: {}", self.count)}</h1>
+                <p class="text-sm text-gray-500">
+                    {"Static RSX expands directly to native GPUI builder calls."}
+                </p>
+                <Button("increment")
+                    label="Increment"
+                    primary
+                    onClick={rsx_listener!(cx, notify, |view, _, _, _| {
+                        view.count += 1;
+                    })}
+                />
             </div>
         }
     }
@@ -49,36 +70,40 @@ fn main() {
     application().with_assets(assets::Assets).run(|cx: &mut App| {
         gpui::init(cx);
         gpui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|_cx| HelloView)
-        }).unwrap();
+            cx.new(|_| CounterView::default())
+        })
+        .expect("failed to open window");
         cx.activate(true);
     });
 }
 ```
 
-## Run the application
+## 3. Run the application
 
-Run from your application directory:
+Launch from your project root:
 
 ```sh
 cargo run
 ```
 
-GPUI needs the native build dependencies for your platform. Use the [compatibility matrix](/gpui-rsx/compatibility/) to align GPUI Kit, Rust, and component versions.
+GPUI requires your platform's native build dependencies. Check the [Compatibility Matrix](/gpui-rsx/compatibility/) to align Rust, GPUI Kit, and component versions.
 
-To try an existing application first, choose one from the [runnable demos](/gpui-rsx/examples/demos/). Start with `counter` for events or `component` for native controls.
+:::tip[Want to try a working app immediately?]
+From a checkout of this repository, run any of the ten [Runnable Demos](/gpui-rsx/examples/demos/):
 
-## First Element
-
-The smallest RSX expression creates a GPUI `div()`:
-
-```rust
-rsx! {
-    <div>{"Hello, GPUI!"}</div>
-}
+```sh
+cargo run --manifest-path demo/Cargo.toml --bin starter --locked
+cargo run --manifest-path demo/Cargo.toml --bin incident_console --locked
 ```
+:::
 
-String children can be written as literals or Rust expressions:
+## Core mental model
+
+Once your first window opens, four patterns cover 90% of day-to-day RSX code:
+
+### Elements & text children
+
+Every element expands into a GPUI builder chain. Mix string literals and Rust expressions freely inside tags:
 
 ```rust
 rsx! {
@@ -87,53 +112,21 @@ rsx! {
         {self.count.to_string()}
     </div>
 }
+// Expands to:
+// div().child("Count: ").child(self.count.to_string())
 ```
 
-## Attributes
+### Flags, value attributes & aliases
 
-Flag attributes become zero-argument method calls:
+| RSX syntax | Expands to | When to use |
+| --- | --- | --- |
+| `<div flex flex_col rounded_md />` | `.flex().flex_col().rounded_md()` | Zero-argument builder flags |
+| `<div gap={px(16.0)} bg={rgb(0x3b82f6)} />` | `.gap(px(16.0)).bg(rgb(0x3b82f6))` | Typed Rust values & theme colors |
+| `<button onClick={handler} textColor={rgb(0xffffff)} />` | `.on_click(handler).text_color(...)` | CamelCase aliases for GPUI snake_case methods |
 
-```rust
-rsx! {
-    <div flex flex_col rounded_md />
-}
-```
+### Static & conditional `class`
 
-Value attributes pass Rust expressions to builder methods:
-
-```rust
-rsx! {
-    <div gap={px(16.0)} bg={rgb(0x3b82f6)} />
-}
-```
-
-CamelCase aliases are mapped where GPUI uses snake_case:
-
-```rust
-rsx! {
-    <button onClick={handler} textColor={rgb(0xffffff)}>
-        {"Save"}
-    </button>
-}
-```
-
-## Class Attribute
-
-Use `class` for stable Tailwind-like utility lists:
-
-```rust
-rsx! {
-    <div class="flex flex-col gap-4 p-4 bg-blue-500 text-white">
-        {"Content"}
-    </div>
-}
-```
-
-:::note[Pixel spacing by default]
-`p-4` and `gap-4` mean 4px. For Tailwind's 4px units, use `rsx_tw!` or a [project configuration](/gpui-rsx/guides/theming/). Named attributes such as `gap_4` keep GPUI's native units, independently of the class scale.
-:::
-
-Static class strings and conditional literal arrays are expanded at compile time with zero parser cost:
+String literals and `clsx`-style conditional arrays expand **entirely at compile time** with zero runtime parsing:
 
 ```rust
 rsx! {
@@ -143,58 +136,21 @@ rsx! {
             if selected { "bg-blue-500 text-white" } else { "bg-gray-100" },
             disabled && "opacity-50",
         ]}
+        w={px(self.sidebar_width)}
+        bg={cx.theme().background}
     >
         {label.as_str()}
     </div>
 }
 ```
 
-When a value is already a computed Rust number or theme color, pass it as a direct attribute:
+If a class string is assembled at runtime (`class={row_class}`), GPUI-RSX generates a compact `StyleRefinement` matcher. Dynamic strings do not support state variants (`hover:`, `active:`) or stateful scroll classes—see [Class Handling](/gpui-rsx/usage/class/) for the full matrix.
 
-```rust
-rsx! {
-    <div class="flex" w={px(self.sidebar_width)} bg={cx.theme().background} />
-}
-```
+### Interactive controls & keyed lists
 
-For strings assembled externally at runtime (`class={row_class}`), GPUI-RSX generates a compact `StyleRefinement` matcher. Dynamic strings do not support state variants (`hover:`, `active:`) or stateful scroll classes; see [Class Handling](/gpui-rsx/usage/class/) for the full matrix.
-
-## Controls, Events, and Lists
-
-Pass constructor arguments in parentheses for `gpui-component` controls (`<Button("id")>` expands to `Button::new("id")`), and use `rsx_listener!(cx, notify, ...)` to update view state and notify GPUI cleanly:
-
-```rust
-use gpui::component::button::{Button, ButtonVariants as _};
-use gpui_rsx::{rsx, rsx_listener};
-
-rsx! {
-    <Button("increment")
-        label="Increment"
-        primary
-        onClick={rsx_listener!(cx, notify, |view, _, _, _| {
-            view.count += 1;
-        })}
-    />
-}
-```
-
-Native GPUI elements also accept `cx.listener(...)` directly:
-
-```rust
-rsx! {
-    <button
-        class="px-8 py-4 bg-blue-500 text-white rounded-md cursor-pointer"
-        onClick={cx.listener(|view, _, _window, cx| {
-            view.count += 1;
-            cx.notify();
-        })}
-    >
-        {"Increment"}
-    </button>
-}
-```
-
-When rendering interactive elements inside `{for ...}`, add `key={...}` so each row keeps a stable identity across updates (or switch to `<uniform_list>` once a uniform-height list grows past a few hundred items):
+- **Components:** Pass constructor arguments in parentheses (`<Button("save") ... />` → `Button::new("save")`).
+- **Events:** Wrap updates in `rsx_listener!(cx, notify, |view, _, _, _| { ... })` to mutate state and trigger a redraw automatically, or pass `cx.listener(...)` directly.
+- **Lists:** Add `key={...}` to interactive elements inside `{for ...}` so GPUI preserves element identity across updates. For uniform-height lists with hundreds or thousands of rows, switch to `<uniform_list>`.
 
 ```rust
 rsx! {
@@ -208,28 +164,11 @@ rsx! {
 }
 ```
 
-## Check the Demo
+## Where to go next
 
-The repository includes a demo crate that exercises real GPUI integration:
-
-```bash
-cargo check --manifest-path demo/Cargo.toml --bins --locked
-```
-
-The demo lockfile pins Kit, its GPUI snapshot and `gpui-component` so compatibility problems are reproducible.
-
-Run the complete multi-pane example directly:
-
-```bash
-cargo run --manifest-path demo/Cargo.toml --bin incident_console --locked
-```
-
-## Next Steps
-
-- Use [Themes & Design Tokens](/gpui-rsx/guides/theming/) to share colors, spacing, and typography.
-- Set up completion, diagnostics, and formatting with [CLI & Editors](/gpui-rsx/guides/tooling/).
-- Read [Syntax Reference](/gpui-rsx/usage/syntax/) for elements, attributes, children, and fragments.
-- Read [Class Handling](/gpui-rsx/usage/class/) before relying on dynamic class strings.
-- Read [IDs and Keys](/gpui-rsx/usage/ids/) before rendering interactive rows in loops.
-- Explore the [Incident Console](/gpui-rsx/examples/incident-console/) for a modular application example.
-- Read [Compatibility](/gpui-rsx/compatibility/) when aligning GPUI, gpui-component, Rust, and the demo lockfile.
+- **[Syntax Reference](/gpui-rsx/usage/syntax/)** — elements, fragments, loops, `#[component]`, and named slots.
+- **[Class Handling](/gpui-rsx/usage/class/)** — static expansion, conditional arrays, state variants, and dynamic limits.
+- **[Themes & Design Tokens](/gpui-rsx/guides/theming/)** — share colors, spacing, and typography via `rsx.toml`.
+- **[IDs and Keys](/gpui-rsx/usage/ids/)** — how automatic IDs work and when to specify `key` or `id`.
+- **[CLI & Editors](/gpui-rsx/guides/tooling/)** — set up VS Code / Zed LSP, formatting, linting, and `cargo rsx dev`.
+- **[Incident Console](/gpui-rsx/examples/incident-console/)** — study a modular, multi-pane native desktop application.

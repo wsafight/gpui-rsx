@@ -1,76 +1,62 @@
 ---
 title: Class Handling
-description: Static and dynamic class handling, supported utility patterns, and performance guidance.
+description: How GPUI-RSX compiles static classes, conditional arrays, state variants, negative values, and dynamic class strings.
 ---
 
-The `class` attribute maps a subset of Tailwind-like utilities to GPUI builder methods. Start with a static string; use a dynamic expression only for styles that depend on application state.
+The `class` attribute maps Tailwind-like utility tokens to native GPUI builder methods. Whenever possible, keep classes as static string literals or literal conditional arrays so expansion happens **entirely at compile time**.
 
-```rust
-rsx! {
-    <div class="flex flex-col gap-4 p-4 bg-blue-500 text-white">
-        {"Content"}
-    </div>
-}
-```
+## Three Ways to Write `class`
+
+| Form | Example | When expanded | Best for |
+| --- | --- | --- | --- |
+| **Static literal** | `class="flex items-center gap-4 p-4"` | Compile time (zero cost) | Stable layout, colors, state variants, `rsx.toml` tokens |
+| **Conditional literal array / branch** | `class={["flex", active && "bg-blue-500"]}` | Compile time (zero cost) | Toggling styles based on Rust booleans or enums |
+| **Dynamic runtime expression** | `class={format!("w-[{}px]", width)}` | Runtime (`StyleRefinement` matcher) | Values computed externally as strings at runtime |
+
+:::tip[Already have a Rust number or color?]
+Don't format it into a class string—pass it as a direct GPUI attribute (`w={px(width)}`, `bg={cx.theme().background}`). It skips runtime parsing completely.
+:::
 
 ## Static Classes
 
-Prefer string literals when the class list is known at compile time. They are parsed by the macro and expand directly to GPUI method calls:
+Static string literals expand directly into GPUI method calls:
 
 ```rust
 rsx! {
     <div class="flex items-center gap-2 px-4 py-2 rounded-md" />
 }
+// Expands to:
+// div().flex().items_center().gap(px(2.0)).px(px(4.0)).py(px(2.0)).rounded_md()
 ```
 
-In permissive mode, static classes that cannot be expanded produce compile-time warnings. Unknown identifier-like classes also warn and pass through to GPUI methods; likely typos include suggestions. For third-party extension methods, prefer explicit flag attributes (for example, `h_flex`) or `base={...}`. Invalid arbitrary values still produce compile errors. In strict mode, unsupported static classes are compile errors:
+### Permissive vs. Strict Mode
 
-CSS-only families are an exception to pass-through: `z-*`, `space-x-*`, `space-y-*`,
-`divide-*`, `transition*`, `duration-*`, `ease-*`, `delay-*` and `animate-*` warn and are
-ignored in permissive mode, even if an extension trait defines the corresponding method.
-Use explicit attributes or `base={...}` to call that implementation.
-
-```rust
-use gpui_rsx::rsx_strict;
-
-rsx_strict! {
-    <div class="hover:bg-blue-500" />
-}
-```
+- **Permissive (`rsx!`, `rsx_permissive!`):** Unsupported static classes emit compile-time warnings (with typo suggestions where possible). Unknown identifier-like classes warn and pass through as GPUI methods—except CSS-only families (`z-*`, `space-x-*`, `space-y-*`, `divide-*`, `transition*`, `duration-*`, `ease-*`, `delay-*`, `animate-*`), which always warn and are ignored. Invalid arbitrary values (e.g. `w-[oops]`) remain compile errors.
+- **Strict (`rsx_strict!`):** Every unsupported static class is a compile-time error. For third-party extension methods like `h_flex`, use an explicit flag attribute (`<div h_flex />`) or `base={...}`.
 
 ## Compile-Time Conditional Classes
 
-`if`, `match`, and composable array expressions whose leaves are string literals are expanded at compile time:
+`if`, `match`, and `clsx`-style arrays whose leaves are string literals are **compiled into direct builder branches**—no runtime string parser is emitted:
 
 ```rust
 rsx! {
-    <div class={if active { "bg-blue-500 text-white" } else { "bg-gray-100 text-gray-900" }} />
-}
-
-rsx! {
-    <div class={match state {
-        State::Ready => "border-green-500",
-        State::Error => "border-red-500",
-        _ => "border-gray-300",
-    }} />
-}
-
-rsx! {
     <div class={[
-        "flex items-center p-2",
-        active.then_some("bg-blue-500 text-white"),
+        "flex items-center p-2 rounded-md",
+        if active { "bg-blue-500 text-white" } else { "bg-gray-100 text-gray-900" },
         disabled && "opacity-50",
-        (selected, "border-1"),
-        if open { "gap-4" },
+        selected.then_some("border-1 border-blue-600"),
+        (compact, "gap-2"),
     ]} />
 }
 ```
 
-This keeps conditional styling ergonomic without paying the dynamic-class matcher cost for simple literal branches. The optimization applies to the expression inside `class={...}`; assigning the result to a variable first makes it a normal dynamic class expression.
+> **Watch out:** Assigning the expression to a `let cls = ...;` variable first turns it into a runtime dynamic class string. Keep the conditional directly inside `class={...}` to retain compile-time expansion.
 
-## State Class Attributes
+## State Variants & State Class Attributes
 
-Use `hoverClass`, `focusClass`, and `activeClass` for GPUI state-style hooks when the styling can be represented as static classes:
+Static literals support inline state prefixes: `hover:`, `focus:`, `focus-visible:`, `active:`, `group-hover:`, and `group-active:` (including named groups like `group-hover/menu:`).
+
+You can also group state styles into dedicated attributes:
 
 ```rust
 rsx! {
@@ -83,236 +69,84 @@ rsx! {
 }
 ```
 
-These attributes expand to GPUI `StyleRefinement` closures. They only accept string literals, and classes that require element-level state such as `overflow-scroll` or `debug-outline` are compile errors. `activeClass` injects an ID because GPUI's `active` hook is stateful; `hoverClass` and `focusClass` do not.
+- `hoverClass`, `focusClass`, and `activeClass` accept string literals only and reject element-level stateful classes such as `overflow-scroll` or `debug-outline`.
+- `active:` and `activeClass` automatically inject a GPUI ID because GPUI's `active` hook is stateful; `hoverClass` and `focusClass` do not.
 
 ## Dynamic Classes
 
-Use dynamic classes when the class string is assembled at runtime:
+When a class string is constructed at runtime (`class={row_class}`), GPUI-RSX generates a compact `StyleRefinement` matcher:
 
 ```rust
 let class_name = format!("w-[{}px] bg-{}", width, tone);
-
-rsx! {
-    <div class={class_name} />
-}
+rsx! { <div class={class_name} /> }
 ```
 
-Dynamic classes use a generated runtime matcher. The matcher supports common layout, spacing, sizing, color, opacity, typography, and border utilities, including arbitrary lengths and colors in the supported formats.
+- **Permissive mode:** Unknown dynamic tokens are ignored; debug builds log each unknown token once per call site (or aggregated at exit with the `dynamic-class-report` feature).
+- **Strict mode:** Unknown dynamic tokens panic unless you supply `onUnknownClass={|class: &str| ...}`.
 
-Unknown dynamic classes are ignored in permissive mode. In debug builds, each unknown class warning is emitted only once per generated call site. In strict mode, unsupported dynamic classes panic by default; supply `onUnknownClass={|class: &str| ...}` for custom handling. With `dynamic-class-report`, debug reports are collected until process exit.
+### Static vs. Dynamic Capability Matrix
 
 | Capability | Static class | Dynamic class |
 | --- | --- | --- |
-| Layout and alignment | Supported | Supported subset |
-| Numeric spacing and sizing | Supported | Supported |
-| Arbitrary lengths | Supported | Supported |
-| Percent and fraction sizing | Supported | Supported |
-| Full Tailwind color palette | Supported | Supported |
-| Arbitrary hex / RGB / RGBA colors | Supported | Supported |
-| Static `rsx.toml` tokens (`[colors]` hex, `[radius]`, `[spacing]`, `[opacity]`, etc.) | Supported | Supported |
+| Layout & alignment | Supported | Supported subset |
+| Numeric spacing & sizing | Supported | Supported |
+| Arbitrary lengths (`w-[280px]`, `max-w-[40%]`) | Supported | Supported |
+| Fractions (`w-6/24`, `w-1/2`) | Supported | Supported |
+| Full Tailwind color palette + hex / RGB / RGBA | Supported | Supported |
+| Static `rsx.toml` tokens (`[colors]` hex, `[radius]`, `[spacing]`, `[opacity]`) | Supported | Supported |
 | Render-time `rsx.toml` `{ expr = "cx..." }` tokens | Supported | Not supported |
-| Static stateful scroll classes | Supported with auto ID | Not supported |
-| State variants (`hover:`, `focus:`, `active:`, group variants) | Supported | Not supported |
-| Responsive / `dark:` variants | Warning or strict error | Debug report or strict panic / custom handler |
+| Static stateful scroll classes (`overflow-y-scroll`) | Supported (auto ID) | Not supported |
+| State variants (`hover:`, `focus:`, `active:`, `group-*`) | Supported | Not supported |
+| Responsive / `dark:` prefixes | Warning / strict error | Debug report / strict panic |
 
-## Supported Utility Areas
+## Supported Utility Families
 
-| Area | Notes |
+| Area | Examples |
 | --- | --- |
-| Layout | `flex`, `flex-col`, `flex-row`, `flex-wrap`, `grid`, `hidden`, `absolute`, `relative`, grow/shrink helpers. |
-| Alignment | `items-*`, `justify-*`, `content-*`, and `self-*` helpers supported by GPUI. |
-| Spacing | `gap-*`, `gap-x-*`, `gap-y-*`, `p-*`, `px-*`, `m-*`, and directional variants. Negative values like `-m-4` or `-mt-1.5` work for spacing and sizing families. |
-| Sizing | `w-*`, `h-*`, `size-*`, `min-*`, `max-*`, `*-full`, `*-auto`, percentages, fractions, arbitrary lengths. |
-| Colors | Full Tailwind color names plus arbitrary `hex`, `rgb`, and `rgba` forms. |
-| Typography | Text sizes, font weights, text alignment, decoration, truncation, whitespace, and line clamp. |
-| Borders | Width, directional width, color, rounded utilities, and dashed border helpers. |
-| Misc | Cursor helpers, `debug-outline`, shadows, opacity, grid placement aliases. |
+| Layout | `flex`, `flex-col`, `flex-row`, `flex-wrap`, `grid`, `hidden`, `absolute`, `relative`, grow/shrink |
+| Alignment | `items-*`, `justify-*`, `content-*`, `self-*` |
+| Spacing | `gap-*`, `gap-x-*`, `gap-y-*`, `p-*`, `px-*`, `m-*`, directional variants, negative spacing (`-m-4`, `-mt-1.5`) |
+| Sizing | `w-*`, `h-*`, `size-*`, `min-*`, `max-*`, `*-full`, `*-auto`, percentages, fractions, arbitrary lengths |
+| Colors | Full Tailwind palette (`slate`..`rose` `50`–`950`, `black`, `white`), `#hex`, `rgb(...)`, `rgba(...)` |
+| Typography | Text sizes, font weights, alignment, decoration, `truncate`, whitespace, line clamp |
+| Borders | Width, directional width, color, `rounded-*`, dashed border helpers |
+| Misc | Cursor helpers, `debug-outline`, shadows, opacity, grid placement (`col-span-full`) |
 
-## Length Semantics
+## Length Semantics & Spacing Scale
 
-GPUI-RSX uses direct pixel semantics for numeric utilities:
+Numeric utilities use **direct pixel units by default**: `w-64 gap-4` expands to `.w(px(64.0)).gap(px(4.0))`.
 
-```rust
-rsx! {
-    <div class="w-64 gap-4" />
-}
-```
-
-This expands like `w(px(64.0)).gap(px(4.0))`. It does not use Tailwind CSS's rem-based spacing scale.
-
-Arbitrary length examples:
-
-```rust
-rsx! {
-    <div class="w-[280px] h-[18rem] max-w-[37.5%] gap-[14px]" />
-}
-```
-
-Percentages and fractions are supported for sizing families:
-
-```rust
-rsx! {
-    <aside class="w-6/24 max-w-[40%]" />
-}
-```
-
-Percentage spacing such as `gap-[10%]` is rejected because GPUI spacing APIs expect definite lengths.
+- Opt into **Tailwind's 4px scale** (`gap-4` → `16px`) per block with `rsx_tw!`, via the `tailwind-scale` Cargo feature, or crate-wide with `[options] spacing-scale = "tailwind"` in `rsx.toml`.
+- Arbitrary lengths (`w-[280px]`, `h-[18rem]`, `max-w-[37.5%]`) and fractions (`w-6/24`) always keep their exact declared values.
+- Percentage spacing like `gap-[10%]` is rejected because GPUI spacing APIs require definite lengths.
 
 ## Negative Values
 
-Spacing and sizing families that GPUI itself ships `*_neg_*` presets for accept a leading
-minus sign, in literal classes, state variants, and dynamic class expressions:
+Spacing and sizing families with GPUI `*_neg_*` presets accept a leading minus sign (`-m-2`, `-mt-1.5`, `-ml-[13px]`, `hover:-gap-1`):
 
-```rust
-rsx! {
-    <div class="-m-2 -mt-1.5 -ml-[13px] -p-1 hover:-gap-1" />
-}
-```
-
-Negated classes expand to negated lengths, so `-m-4` is `.m(px(-4.0))` (-16px under
-Tailwind scale), and preset values such as `-m-px` call GPUI's `m_neg_px()` method.
-`-auto` and `-full` stay unsupported because a negative `auto` or `full` has no meaning,
-and `rounded-*` / `leading-*` are rejected because GPUI generates no negated presets for
-them. Unknown negative classes report a specific reason instead of suggesting the
-sign-flipped positive class.
-
-What a negative value does is up to GPUI's layout engine. The table describes the
-fixed-size flex layouts in `demo/tests/negative_layout.rs`; other constraints, such as
-positive minimum sizes, flex growth and content sizing, can change the final bounds.
-
-| Classes | Layout result |
+| Negative family | GPUI layout behavior |
 | --- | --- |
-| `-m-*`, `-mx-*`, `-my-*`, `-mt-*`, `-ml-*` | The element and its following siblings move toward the negative edge, so neighbours overlap (`-mt-5` moves it 5px up). |
-| `-mb-*`, `-mr-*` | Pull the next sibling closer along the layout direction; on the cross axis nothing moves. |
-| `-gap-*` | Siblings are pulled together by that amount. |
-| `-gap-x-*`, `-gap-y-*` | Same, but only along the matching axis (`gap-x` in a row, `gap-y` in a column). |
-| `-p-*`, `-px-*`, `-py-*`, `-pt-*`, `-pl-*` | Content is shifted outward past the container edge. |
-| `-pb-*`, `-pr-*` | Only change the far edge, so no child moves. |
-| `-w-*`, `-h-*`, `-size-*`, `-max-w-*`, `-max-h-*`, including fractions such as `-w-1/2` | Clamped to `0`, so the element collapses. |
-| `-min-w-*`, `-min-h-*` | Have no effect. |
+| `-m-*`, `-mx-*`, `-my-*`, `-mt-*`, `-ml-*` | Shifts the element and following siblings toward the negative edge (overlapping neighbors) |
+| `-mb-*`, `-mr-*` | Pulls the next sibling closer along the layout axis |
+| `-gap-*`, `-gap-x-*`, `-gap-y-*` | Pulls siblings closer together along the matching axis |
+| `-p-*`, `-px-*`, `-py-*`, `-pt-*`, `-pl-*` | Shifts content outward past the container edge |
+| `-w-*`, `-h-*`, `-size-*`, `-max-w-*`, `-max-h-*` | Clamped to `0` (emits a compile-time warning) |
+| `-min-w-*`, `-min-h-*` | Ignored by GPUI (emits a compile-time warning) |
 
-These results are pinned by `demo/tests/negative_layout.rs`, which runs every family on
-GPUI's real layout engine. The sizing classes are accepted because GPUI exposes them, but
-they are rarely useful, so a static literal such as `-w-4` or `-min-w-4` compiles with a
-warning that explains the result. Strict mode keeps it a warning; Rust's
-`#[deny(deprecated)]` / `-D warnings` and `cargo rsx lint --deny-warnings` can still
-make warnings fail validation. `cargo rsx lint` and the language server report the
-same warning. Warnings follow the
-resolved length: `w-[-4px]` warns, while `-w-[-4px]` resolves to positive 4px and does
-not warn. Zero sizes do not trigger a negative-size warning either.
-Preset values such as `-mt-px` need a static literal: the dynamic
-runtime matcher does not resolve presets like `px` or `0p5`, for positive or negative
-values alike.
+`-auto`, `-full`, `rounded-*`, and `leading-*` cannot be negated. Preset names like `-mt-px` require a static literal (not supported in the dynamic runtime matcher).
 
-## Color Formats
+## Macro Entry Points
 
-Named Tailwind colors use `family-shade`:
+Choose error policy and spacing scale independently:
 
-```rust
-rsx! {
-    <div class="bg-blue-500 text-white border-gray-300" />
-}
-```
-
-Supported families are `slate`, `gray`, `zinc`, `neutral`, `stone`, `red`, `orange`, `amber`, `yellow`, `lime`, `green`, `emerald`, `teal`, `cyan`, `sky`, `blue`, `indigo`, `violet`, `purple`, `fuchsia`, `pink`, and `rose`, with shades `50` through `950`, plus `black` and `white`.
-
-Arbitrary colors support hex, short hex, RGB, and RGBA:
-
-```rust
-rsx! {
-    <div class="bg-[#ff0000] text-[#f00] border-[rgba(15,23,42,0.35)]" />
-}
-```
-
-## Strict and Preview Macros
-
-Choose error handling and spacing independently:
-
-| Need | Entry point | Behavior |
+| Macro | Error policy | Spacing scale |
 | --- | --- | --- |
-| Normal GPUI layouts | `rsx!` | Permissive classes; pixel scale unless configured otherwise |
-| Reject unsupported classes | `rsx_strict!` | Static errors at compile time; unsupported dynamic tokens panic unless handled |
-| Explicitly allow unsupported classes | `rsx_permissive!` | Same class policy as default `rsx!`; keeps the configured spacing scale |
-| Tailwind numeric spacing | `rsx_tw!` | Permissive classes with 4px numeric units; does not enable strict checking |
-| Inspect generated code | `rsx_expand!` | Returns a string; does not type-check or render the result |
+| `rsx!` | Permissive | Pixel (or `rsx.toml` / feature default) |
+| `rsx_strict!` | Strict compile errors | Pixel (or `rsx.toml` / feature default) |
+| `rsx_permissive!` | Explicitly permissive | Pixel (or `rsx.toml` / feature default) |
+| `rsx_tw!` | Permissive | Tailwind 4px scale |
+| `rsx_expand!` | Debug string preview (no type check) | Pixel (or `rsx.toml` / feature default) |
 
-To combine strict checking with Tailwind spacing, use `rsx_strict!` with the
-`tailwind-scale` feature or `[options] spacing-scale = "tailwind"`. Explicit lengths
-such as `w-[8px]` and direct GPUI attributes keep their units in every mode.
+Combine strict checking with Tailwind scale by using `rsx_strict!` together with `tailwind-scale` or `[options] spacing-scale = "tailwind"`.
 
-For example, `class="md:flex"` warns and is ignored in permissive mode, and is a
-compile error in strict mode. `class={String::from("md:flex")}` follows the dynamic
-policy instead. `onUnknownClass` handles unsupported **dynamic** tokens; it cannot
-suppress a static error. Invalid values such as `w-[oops]` remain errors in either
-static mode. See the [static/dynamic capability table](#dynamic-classes) before
-moving a literal into a variable.
-
-Use `rsx_strict!` when unsupported static classes should fail the build:
-
-```rust
-use gpui_rsx::{rsx_expand, rsx_permissive, rsx_strict};
-
-rsx_strict! { <div class="flex w-[280px]" /> }
-rsx_permissive! { <div class="hover:bg-blue-500 flex" /> }
-
-let preview = rsx_expand! {
-    <div class="flex gap-4 bg-blue-500" />
-};
-```
-
-`rsx_expand!` returns a string preview of the generated GPUI builder chain. It is for debugging macro output and does not type-check the generated GPUI expression.
-
-## Performance Guidance
-
-- Use literal classes for stable UI structure.
-- Use literal `if` or `match` branches for small state-based variants.
-- Keep runtime-generated classes for genuinely dynamic dimensions or colors.
-- Prefer direct GPUI attributes for hot paths when a value is already a Rust expression, for example `w={px(width)}`.
-- Use `when` or `whenClass` for small conditional variants instead of concatenating long runtime class strings.
-
-For render-loop allocation, ID/key behavior, and validation commands, see the [Performance guide](/gpui-rsx/guides/performance/).
-
-## Scale and theme tokens
-
-By default `gap-4` is 4px. `rsx_tw!`, the `tailwind-scale` feature, or
-`[options] spacing-scale = "tailwind"` in `rsx.toml` makes numeric spacing and sizing
-use 4px units. Arbitrary values, fractions and GPUI presets are unchanged. See the
-[migration guide](/gpui-rsx/guides/migration/) before changing existing layouts.
-
-Static literals support `hover:`, `focus:`, `focus-visible:`, `active:`, `group-hover:`
-and `group-active:`, including named groups such as `group-hover/menu:`. Stateful
-variants inject IDs; supply a stable key or an explicit unique ID in loops. Theme tokens in `rsx.toml` support
-`[colors]`, `[radius]`, `[spacing]` and a gpui-component preset that maps semantic
-classes such as `bg-primary` to `cx.theme()` calls. Token sections also support
-`[text-size]` (`text-size-body`), `[line-height]` (`leading-body`), `[opacity]`
-(`opacity-muted`) and expression-only `[shadow]` (`shadow-card`) entries. Dynamic
-strings cannot use state variants or theme tokens. Use `cargo rsx theme check`,
-`cargo rsx theme list` and `cargo rsx theme explain bg-primary` to inspect the
-resolved configuration and generated GPUI call.
-
-```toml
-[text-size]
-body = "14px"
-[line-height]
-body = "20px"
-[opacity]
-muted = "60%"
-[shadow]
-card = { expr = "vec![BoxShadow::new(px(0.0), px(1.0), hsla(0.0, 0.0, 0.0, 0.2))]" }
-```
-
-Use `class="text-size-body leading-body opacity-muted shadow-card"`. Shadow expressions
-must evaluate to the type accepted by GPUI's `.shadow()` method and their names must be
-in scope where the macro expands. Static token values also appear in preview and color
-swatches; arbitrary Rust expressions remain placeholders.
-
-For complete configuration examples, token mappings, and validation, see [Themes & Design Tokens](/gpui-rsx/guides/theming/).
-
-## Common Tailwind values
-
-`bg-red-500/50` applies 50% alpha (also supported for text/border colors),
-`rounded-[4px]` sets a radius, `text-[14px]` sets font size and `leading-6` sets line height
-(6px by default, 24px under Tailwind scale). Opacity modifiers accept percentages from 0 to
-100, with at most one `/percentage` modifier per color. These values work in literal and dynamic classes, including supported state variants
-for literals. `z-*`, `space-x-*`, `space-y-*`, `divide-*`, transitions and animations need
-explicit GPUI implementations; diagnostics explain the limitation.
+For render-loop tips and shared runtime measurements, see the [Performance Guide](/gpui-rsx/guides/performance/).
