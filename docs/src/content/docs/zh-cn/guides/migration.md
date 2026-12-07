@@ -6,6 +6,14 @@ description: 从手写 GPUI builder 链迁移，升级工具 API，并对齐 GPU
 
 先查看当前版本对应的升级说明。后文另有从 Zed Git 切换依赖、将 builder 链改写为 RSX 的步骤。
 
+## 从 0.13 升级到 0.14
+
+RSX 语法、生成代码与最低 Rust 版本（宏/core 为 Rust 1.88，CLI/工具库为 Rust 1.98）均不变。本版本更新了已验证的 GPUI 目标。
+
+- **GPUI Kit 0.13.0 / GPUI Pre 0.3.16**：将依赖改为 `gpui = { package = "gpui-kit", version = "=0.13.0" }` 并刷新 `Cargo.lock`。Kit 0.13.0 需要 Rust 1.100 或更高版本，详见[兼容性](/gpui-rsx/zh-cn/compatibility/#应用的-rust-版本)。
+- **异步 `gpui::open_window`**：Kit 0.13.0 返回 `Task<Result<(AnyWindowHandle, Entity<V>)>>`。把 `.expect(...)` 改为 `.detach_and_log_err(cx)`，或在 `cx.spawn` 中 await 该 Task 以处理错误。测试中先调用 `cx.run_until_parked()`，再轮询该 Task。
+- **`gpui-rsx-core` 调用方**：`GPUI_SOURCE_REV` / `GPUI_COMPONENT_REV` 升级为 `gpui-pre@0.3.16` / `gpui-component@0.13.0`。
+
 ## 从 0.12 升级到 0.13
 
 已有 RSX 视图、像素/Tailwind 间距模式与最低 Rust 版本（宏/core 为 Rust 1.88，CLI/工具库为 Rust 1.98）保持兼容。
@@ -132,7 +140,7 @@ UTF-16 位置依次应用，未修改的宏复用诊断结果。同一次 RSX �
 ```toml
 [dependencies]
 gpui = { package = "gpui-kit", version = "=0.13.0" }
-gpui-rsx = "0.13.0"
+gpui-rsx = "0.14.0"
 ```
 
 Kit 0.13.0 固定 `gpui-pre = 0.3.16`。从 `gpui::component` 导入带样式控件，

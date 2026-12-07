@@ -9,6 +9,8 @@
 
 ## [未发布]
 
+## [0.14.0] - 2026-12-08
+
 ### 破坏性变更
 
 - `GPUI_SOURCE_REV` / `GPUI_COMPONENT_REV` 升级为 `gpui-pre@0.3.16` / `gpui-component@0.13.0`。RSX 宏语法和生成代码不变。
@@ -17,7 +19,13 @@
 
 - 主要生成 API 目标、demo 和独立夹具升级到 GPUI Kit 0.13.0、`gpui-component` 0.13.0 和 `gpui-pre` 0.3.16。RSX 面向的五个 trait（`Styled`、`InteractiveElement`、`StatefulInteractiveElement`、`ParentElement`、`FluentBuilder`）在 `gpui-pre` 0.3.12 与 0.3.16 之间保持不变，因此生成的方法表仅更新版本固定值。
 - 应用迁移到 Kit 0.13.0：Kit 的 `gpui::open_window` 改为异步，返回 `Task<Result<(AnyWindowHandle, Entity<V>)>>`。需要处理错误时在 `cx.spawn` 中 await 它；只需记录日志时调用 `.detach_and_log_err(cx)`。测试应先调用 `cx.run_until_parked()`，再轮询它直到完成。demo 应用在窗口打开失败时会打印错误并退出。
+- 在兼容性页面说明 GPUI Kit 0.13.0 需要 Rust 1.100 或更高版本，并在故障排查中新增 `E0658` `trim_prefix_suffix` 报错的处理方法（`gpui-pre` 未声明 `rust-version`）。
 - 由于 `gpui-pre` 0.3.16 使用了 `str::trim_prefix`/`trim_suffix`（Rust 1.100 起稳定），demo 工具链固定版本升级为 Rust 1.100.1。宏/core 的 MSRV（Rust 1.88）与工具的 MSRV（Rust 1.98）保持不变。
+
+### 安全
+
+- 将工作区、demo 与 Zed 扩展 lockfile 中的 `serde_json` 升级到 1.0.157（RUSTSEC-2026-0649、RUSTSEC-2026-0650），`cargo install cargo-rsx --locked` 会使用该版本。
+- 将 VS Code 扩展的 `minimatch` override 升级到 11.0.10（GHSA-cf2h-pxjq-68xw、GHSA-c859-jr93-m5j4、GHSA-hqmv-qgp3-jx75、GHSA-3924-r96c-gp9w）。
 
 ## [0.13.0] - 2026-11-21
 
@@ -940,7 +948,9 @@
 
 ---
 
-[未发布]: https://github.com/wsafight/gpui-rsx/compare/v0.12.1...HEAD
+[未发布]: https://github.com/wsafight/gpui-rsx/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/wsafight/gpui-rsx/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/wsafight/gpui-rsx/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/wsafight/gpui-rsx/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/wsafight/gpui-rsx/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/wsafight/gpui-rsx/compare/v0.10.2...v0.11.0

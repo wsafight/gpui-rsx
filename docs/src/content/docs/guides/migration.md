@@ -6,6 +6,14 @@ description: Upgrade GPUI-RSX, adopt RSX in existing views, and align GPUI depen
 
 Start with the section for your current version. Dependency migration from Zed Git and builder-to-RSX examples follow the version notes.
 
+## From 0.13 to 0.14
+
+RSX syntax, generated code and MSRV floors (Rust 1.88 for macro/core; Rust 1.98 for CLI/tooling) are unchanged. This release moves the verified GPUI target.
+
+- **GPUI Kit 0.13.0 / GPUI Pre 0.3.16**: Update the pin to `gpui = { package = "gpui-kit", version = "=0.13.0" }` and refresh `Cargo.lock`. Kit 0.13.0 needs Rust 1.100 or newer; see [Compatibility](/gpui-rsx/compatibility/#rust-version-for-applications).
+- **Asynchronous `gpui::open_window`**: Kit 0.13.0 returns `Task<Result<(AnyWindowHandle, Entity<V>)>>`. Replace `.expect(...)` with `.detach_and_log_err(cx)`, or await the task in `cx.spawn` to handle the error. In tests, call `cx.run_until_parked()` before polling the task.
+- **`gpui-rsx-core` consumers**: `GPUI_SOURCE_REV` / `GPUI_COMPONENT_REV` advance to `gpui-pre@0.3.16` / `gpui-component@0.13.0`.
+
 ## From 0.12 to 0.13
 
 Existing RSX views, pixel/Tailwind spacing modes, and MSRV floors (Rust 1.88 for macro/core; Rust 1.98 for CLI/tooling) remain compatible.
@@ -143,7 +151,7 @@ dependencies with Kit, preserving the `gpui` crate name for generated code:
 ```toml
 [dependencies]
 gpui = { package = "gpui-kit", version = "=0.13.0" }
-gpui-rsx = "0.13.0"
+gpui-rsx = "0.14.0"
 ```
 
 Kit 0.13.0 pins `gpui-pre = 0.3.16`. Use `gpui::component` for styled controls and

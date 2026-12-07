@@ -12,7 +12,7 @@ Depend on `gpui-kit` aliased as `gpui`:
 ```toml title="Cargo.toml"
 [dependencies]
 gpui = { package = "gpui-kit", version = "=0.13.0" }
-gpui-rsx = "0.13.0"
+gpui-rsx = "0.14.0"
 ```
 
 GPUI Kit exports styled controls via `gpui::component`, unstyled primitives via `gpui::base`, and icon assets via `gpui::assets`. Before opening windows, call `gpui::init(cx)` and mount views with `gpui::open_window(...)`.

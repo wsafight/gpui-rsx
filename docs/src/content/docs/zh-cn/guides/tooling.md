@@ -23,7 +23,7 @@ description: 安装 cargo-rsx，执行诊断、格式化、JSX 转换、展开�
 ## 1. 安装与环境诊断
 
 ```sh
-cargo install cargo-rsx --version 0.13.0 --locked
+cargo install cargo-rsx --version 0.14.0 --locked
 cargo rsx doctor --manifest-path demo/Cargo.toml
 ```
 
@@ -78,7 +78,7 @@ cargo rsx migrate src/main.rs --write  # 应用一次
 
 | 编辑器 | 配置方式 |
 | --- | --- |
-| **VS Code** | 从 [0.13.0 Release](https://github.com/wsafight/gpui-rsx/releases/tag/v0.13.0) 下载 `.vsix`，执行 **Extensions: Install from VSIX** 安装。 |
+| **VS Code** | 从 [0.14.0 Release](https://github.com/wsafight/gpui-rsx/releases/tag/v0.14.0) 下载 `.vsix`，执行 **Extensions: Install from VSIX** 安装。 |
 | **Zed** | 将本仓库的 `editors/zed` 安装为开发扩展；如自定义了 Rust 语言服务器，请将 `"gpui-rsx"` 与 `"rust-analyzer"` 并列配置。 |
 
 两款扩展均通过 `cargo rsx lsp` 与 `rust-analyzer` 协同工作，提供：
