@@ -1,7 +1,7 @@
 # 开发流程检查
 
 这份记录对应工作流与回归保障的开发改动。宏生成 API 的完整适配目标继续使用
-demo 锁定的 Kit 0.10.0 / GPUI Pre 0.3.12；独立热更新夹具验证同一版本的热补丁接入路径。
+demo 锁定的 Kit 0.13.0 / GPUI Pre 0.3.16；独立热更新夹具验证同一版本的热补丁接入路径。
 
 ## 按改动运行 CI
 
@@ -24,7 +24,7 @@ bun install --cwd docs --frozen-lockfile
 bunx --cwd docs playwright install chromium
 bun run --cwd docs build
 bun run --cwd docs test:browser
-cargo +1.98.1 test --manifest-path demo/Cargo.toml --bin incident_console --test native_controls --all-features --locked
+cargo +1.100.1 test --manifest-path demo/Cargo.toml --bin incident_console --test native_controls --all-features --locked
 ```
 
 浏览器检查覆盖中英文、明暗主题、375px 与 1280px 视口、导航、表格滚动、诊断定位和

@@ -9,6 +9,15 @@
 
 ## [未发布]
 
+### 破坏性变更
+
+- 适配 GPUI Kit 0.13.0 的异步 `gpui::open_window`：返回 `Task<Result<(AnyWindowHandle, Entity<V>)>>` 而非同步 `Result`。应用若不需要窗口句柄，应对返回的 Task 调用 `.detach_and_log_err(cx)`（或 `.detach()`）；测试应先运行执行器（`cx.run_until_parked()`），再轮询 Task 完成后驱动窗口。由于 `gpui-pre` 0.3.16 使用了 `str::trim_prefix`/`trim_suffix`（Rust 1.100 起稳定），demo 工具链固定版本升级为 Rust 1.100.1。宏/core 的 MSRV（Rust 1.88）与工具的 MSRV（Rust 1.98）保持不变。
+
+### 变更
+
+- 主要生成 API 目标、demo 和独立夹具升级到 GPUI Kit 0.13.0、`gpui-component` 0.13.0 和 `gpui-pre` 0.3.16。RSX 面向的五个 trait（`Styled`、`InteractiveElement`、`StatefulInteractiveElement`、`ParentElement`、`FluentBuilder`）在 `gpui-pre` 0.3.12 与 0.3.16 之间保持不变，因此生成的方法表仅更新版本固定值。
+
+
 ## [0.13.0] - 2026-11-21
 
 ### 破坏性变更

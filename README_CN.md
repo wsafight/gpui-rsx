@@ -51,13 +51,13 @@ bun run dev
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.10.0" }
+gpui = { package = "gpui-kit", version = "=0.13.0" }
 gpui-rsx = "0.13.0"
 ```
 
 ### GPUI 版本目标
 
-demo 使用 GPUI Kit 0.10.0 及其固定的 `gpui-pre 0.3.12` 快照。Cargo 中的 `gpui`
+demo 使用 GPUI Kit 0.13.0 及其固定的 `gpui-pre 0.3.16` 快照。Cargo 中的 `gpui`
 别名保留了 RSX 展开和 GPUI derive 所需的路径；Kit 统一导出配套的渲染引擎、
 平台入口、组件和资源。宏与 core crate 不依赖 GPUI 运行时。
 
@@ -74,13 +74,13 @@ demo 使用 GPUI Kit 0.10.0 及其固定的 `gpui-pre 0.3.12` 快照。Cargo 中
 
 | GPUI-RSX | GPUI Kit | GPUI snapshot | Component |
 | --- | --- | --- | --- |
-| `0.13.0` | `0.10.0` | `gpui-pre@0.3.12` | `gpui-component@0.10.0` |
+| `0.13.0` | `0.13.0` | `gpui-pre@0.3.16` | `gpui-component@0.13.0` |
 
 此矩阵来自 demo/Cargo.lock。Kit 统一提供 GPUI、组件和资源；以下 Cargo 别名保留 RSX 展开所需的 gpui:: 路径。请提交应用的 lockfile。
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.10.0" }
+gpui = { package = "gpui-kit", version = "=0.13.0" }
 gpui-rsx = "0.13.0"
 ```
 <!-- gpui-rsx:compat:end -->
@@ -132,7 +132,7 @@ fn main() {
             gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| CounterView::default())
             })
-            .expect("failed to open counter");
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
 }

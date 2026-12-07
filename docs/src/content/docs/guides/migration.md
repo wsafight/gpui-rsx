@@ -142,11 +142,11 @@ dependencies with Kit, preserving the `gpui` crate name for generated code:
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.10.0" }
+gpui = { package = "gpui-kit", version = "=0.13.0" }
 gpui-rsx = "0.13.0"
 ```
 
-Kit 0.10.0 pins `gpui-pre = 0.3.12`. Use `gpui::component` for styled controls and
+Kit 0.13.0 pins `gpui-pre = 0.3.16`. Use `gpui::component` for styled controls and
 `gpui::base` for unstyled behavior. Replace `gpui_platform::application()` with
 `gpui::application()`, initialize Kit before opening a window, and mount its root:
 
@@ -155,12 +155,12 @@ gpui::application().with_assets(gpui::assets::Assets).run(|cx| {
     gpui::init(cx);
     gpui::open_window(gpui::WindowOptions::default(), cx, |_, cx| {
         cx.new(|_| MyView)
-    }).expect("failed to open window");
+    }).detach_and_log_err(cx);
 });
 ```
 
 Regenerate and commit the application lockfile after the dependency change. The
-repository demo uses Rust 1.98.1; the macro/core MSRV remains Rust 1.88. Check
+repository demo uses Rust 1.100.1; the macro/core MSRV remains Rust 1.88. Check
 `cargo xtask check-gpui` and the real demo bins before merging the update. GPUI
 Fast is a separate optional backend, outside the current compatibility target.
 

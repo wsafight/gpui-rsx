@@ -89,7 +89,7 @@ fn main() {
         let window = gpui_kit::open_window(options, cx, |_, cx| cx.new(LiveView::new));
         #[cfg(not(feature = "kit"))]
         let window = cx.open_window(options, |_, cx| cx.new(LiveView::new));
-        window.expect("failed to open live hot-reload demo");
+        window.detach_and_log_err(cx);
         cx.activate(true);
     });
 }

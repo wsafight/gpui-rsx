@@ -11,7 +11,7 @@ Depend on `gpui-kit` aliased as `gpui`:
 
 ```toml title="Cargo.toml"
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.10.0" }
+gpui = { package = "gpui-kit", version = "=0.13.0" }
 gpui-rsx = "0.13.0"
 ```
 

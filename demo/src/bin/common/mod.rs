@@ -28,7 +28,7 @@ where
             gpui::init(cx);
             let window_options = options(cx);
             gpui::open_window(window_options, cx, |_, cx| cx.new(build))
-                .expect("failed to open demo window");
+                .detach_and_log_err(cx);
             cx.activate(true);
         });
 }

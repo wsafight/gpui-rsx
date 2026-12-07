@@ -11,7 +11,7 @@ description: 通过 GPUI Kit 在 GPUI-RSX 中无冲突地集成 gpui-component �
 
 ```toml title="Cargo.toml"
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.10.0" }
+gpui = { package = "gpui-kit", version = "=0.13.0" }
 gpui-rsx = "0.13.0"
 ```
 

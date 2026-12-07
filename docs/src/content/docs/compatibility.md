@@ -12,13 +12,13 @@ The macro and core crates have no GPUI runtime dependency. Aliasing `gpui-kit` a
 
 | GPUI-RSX | GPUI Kit | GPUI snapshot | Component |
 | --- | --- | --- | --- |
-| `0.13.0` | `0.10.0` | `gpui-pre@0.3.12` | `gpui-component@0.10.0` |
+| `0.13.0` | `0.13.0` | `gpui-pre@0.3.16` | `gpui-component@0.13.0` |
 
 This matrix comes from demo/Cargo.lock. Kit supplies GPUI, components and assets; the Cargo alias below preserves the gpui:: path used by RSX expansions. Commit the application lockfile.
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.10.0" }
+gpui = { package = "gpui-kit", version = "=0.13.0" }
 gpui-rsx = "0.13.0"
 ```
 <!-- gpui-rsx:compat:end -->
@@ -46,7 +46,7 @@ Prefer `gpui = { package = "gpui-kit", ... }`. If your crate already names the d
 
 ```toml title="Cargo.toml"
 [dependencies]
-engine = { package = "gpui-kit", version = "=0.10.0" }
+engine = { package = "gpui-kit", version = "=0.13.0" }
 ```
 
 ```rust title="src/main.rs"

@@ -4,6 +4,39 @@ use crate::model::IncidentConsole;
 mod cache;
 mod virtualization;
 
+pub(crate) fn ready<T: 'static>(task: gpui::Task<T>) -> T {
+    use std::future::Future as _;
+    let mut task = std::pin::pin!(task);
+    match task
+        .as_mut()
+        .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+    {
+        std::task::Poll::Ready(output) => output,
+        std::task::Poll::Pending => panic!("the task has not finished; run the executor first"),
+    }
+}
+
+pub(crate) fn open_console_window(
+    cx: &mut gpui::TestAppContext,
+) -> (gpui::AnyWindowHandle, gpui::Entity<IncidentConsole>) {
+    use gpui::{AppContext, Bounds, WindowBounds, WindowOptions, px, size};
+    let opening = cx.update(|cx| {
+        gpui::open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                    Default::default(),
+                    size(px(1320.0), px(820.0)),
+                ))),
+                ..Default::default()
+            },
+            cx,
+            |_, cx| cx.new(|_| IncidentConsole::default()),
+        )
+    });
+    cx.run_until_parked();
+    ready(opening).expect("failed to open test window")
+}
+
 #[test]
 fn snapshots_are_reused_until_data_or_query_changes() {
     use std::rc::Rc;
@@ -34,23 +67,10 @@ fn large_queues_render_only_visible_rows_and_keep_selection_after_sort(
     cx: &mut gpui::TestAppContext,
 ) {
     use gpui::test::TestWindowExt;
-    use gpui::{AppContext, Bounds, ScrollStrategy, WindowBounds, WindowOptions, px, size};
+    use gpui::{AppContext, ScrollStrategy};
     use std::rc::Rc;
     cx.update(gpui::init);
-    let (handle, view) = cx.update(|cx| {
-        gpui::open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-                    Default::default(),
-                    size(px(1320.0), px(820.0)),
-                ))),
-                ..Default::default()
-            },
-            cx,
-            |_, cx| cx.new(|_| IncidentConsole::default()),
-        )
-        .unwrap()
-    });
+    let (handle, view) = open_console_window(cx);
     for count in [1_000, 10_000, 100_000] {
         let initial = view.update(cx, |view, cx| {
             view.load_rows(count);
@@ -93,23 +113,10 @@ fn large_queues_render_only_visible_rows_and_keep_selection_after_sort(
 #[gpui::test]
 fn filtering_and_resolving_dispatch_through_the_console(cx: &mut gpui::TestAppContext) {
     use gpui::test::TestWindowExt;
-    use gpui::{AppContext, Bounds, WindowBounds, WindowOptions, px, size};
+    use gpui::AppContext;
 
     cx.update(gpui::init);
-    let (handle, view) = cx.update(|cx| {
-        gpui::open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-                    Default::default(),
-                    size(px(1320.0), px(820.0)),
-                ))),
-                ..Default::default()
-            },
-            cx,
-            |_, cx| cx.new(|_| IncidentConsole::default()),
-        )
-        .unwrap()
-    });
+    let (handle, view) = open_console_window(cx);
     let click = |cx: &mut gpui::TestAppContext, target: &str| {
         cx.update_window(handle, |_, window, cx| {
             window.render_frame(cx);

@@ -17,6 +17,18 @@ impl Render for Fixture {
         (self.0)(window, cx)
     }
 }
+fn ready<T: 'static>(task: gpui::Task<T>) -> T {
+    use std::future::Future as _;
+    let mut task = std::pin::pin!(task);
+    match task
+        .as_mut()
+        .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+    {
+        std::task::Poll::Ready(output) => output,
+        std::task::Poll::Pending => panic!("the task has not finished; run the executor first"),
+    }
+}
+
 fn mount(
     cx: &mut TestAppContext,
     build: impl FnMut(&mut Window, &mut App) -> AnyElement + 'static,
@@ -259,12 +271,13 @@ fn canvas_passes_prepaint_state_and_bounds_to_paint(cx: &mut TestAppContext) {
 fn gallery_renders_the_actual_components_and_switches_conditions(cx: &mut TestAppContext) {
     use gpui_rsx_demo::syntax::SyntaxGallery;
     cx.update(gpui::init);
-    let (handle, view) = cx.update(|cx| {
+    let opening = cx.update(|cx| {
         gpui::open_window(Default::default(), cx, |_, cx| {
             cx.new(|_| SyntaxGallery::default())
         })
-        .unwrap()
     });
+    cx.run_until_parked();
+    let (handle, view) = ready(opening).expect("failed to open test window");
     frame(cx, handle, |window, cx| window.click("syntax-toggle", cx));
     view.read_with(cx, |view, _| {
         assert!(view.selected);

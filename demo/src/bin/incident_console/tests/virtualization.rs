@@ -1,3 +1,4 @@
+use super::{open_console_window, ready};
 use crate::{
     domain::{Scope, SeverityFilter},
     model::IncidentConsole,
@@ -10,20 +11,7 @@ use gpui::{
 #[gpui::test]
 fn dataset_buttons_reset_distant_scroll_and_dispatch_current_row_ids(cx: &mut TestAppContext) {
     cx.update(gpui::init);
-    let (handle, view) = cx.update(|cx| {
-        gpui::open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-                    Default::default(),
-                    size(px(1320.0), px(820.0)),
-                ))),
-                ..Default::default()
-            },
-            cx,
-            |_, cx| cx.new(|_| IncidentConsole::default()),
-        )
-        .unwrap()
-    });
+    let (handle, view) = open_console_window(cx);
     cx.update_window(handle, |_, window, cx| {
         window.render_frame(cx);
         window.click("load-100000", cx);
@@ -66,7 +54,7 @@ fn dataset_buttons_reset_distant_scroll_and_dispatch_current_row_ids(cx: &mut Te
 #[gpui::test]
 fn filtering_a_distant_selection_rebuilds_only_the_visible_range(cx: &mut TestAppContext) {
     cx.update(gpui::init);
-    let (handle, view) = cx.update(|cx| {
+    let opening = cx.update(|cx| {
         gpui::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::new(
@@ -84,8 +72,9 @@ fn filtering_a_distant_selection_rebuilds_only_the_visible_range(cx: &mut TestAp
                 })
             },
         )
-        .unwrap()
     });
+    cx.run_until_parked();
+    let (handle, view) = ready(opening).expect("failed to open test window");
     cx.update_window(handle, |_, window, cx| {
         window.render_frame(cx);
         let snapshot = view.read(cx).snapshot();

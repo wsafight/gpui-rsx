@@ -57,7 +57,7 @@ fn with_console(
     run: impl FnOnce(Entity<IncidentConsole>, &mut Window, &mut App),
 ) {
     cx.update(gpui::init);
-    let (handle, view) = cx.update(|cx| {
+    let opening = cx.update(|cx| {
         gpui::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::new(
@@ -69,8 +69,9 @@ fn with_console(
             cx,
             |_, cx| cx.new(|_| IncidentConsole::default()),
         )
-        .unwrap()
     });
+    cx.run_until_parked();
+    let (handle, view) = crate::tests::ready(opening).expect("failed to open test window");
     cx.update_window(handle, |_, window, cx| run(view, window, cx))
         .unwrap();
 }

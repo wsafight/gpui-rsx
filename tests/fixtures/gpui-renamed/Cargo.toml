@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-engine = { package = "gpui-kit", version = "=0.10.0" }
+engine = { package = "gpui-kit", version = "=0.13.0" }
 gpui-rsx = { path = "../../.." }
 
 [workspace]

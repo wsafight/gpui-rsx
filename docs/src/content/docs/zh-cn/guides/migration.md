@@ -131,11 +131,11 @@ UTF-16 位置依次应用，未修改的宏复用诊断结果。同一次 RSX �
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.10.0" }
+gpui = { package = "gpui-kit", version = "=0.13.0" }
 gpui-rsx = "0.13.0"
 ```
 
-Kit 0.10.0 固定 `gpui-pre = 0.3.12`。从 `gpui::component` 导入带样式控件，
+Kit 0.13.0 固定 `gpui-pre = 0.3.16`。从 `gpui::component` 导入带样式控件，
 从 `gpui::base` 导入基础行为。将 `gpui_platform::application()` 改为
 `gpui::application()`；打开窗口前初始化 Kit，并挂载其根视图：
 
@@ -144,11 +144,11 @@ gpui::application().with_assets(gpui::assets::Assets).run(|cx| {
     gpui::init(cx);
     gpui::open_window(gpui::WindowOptions::default(), cx, |_, cx| {
         cx.new(|_| MyView)
-    }).expect("failed to open window");
+    }).detach_and_log_err(cx);
 });
 ```
 
-依赖变更后重新生成并提交应用的 lockfile。仓库 demo 使用 Rust 1.98.1；宏与 core
+依赖变更后重新生成并提交应用的 lockfile。仓库 demo 使用 Rust 1.100.1；宏与 core
 的 MSRV 仍为 Rust 1.88。合入前检查 `cargo xtask check-gpui` 和真实 demo bins。
 GPUI Fast 是单独的可选后端，不在当前兼容性目标中。
 

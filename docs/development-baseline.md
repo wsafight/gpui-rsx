@@ -32,7 +32,7 @@
 
 ## 环境和验证边界
 
-- 本机：macOS 26.6.2 / arm64；workspace 使用 Rust 1.99.1，demo 使用 Rust 1.98.1。
+- 本机：macOS 26.6.2 / arm64；workspace 使用 Rust 1.100.1，demo 使用 Rust 1.100.1。
 - 主要运行目标：Kit 0.8.1 / gpui-pre 0.3.10 / gpui-component 0.8.1。
 - 官方 GPUI 0.2.2 编译并运行共用的反馈、身份标识和状态更新回归，不代表完整方法表适配。
 - 无窗口交互使用 GPUI 测试平台；桌面窗口、辅助功能、IME 和各系统渲染仍需单独人工验收。
@@ -45,10 +45,10 @@ cargo test --workspace --locked --offline
 cargo test --workspace --all-features --locked --offline
 cargo test -p gpui-rsx-tools --no-default-features --offline
 cargo clippy --workspace --all-targets --all-features --locked --offline -- -D warnings
-cargo +1.98.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --locked --offline
-cargo +1.98.1 test --manifest-path demo/Cargo.toml --doc --locked --offline
-cargo +1.98.1 test --manifest-path tests/fixtures/gpui-0.2.2/Cargo.toml --offline
-cargo +1.98.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --target-dir demo/target --offline
+cargo +1.100.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --locked --offline
+cargo +1.100.1 test --manifest-path demo/Cargo.toml --doc --locked --offline
+cargo +1.100.1 test --manifest-path tests/fixtures/gpui-0.2.2/Cargo.toml --offline
+cargo +1.100.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --target-dir demo/target --offline
 cargo xtask spec --check
 cargo xtask compat-matrix --check
 cargo xtask gen-tables --check

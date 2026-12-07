@@ -72,7 +72,7 @@ fn main() {
         let window = cx.open_window(WindowOptions::default(), |_, cx| {
             cx.new(|_| HotReloadView { renders: 0 })
         });
-        window.expect("failed to open hot-reload fixture");
+        window.detach_and_log_err(cx);
         cx.activate(true);
     });
 }
