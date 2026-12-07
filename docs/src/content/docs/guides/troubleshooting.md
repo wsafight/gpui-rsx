@@ -457,6 +457,14 @@ cargo check --manifest-path demo/Cargo.toml --bins --locked
 
 If `--locked` fails because the lockfile needs changes, decide whether the GPUI target revision should intentionally move. Do not update the lockfile casually for application compatibility checks.
 
+### `E0658` `trim_prefix_suffix` in `gpui-pre-macros`
+
+```text
+error[E0658]: use of unstable library feature `trim_prefix_suffix`
+```
+
+GPUI Kit 0.13.0 needs Rust 1.100 or newer, but `gpui-pre` does not declare a `rust-version`, so Cargo cannot report the requirement. Update the toolchain (`rustup update stable`, or pin `1.100.1` in `rust-toolchain.toml`) and rebuild. See [Compatibility](/gpui-rsx/compatibility/#rust-version-for-applications).
+
 ## Getting Help
 
 When filing an issue, include:

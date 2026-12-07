@@ -9,17 +9,7 @@ use gpui::{
 };
 use gpui_rsx::{rsx, rsx_listener};
 
-fn ready<T: 'static>(task: gpui::Task<T>) -> T {
-    use std::future::Future as _;
-    let mut task = std::pin::pin!(task);
-    match task
-        .as_mut()
-        .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
-    {
-        std::task::Poll::Ready(output) => output,
-        std::task::Poll::Pending => panic!("the task has not finished; run the executor first"),
-    }
-}
+mod support;
 
 struct NativeControls {
     input: Entity<InputState>,
@@ -46,16 +36,12 @@ impl Render for NativeControls {
 #[gpui::test]
 fn kit_input_keeps_unicode_text_and_focus_across_rsx_updates(cx: &mut TestAppContext) {
     cx.update(gpui::init);
-    let opening = cx.update(|cx| {
-        gpui::open_window(WindowOptions::default(), cx, |window, cx| {
-            cx.new(|cx| NativeControls {
-                input: cx.new(|cx| InputState::new(window, cx)),
-                saves: 0,
-            })
+    let (handle, view) = support::open_window(cx, WindowOptions::default(), |window, cx| {
+        cx.new(|cx| NativeControls {
+            input: cx.new(|cx| InputState::new(window, cx)),
+            saves: 0,
         })
     });
-    cx.run_until_parked();
-    let (handle, view) = ready(opening).expect("failed to open test window");
     cx.update_window(handle, |_, window, cx| {
         let input = view.read(cx).input.clone();
         input.focus_handle(cx).focus(window, cx);
@@ -77,16 +63,12 @@ fn kit_input_keeps_unicode_text_and_focus_across_rsx_updates(cx: &mut TestAppCon
 #[gpui::test]
 fn kit_input_handles_combining_marks_and_unicode_selection_replacement(cx: &mut TestAppContext) {
     cx.update(gpui::init);
-    let opening = cx.update(|cx| {
-        gpui::open_window(WindowOptions::default(), cx, |window, cx| {
-            cx.new(|cx| NativeControls {
-                input: cx.new(|cx| InputState::new(window, cx)),
-                saves: 0,
-            })
+    let (handle, view) = support::open_window(cx, WindowOptions::default(), |window, cx| {
+        cx.new(|cx| NativeControls {
+            input: cx.new(|cx| InputState::new(window, cx)),
+            saves: 0,
         })
     });
-    cx.run_until_parked();
-    let (handle, view) = ready(opening).expect("failed to open test window");
     cx.update_window(handle, |_, window, cx| {
         let input = view.read(cx).input.clone();
         input.focus_handle(cx).focus(window, cx);
@@ -111,16 +93,12 @@ fn kit_input_handles_combining_marks_and_unicode_selection_replacement(cx: &mut 
 #[gpui::test]
 fn repeated_rsx_renders_do_not_duplicate_native_button_callbacks(cx: &mut TestAppContext) {
     cx.update(gpui::init);
-    let opening = cx.update(|cx| {
-        gpui::open_window(WindowOptions::default(), cx, |window, cx| {
-            cx.new(|cx| NativeControls {
-                input: cx.new(|cx| InputState::new(window, cx)),
-                saves: 0,
-            })
+    let (handle, view) = support::open_window(cx, WindowOptions::default(), |window, cx| {
+        cx.new(|cx| NativeControls {
+            input: cx.new(|cx| InputState::new(window, cx)),
+            saves: 0,
         })
     });
-    cx.run_until_parked();
-    let (handle, view) = ready(opening).expect("failed to open test window");
     cx.update_window(handle, |_, window, cx| {
         let input = view.read(cx).input.clone();
         input.focus_handle(cx).focus(window, cx);

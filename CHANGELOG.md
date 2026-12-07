@@ -11,12 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking Changes
 
-- Adapt demo applications and tests to GPUI Kit 0.13.0's asynchronous `gpui::open_window`, which returns `Task<Result<(AnyWindowHandle, Entity<V>)>>` instead of a synchronous `Result`. Applications should `.detach_and_log_err(cx)` (or `.detach()`) the returned task when nothing needs the window handle; tests should run the executor (`cx.run_until_parked()`) and poll the task to completion before driving the window. The demo toolchain pin moves to Rust 1.100.1 because `gpui-pre` 0.3.16 uses `str::trim_prefix`/`trim_suffix` (stable since Rust 1.100). The macro/core MSRV (Rust 1.88) and tooling MSRV (Rust 1.98) are unchanged.
+- `GPUI_SOURCE_REV` / `GPUI_COMPONENT_REV` advance to `gpui-pre@0.3.16` / `gpui-component@0.13.0`. The RSX macro syntax and generated code are unchanged.
 
 ### Changed
 
 - Upgrade the primary generated API target, demo, and standalone fixtures to GPUI Kit 0.13.0, `gpui-component` 0.13.0, and `gpui-pre` 0.3.16. All five RSX-facing traits (`Styled`, `InteractiveElement`, `StatefulInteractiveElement`, `ParentElement`, `FluentBuilder`) are unchanged between `gpui-pre` 0.3.12 and 0.3.16, so generated method tables carry only the new revision pins.
-
+- Migrating an application to Kit 0.13.0: Kit's `gpui::open_window` is now asynchronous and returns `Task<Result<(AnyWindowHandle, Entity<V>)>>`. Await it inside `cx.spawn` to handle the error, or call `.detach_and_log_err(cx)` when a logged failure is enough. Tests should call `cx.run_until_parked()` before polling it to completion. Demo applications now print the error and quit when their window fails to open.
+- The demo toolchain pin moves to Rust 1.100.1 because `gpui-pre` 0.3.16 uses `str::trim_prefix`/`trim_suffix` (stable since Rust 1.100). The macro/core MSRV (Rust 1.88) and tooling MSRV (Rust 1.98) are unchanged.
 
 ## [0.13.0] - 2026-11-21
 

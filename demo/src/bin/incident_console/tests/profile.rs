@@ -1,8 +1,6 @@
 use super::*;
 use gpui::test::TestWindowExt;
-use gpui::{
-    App, AppContext, Bounds, Entity, TestAppContext, WindowBounds, WindowOptions, px, size,
-};
+use gpui::{App, AppContext, Entity, TestAppContext};
 use serde_json::Value;
 use std::{
     fs,
@@ -57,21 +55,7 @@ fn with_console(
     run: impl FnOnce(Entity<IncidentConsole>, &mut Window, &mut App),
 ) {
     cx.update(gpui::init);
-    let opening = cx.update(|cx| {
-        gpui::open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-                    Default::default(),
-                    size(px(1320.0), px(820.0)),
-                ))),
-                ..Default::default()
-            },
-            cx,
-            |_, cx| cx.new(|_| IncidentConsole::default()),
-        )
-    });
-    cx.run_until_parked();
-    let (handle, view) = crate::tests::ready(opening).expect("failed to open test window");
+    let (handle, view) = crate::tests::open_console_window(cx);
     cx.update_window(handle, |_, window, cx| run(view, window, cx))
         .unwrap();
 }

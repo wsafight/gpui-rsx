@@ -73,7 +73,7 @@ async function main() {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const release = process.argv.slice(2).includes('--release');
   assert.ok(process.argv.slice(2).every(argument => argument === '--release'), 'Only --release is accepted');
-  const build = spawnSync('cargo', ['+1.98.1', 'build', '--manifest-path', 'demo/Cargo.toml',
+  const build = spawnSync('cargo', ['+1.100.1', 'build', '--manifest-path', 'demo/Cargo.toml',
     '--locked', '--features', 'native-profiler', '--bin', 'incident_console', ...(release ? ['--release'] : [])],
   { cwd: root, stdio: 'inherit' });
   if (build.error) throw build.error;
@@ -94,7 +94,7 @@ async function main() {
   const revision = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' });
   const changed = spawnSync('git', ['diff', '--name-only', 'HEAD'], { cwd: root, encoding: 'utf8' });
   const untracked = spawnSync('git', ['ls-files', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' });
-  const rustc = spawnSync('rustc', ['+1.98.1', '--version'], { encoding: 'utf8' });
+  const rustc = spawnSync('rustc', ['+1.100.1', '--version'], { encoding: 'utf8' });
   await writeFile(path.join(target, 'results.json'), JSON.stringify({
     date: new Date().toISOString(), platform: `${process.platform}/${process.arch}`,
     cpu: cpus()[0]?.model, osRelease: osRelease(),

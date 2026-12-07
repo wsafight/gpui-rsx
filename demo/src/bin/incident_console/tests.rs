@@ -4,37 +4,27 @@ use crate::model::IncidentConsole;
 mod cache;
 mod virtualization;
 
-pub(crate) fn ready<T: 'static>(task: gpui::Task<T>) -> T {
-    use std::future::Future as _;
-    let mut task = std::pin::pin!(task);
-    match task
-        .as_mut()
-        .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
-    {
-        std::task::Poll::Ready(output) => output,
-        std::task::Poll::Pending => panic!("the task has not finished; run the executor first"),
+#[path = "../../../tests/support/mod.rs"]
+pub(crate) mod support;
+
+pub(crate) fn console_options(width: f32, height: f32) -> gpui::WindowOptions {
+    use gpui::{Bounds, WindowBounds, px, size};
+    gpui::WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+            Default::default(),
+            size(px(width), px(height)),
+        ))),
+        ..Default::default()
     }
 }
 
 pub(crate) fn open_console_window(
     cx: &mut gpui::TestAppContext,
 ) -> (gpui::AnyWindowHandle, gpui::Entity<IncidentConsole>) {
-    use gpui::{AppContext, Bounds, WindowBounds, WindowOptions, px, size};
-    let opening = cx.update(|cx| {
-        gpui::open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-                    Default::default(),
-                    size(px(1320.0), px(820.0)),
-                ))),
-                ..Default::default()
-            },
-            cx,
-            |_, cx| cx.new(|_| IncidentConsole::default()),
-        )
-    });
-    cx.run_until_parked();
-    ready(opening).expect("failed to open test window")
+    use gpui::AppContext;
+    support::open_window(cx, console_options(1320.0, 820.0), |_, cx| {
+        cx.new(|_| IncidentConsole::default())
+    })
 }
 
 #[test]
@@ -112,8 +102,8 @@ fn large_queues_render_only_visible_rows_and_keep_selection_after_sort(
 
 #[gpui::test]
 fn filtering_and_resolving_dispatch_through_the_console(cx: &mut gpui::TestAppContext) {
-    use gpui::test::TestWindowExt;
     use gpui::AppContext;
+    use gpui::test::TestWindowExt;
 
     cx.update(gpui::init);
     let (handle, view) = open_console_window(cx);

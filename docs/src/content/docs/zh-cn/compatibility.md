@@ -23,6 +23,10 @@ gpui-rsx = "0.13.0"
 ```
 <!-- gpui-rsx:compat:end -->
 
+### 应用的 Rust 版本
+
+GPUI Kit 0.13.0 需要 **Rust 1.100 或更高版本**。它使用的 `gpui-pre` 0.3.16 快照调用了 Rust 1.100 才稳定的 `str::trim_prefix`。`gpui-pre` 没有声明 `rust-version`，所以旧版编译器不会提示最低版本，而是在 `gpui-pre-macros` 中报 `E0658` 错误。`gpui-rsx` crate 本身仍支持 Rust 1.88。
+
 ## 验证范围
 
 | 目标 | 验证方式 | 覆盖范围 |
@@ -83,7 +87,7 @@ fn main() {
 用户表达式、显式 prop 类型与 GPUI 自身的 derive 宏仍沿用各自的导入规则（例如上游 `#[derive(engine::IntoElement)]` 仍可能引用 `gpui::`）。可运行下方 fixture 验证无 `gpui` 别名场景：
 
 ```bash
-cargo +1.98.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --target-dir demo/target
+cargo +1.100.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --target-dir demo/target
 ```
 
 ## 当前 Demo 矩阵
@@ -92,8 +96,8 @@ cargo +1.98.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --targ
 | --- | --- |
 | 渲染后端 | Kit 默认的 `gpui-pre`（来自 crates.io） |
 | GPUI-RSX 根 crate MSRV | `1.88.0` |
-| Demo Rust 工具链 | `1.98.1` |
-| Demo 检查命令 | `cargo +1.98.1 check --manifest-path demo/Cargo.toml --bins --locked` |
+| Demo Rust 工具链 | `1.100.1` |
+| Demo 检查命令 | `cargo +1.100.1 check --manifest-path demo/Cargo.toml --bins --locked` |
 
 根 crate 的 MSRV 与 demo 工具链分开管理；参与宏本身开发时无需安装 GPUI 平台图形依赖。
 

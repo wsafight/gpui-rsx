@@ -23,6 +23,10 @@ gpui-rsx = "0.13.0"
 ```
 <!-- gpui-rsx:compat:end -->
 
+### Rust Version for Applications
+
+GPUI Kit 0.13.0 requires **Rust 1.100 or newer**. Its `gpui-pre` 0.3.16 snapshot calls `str::trim_prefix`, which became stable in Rust 1.100. `gpui-pre` does not declare `rust-version`, so an older compiler fails inside `gpui-pre-macros` with `E0658` instead of reporting the minimum version. The `gpui-rsx` crate itself still supports Rust 1.88.
+
 ## Verification Scope
 
 | Target | How it is validated | Coverage |
@@ -83,7 +87,7 @@ If the tracked file is absent, Cargo re-runs the build script; keep an empty `rs
 User expressions, explicit prop types, and GPUI's own derive macros still follow their own imports (for instance, `#[derive(engine::IntoElement)]` may still reference `gpui::`). Verify the renamed-dependency fixture locally with:
 
 ```bash
-cargo +1.98.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --target-dir demo/target
+cargo +1.100.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --target-dir demo/target
 ```
 
 ## Current Demo Matrix
@@ -92,8 +96,8 @@ cargo +1.98.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --targ
 | --- | --- |
 | Rendering backend | Kit's default `gpui-pre` from crates.io |
 | GPUI-RSX root crate MSRV | `1.88.0` |
-| Demo Rust toolchain | `1.98.1` |
-| Demo check command | `cargo +1.98.1 check --manifest-path demo/Cargo.toml --bins --locked` |
+| Demo Rust toolchain | `1.100.1` |
+| Demo check command | `cargo +1.100.1 check --manifest-path demo/Cargo.toml --bins --locked` |
 
 The root crate MSRV and demo toolchain are managed separately—developing the macro itself does not require GPUI platform libraries.
 

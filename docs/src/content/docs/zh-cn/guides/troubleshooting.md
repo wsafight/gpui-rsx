@@ -450,6 +450,14 @@ cargo check --manifest-path demo/Cargo.toml --bins --locked
 
 如果 `--locked` 因 lockfile 需要变化而失败，需要明确判断是否真的要移动 GPUI 目标快照版本。不要在应用兼容性检查中随意更新 lockfile。
 
+### `gpui-pre-macros` 报 `E0658` `trim_prefix_suffix`
+
+```text
+error[E0658]: use of unstable library feature `trim_prefix_suffix`
+```
+
+GPUI Kit 0.13.0 需要 Rust 1.100 或更高版本，但 `gpui-pre` 没有声明 `rust-version`，Cargo 无法提示这个要求。升级工具链（`rustup update stable`，或在 `rust-toolchain.toml` 中固定 `1.100.1`）后重新构建。详见[兼容性](/gpui-rsx/zh-cn/compatibility/#应用的-rust-版本)。
+
 ## 获取帮助
 
 提交 issue 时请包含：
