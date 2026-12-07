@@ -95,7 +95,7 @@
     "typescript": "^7.0.2"
   },
   "overrides": {
-    "minimatch": "^11.0.3"
+    "minimatch": "^11.0.10"
   },
   "patchedDependencies": {
     "vscode-languageclient@11.0.0": "patches/vscode-languageclient@11.0.0.patch"

@@ -12,7 +12,7 @@ Kit supplies the matching engine, components, platform entry point and assets.
 Import components through `gpui::component`; initialize with `gpui::init(cx)`
 and open windows with `gpui::open_window(...)` to mount Kit's root.
 
-The demo toolchain is pinned to Rust 1.98.1. The macro/core MSRV remains Rust 1.88.
+The demo toolchain is pinned to Rust 1.100.1. The macro/core MSRV remains Rust 1.88.
 Commit `Cargo.lock` to reproduce the complete dependency graph.
 
 On Debian/Ubuntu, install the native GPUI dependencies before building the demos:
@@ -86,8 +86,8 @@ Its view lives in `src/syntax/` and is also rendered by the automated tests.
 Run the demo tests without opening a desktop window:
 
 ```bash
-cargo +1.98.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --locked
-cargo +1.98.1 test --manifest-path demo/Cargo.toml --doc --locked
+cargo +1.100.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --locked
+cargo +1.100.1 test --manifest-path demo/Cargo.toml --doc --locked
 ```
 
 From inside `demo/`, omit `--manifest-path demo/Cargo.toml`. These tests use Kit's
@@ -134,10 +134,10 @@ From the repository root, verify or update the matching dependency set:
 cargo xtask check-gpui
 cargo run --quiet -p cargo-rsx -- doctor --manifest-path demo/Cargo.toml
 cargo xtask gen-tables --check
-cargo +1.98.1 check --manifest-path demo/Cargo.toml --bins --locked
-cargo +1.98.1 clippy --manifest-path demo/Cargo.toml --all-targets --locked -- -D warnings
-cargo +1.98.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --locked
-cargo +1.98.1 test --manifest-path demo/Cargo.toml --doc --locked
+cargo +1.100.1 check --manifest-path demo/Cargo.toml --bins --locked
+cargo +1.100.1 clippy --manifest-path demo/Cargo.toml --all-targets --locked -- -D warnings
+cargo +1.100.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --locked
+cargo +1.100.1 test --manifest-path demo/Cargo.toml --doc --locked
 ```
 
 The compatibility workflow follows stable, non-yanked Kit releases and verifies

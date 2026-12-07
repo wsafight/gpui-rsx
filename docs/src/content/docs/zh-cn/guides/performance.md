@@ -15,7 +15,7 @@ node scripts/dev-reload.mjs --manifest-path demo/Cargo.toml --bin counter --offl
 
 脚本每 300 ms 检查 Rust、TOML 与 lockfile 变化，串行构建并在成功后重启应用。
 构建失败时保留原应用。重复传入 `--watch PATH` 可替换默认监视目录，
-`--toolchain VERSION` 可覆盖默认 Rust 1.98.1。Ctrl-C 退出时关闭应用并写出报告。
+`--toolchain VERSION` 可覆盖默认 Rust 1.100.1。Ctrl-C 退出时关闭应用并写出报告。
 
 Counter 在脚本启动下首次调用 render 时输出 `GPUI_RSX_READY`。报告包含构建耗时
 `buildMs`、启动到 render 标记的 `restartMs`、检测到改动至标记的 `editToReadyMs`。

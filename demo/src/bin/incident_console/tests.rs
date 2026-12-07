@@ -4,6 +4,29 @@ use crate::model::IncidentConsole;
 mod cache;
 mod virtualization;
 
+#[path = "../../../tests/support/mod.rs"]
+pub(crate) mod support;
+
+pub(crate) fn console_options(width: f32, height: f32) -> gpui::WindowOptions {
+    use gpui::{Bounds, WindowBounds, px, size};
+    gpui::WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+            Default::default(),
+            size(px(width), px(height)),
+        ))),
+        ..Default::default()
+    }
+}
+
+pub(crate) fn open_console_window(
+    cx: &mut gpui::TestAppContext,
+) -> (gpui::AnyWindowHandle, gpui::Entity<IncidentConsole>) {
+    use gpui::AppContext;
+    support::open_window(cx, console_options(1320.0, 820.0), |_, cx| {
+        cx.new(|_| IncidentConsole::default())
+    })
+}
+
 #[test]
 fn snapshots_are_reused_until_data_or_query_changes() {
     use std::rc::Rc;
@@ -34,23 +57,10 @@ fn large_queues_render_only_visible_rows_and_keep_selection_after_sort(
     cx: &mut gpui::TestAppContext,
 ) {
     use gpui::test::TestWindowExt;
-    use gpui::{AppContext, Bounds, ScrollStrategy, WindowBounds, WindowOptions, px, size};
+    use gpui::{AppContext, ScrollStrategy};
     use std::rc::Rc;
     cx.update(gpui::init);
-    let (handle, view) = cx.update(|cx| {
-        gpui::open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-                    Default::default(),
-                    size(px(1320.0), px(820.0)),
-                ))),
-                ..Default::default()
-            },
-            cx,
-            |_, cx| cx.new(|_| IncidentConsole::default()),
-        )
-        .unwrap()
-    });
+    let (handle, view) = open_console_window(cx);
     for count in [1_000, 10_000, 100_000] {
         let initial = view.update(cx, |view, cx| {
             view.load_rows(count);
@@ -92,24 +102,11 @@ fn large_queues_render_only_visible_rows_and_keep_selection_after_sort(
 
 #[gpui::test]
 fn filtering_and_resolving_dispatch_through_the_console(cx: &mut gpui::TestAppContext) {
+    use gpui::AppContext;
     use gpui::test::TestWindowExt;
-    use gpui::{AppContext, Bounds, WindowBounds, WindowOptions, px, size};
 
     cx.update(gpui::init);
-    let (handle, view) = cx.update(|cx| {
-        gpui::open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-                    Default::default(),
-                    size(px(1320.0), px(820.0)),
-                ))),
-                ..Default::default()
-            },
-            cx,
-            |_, cx| cx.new(|_| IncidentConsole::default()),
-        )
-        .unwrap()
-    });
+    let (handle, view) = open_console_window(cx);
     let click = |cx: &mut gpui::TestAppContext, target: &str| {
         cx.update_window(handle, |_, window, cx| {
             window.render_frame(cx);

@@ -16,7 +16,7 @@ node scripts/dev-reload.mjs --manifest-path demo/Cargo.toml --bin counter --offl
 It polls Rust, TOML and lockfiles every 300 ms, serializes builds and restarts after
 success. A failed build leaves the previous application running. Use repeated
 `--watch PATH` arguments to replace the default source roots, and `--toolchain VERSION`
-to override Rust 1.98.1. Stop with Ctrl-C to close the application and write the report.
+to override Rust 1.100.1. Stop with Ctrl-C to close the application and write the report.
 
 The Counter emits `GPUI_RSX_READY` at its first render invocation when launched by
 the script. Report fields are build duration (`buildMs`), launch to render marker

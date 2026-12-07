@@ -13,7 +13,7 @@ Run from the repository root (replace `counter` with any binary name below):
 cargo run --manifest-path demo/Cargo.toml --bin counter --locked
 ```
 
-> The demo crate pins Rust `1.98.1`. Install your platform's native graphics dependencies first—see [Compatibility](/gpui-rsx/compatibility/).
+> The demo crate pins Rust `1.100.1`. Install your platform's native graphics dependencies first—see [Compatibility](/gpui-rsx/compatibility/).
 
 ## Demo Catalog
 
@@ -41,8 +41,8 @@ cargo run --manifest-path demo/Cargo.toml --bin counter --locked
 Verify layout, element identity, callbacks, and rejected syntax without opening desktop windows:
 
 ```sh
-cargo +1.98.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --locked
-cargo +1.98.1 test --manifest-path demo/Cargo.toml --doc --locked
+cargo +1.100.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --locked
+cargo +1.100.1 test --manifest-path demo/Cargo.toml --doc --locked
 ```
 
 > `api_contract`, `generated_api_contract`, and `semantics_contract` are compile-time contract binaries rather than interactive GUI apps.

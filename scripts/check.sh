@@ -17,15 +17,15 @@ Runs the standard local validation suite:
   cargo test -p gpui-rsx-tools --no-default-features
   cargo clippy -p gpui-rsx-tools --all-targets --no-default-features -- -D warnings
   cargo clippy --workspace --all-targets --all-features -- -D warnings
-  cargo +1.98.1 check --manifest-path demo/Cargo.toml --bins --all-features --locked
-  cargo +1.98.1 clippy --manifest-path demo/Cargo.toml --all-targets --all-features --locked -- -D warnings
-  cargo +1.98.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --all-features --locked
-  cargo +1.98.1 test --manifest-path demo/Cargo.toml --doc --locked
-  cargo +1.98.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --target-dir demo/target
+  cargo +1.100.1 check --manifest-path demo/Cargo.toml --bins --all-features --locked
+  cargo +1.100.1 clippy --manifest-path demo/Cargo.toml --all-targets --all-features --locked -- -D warnings
+  cargo +1.100.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --all-features --locked
+  cargo +1.100.1 test --manifest-path demo/Cargo.toml --doc --locked
+  cargo +1.100.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --target-dir demo/target
 
 With --release, also runs:
   cargo bench --bench class_performance --no-run
-  cargo +1.98.1 tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
+  cargo +1.100.1 tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
   bun install --cwd docs --frozen-lockfile
   bun run --cwd docs check
   bun run --cwd docs build
@@ -100,18 +100,18 @@ if [[ "$skip_demo" -eq 0 ]]; then
     run cargo run --quiet -p cargo-rsx -- doctor --manifest-path demo/Cargo.toml --offline
     run cargo xtask gen-tables --check
     GPUI_API_SNAPSHOT_REQUIRED=1 run cargo test -p xtask --test gpui_api_snapshot
-    run cargo +1.98.1 check --manifest-path demo/Cargo.toml --bins --all-features --locked
-    run cargo +1.98.1 clippy --manifest-path demo/Cargo.toml --all-targets --all-features --locked -- -D warnings
-    run cargo +1.98.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --all-features --locked
-    run cargo +1.98.1 test --manifest-path demo/Cargo.toml --doc --locked
-    run cargo +1.98.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --target-dir demo/target
+    run cargo +1.100.1 check --manifest-path demo/Cargo.toml --bins --all-features --locked
+    run cargo +1.100.1 clippy --manifest-path demo/Cargo.toml --all-targets --all-features --locked -- -D warnings
+    run cargo +1.100.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --all-features --locked
+    run cargo +1.100.1 test --manifest-path demo/Cargo.toml --doc --locked
+    run cargo +1.100.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --target-dir demo/target
 fi
 
 if [[ "$release" -eq 1 ]]; then
     run cargo bench --bench class_performance --no-run
 
     if [[ "$skip_demo" -eq 0 ]]; then
-        run cargo +1.98.1 tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
+        run cargo +1.100.1 tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
     fi
 
     if [[ "$skip_docs" -eq 0 ]]; then

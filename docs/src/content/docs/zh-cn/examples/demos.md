@@ -13,7 +13,7 @@ description: 浏览并运行十个内置原生 GPUI 桌面示例，从极简计�
 cargo run --manifest-path demo/Cargo.toml --bin counter --locked
 ```
 
-> `demo/` 锁定 Rust `1.98.1`。构建前请确认已安装当前操作系统的原生图形编译依赖，详见[兼容性](/gpui-rsx/zh-cn/compatibility/)。
+> `demo/` 锁定 Rust `1.100.1`。构建前请确认已安装当前操作系统的原生图形编译依赖，详见[兼容性](/gpui-rsx/zh-cn/compatibility/)。
 
 ## 示例总览
 
@@ -41,8 +41,8 @@ cargo run --manifest-path demo/Cargo.toml --bin counter --locked
 无需打开桌面窗口即可验证模型流转、真实 GPUI 布局、元素身份、回调与编译失败诊断：
 
 ```sh
-cargo +1.98.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --locked
-cargo +1.98.1 test --manifest-path demo/Cargo.toml --doc --locked
+cargo +1.100.1 test --manifest-path demo/Cargo.toml --lib --bins --tests --locked
+cargo +1.100.1 test --manifest-path demo/Cargo.toml --doc --locked
 ```
 
 > `api_contract`、`generated_api_contract` 与 `semantics_contract` 属于编译期合约测试目标，不是交互式图形示例。

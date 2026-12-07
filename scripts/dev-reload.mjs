@@ -149,7 +149,7 @@ async function cargoBuild(manifest, binary, toolchain, offline, signal) {
 async function main(args) {
   let manifest = 'demo/Cargo.toml';
   let binary = 'counter';
-  let toolchain = '1.98.1';
+  let toolchain = '1.100.1';
   let reportFile;
   let offline = false;
   const roots = [];

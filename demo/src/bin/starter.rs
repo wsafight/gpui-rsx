@@ -34,7 +34,7 @@ fn main() {
             gpui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| CounterView::default())
             })
-            .expect("failed to open counter");
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
 }

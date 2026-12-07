@@ -16,7 +16,7 @@ Add **GPUI Kit** (aliased as `gpui` so macro-generated paths resolve cleanly) an
 
 ```toml title="Cargo.toml"
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.10.0" }
+gpui = { package = "gpui-kit", version = "=0.13.0" }
 gpui-rsx = "0.13.0"
 ```
 
@@ -72,7 +72,7 @@ fn main() {
         gpui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|_| CounterView::default())
         })
-        .expect("failed to open window");
+        .detach_and_log_err(cx);
         cx.activate(true);
     });
 }

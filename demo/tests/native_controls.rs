@@ -9,6 +9,8 @@ use gpui::{
 };
 use gpui_rsx::{rsx, rsx_listener};
 
+mod support;
+
 struct NativeControls {
     input: Entity<InputState>,
     saves: usize,
@@ -34,14 +36,11 @@ impl Render for NativeControls {
 #[gpui::test]
 fn kit_input_keeps_unicode_text_and_focus_across_rsx_updates(cx: &mut TestAppContext) {
     cx.update(gpui::init);
-    let (handle, view) = cx.update(|cx| {
-        gpui::open_window(WindowOptions::default(), cx, |window, cx| {
-            cx.new(|cx| NativeControls {
-                input: cx.new(|cx| InputState::new(window, cx)),
-                saves: 0,
-            })
+    let (handle, view) = support::open_window(cx, WindowOptions::default(), |window, cx| {
+        cx.new(|cx| NativeControls {
+            input: cx.new(|cx| InputState::new(window, cx)),
+            saves: 0,
         })
-        .unwrap()
     });
     cx.update_window(handle, |_, window, cx| {
         let input = view.read(cx).input.clone();
@@ -64,14 +63,11 @@ fn kit_input_keeps_unicode_text_and_focus_across_rsx_updates(cx: &mut TestAppCon
 #[gpui::test]
 fn kit_input_handles_combining_marks_and_unicode_selection_replacement(cx: &mut TestAppContext) {
     cx.update(gpui::init);
-    let (handle, view) = cx.update(|cx| {
-        gpui::open_window(WindowOptions::default(), cx, |window, cx| {
-            cx.new(|cx| NativeControls {
-                input: cx.new(|cx| InputState::new(window, cx)),
-                saves: 0,
-            })
+    let (handle, view) = support::open_window(cx, WindowOptions::default(), |window, cx| {
+        cx.new(|cx| NativeControls {
+            input: cx.new(|cx| InputState::new(window, cx)),
+            saves: 0,
         })
-        .unwrap()
     });
     cx.update_window(handle, |_, window, cx| {
         let input = view.read(cx).input.clone();
@@ -97,14 +93,11 @@ fn kit_input_handles_combining_marks_and_unicode_selection_replacement(cx: &mut 
 #[gpui::test]
 fn repeated_rsx_renders_do_not_duplicate_native_button_callbacks(cx: &mut TestAppContext) {
     cx.update(gpui::init);
-    let (handle, view) = cx.update(|cx| {
-        gpui::open_window(WindowOptions::default(), cx, |window, cx| {
-            cx.new(|cx| NativeControls {
-                input: cx.new(|cx| InputState::new(window, cx)),
-                saves: 0,
-            })
+    let (handle, view) = support::open_window(cx, WindowOptions::default(), |window, cx| {
+        cx.new(|cx| NativeControls {
+            input: cx.new(|cx| InputState::new(window, cx)),
+            saves: 0,
         })
-        .unwrap()
     });
     cx.update_window(handle, |_, window, cx| {
         let input = view.read(cx).input.clone();

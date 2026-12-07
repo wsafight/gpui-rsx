@@ -5,6 +5,8 @@ use gpui::{
     Render, SharedString, TestAppContext, Window, WindowHandle, canvas, div, prelude::*, px,
 };
 use gpui_rsx::{component, rsx};
+
+mod support;
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -17,6 +19,7 @@ impl Render for Fixture {
         (self.0)(window, cx)
     }
 }
+
 fn mount(
     cx: &mut TestAppContext,
     build: impl FnMut(&mut Window, &mut App) -> AnyElement + 'static,
@@ -259,11 +262,8 @@ fn canvas_passes_prepaint_state_and_bounds_to_paint(cx: &mut TestAppContext) {
 fn gallery_renders_the_actual_components_and_switches_conditions(cx: &mut TestAppContext) {
     use gpui_rsx_demo::syntax::SyntaxGallery;
     cx.update(gpui::init);
-    let (handle, view) = cx.update(|cx| {
-        gpui::open_window(Default::default(), cx, |_, cx| {
-            cx.new(|_| SyntaxGallery::default())
-        })
-        .unwrap()
+    let (handle, view) = support::open_window(cx, Default::default(), |_, cx| {
+        cx.new(|_| SyntaxGallery::default())
     });
     frame(cx, handle, |window, cx| window.click("syntax-toggle", cx));
     view.read_with(cx, |view, _| {

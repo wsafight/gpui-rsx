@@ -1,29 +1,15 @@
+use super::{console_options, open_console_window, support};
 use crate::{
     domain::{Scope, SeverityFilter},
     model::IncidentConsole,
 };
 use gpui::test::TestWindowExt;
-use gpui::{
-    AppContext, Bounds, ScrollStrategy, TestAppContext, WindowBounds, WindowOptions, px, size,
-};
+use gpui::{AppContext, ScrollStrategy, TestAppContext};
 
 #[gpui::test]
 fn dataset_buttons_reset_distant_scroll_and_dispatch_current_row_ids(cx: &mut TestAppContext) {
     cx.update(gpui::init);
-    let (handle, view) = cx.update(|cx| {
-        gpui::open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-                    Default::default(),
-                    size(px(1320.0), px(820.0)),
-                ))),
-                ..Default::default()
-            },
-            cx,
-            |_, cx| cx.new(|_| IncidentConsole::default()),
-        )
-        .unwrap()
-    });
+    let (handle, view) = open_console_window(cx);
     cx.update_window(handle, |_, window, cx| {
         window.render_frame(cx);
         window.click("load-100000", cx);
@@ -66,25 +52,12 @@ fn dataset_buttons_reset_distant_scroll_and_dispatch_current_row_ids(cx: &mut Te
 #[gpui::test]
 fn filtering_a_distant_selection_rebuilds_only_the_visible_range(cx: &mut TestAppContext) {
     cx.update(gpui::init);
-    let (handle, view) = cx.update(|cx| {
-        gpui::open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-                    Default::default(),
-                    size(px(1120.0), px(640.0)),
-                ))),
-                ..Default::default()
-            },
-            cx,
-            |_, cx| {
-                cx.new(|_| {
-                    let mut console = IncidentConsole::default();
-                    console.load_rows(100_000);
-                    console
-                })
-            },
-        )
-        .unwrap()
+    let (handle, view) = support::open_window(cx, console_options(1120.0, 640.0), |_, cx| {
+        cx.new(|_| {
+            let mut console = IncidentConsole::default();
+            console.load_rows(100_000);
+            console
+        })
     });
     cx.update_window(handle, |_, window, cx| {
         window.render_frame(cx);
