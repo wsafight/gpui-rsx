@@ -23,7 +23,7 @@ description: Install cargo-rsx, run diagnostics and formatting, convert JSX, ins
 ## 1. Install & Diagnose
 
 ```sh
-cargo install cargo-rsx --version 0.13.0 --locked
+cargo install cargo-rsx --version 0.14.0 --locked
 cargo rsx doctor --manifest-path demo/Cargo.toml
 ```
 
@@ -78,7 +78,7 @@ cargo rsx migrate src/main.rs --write  # apply once
 
 | Editor | Setup |
 | --- | --- |
-| **VS Code** | Download the `.vsix` from the [0.13.0 release](https://github.com/wsafight/gpui-rsx/releases/tag/v0.13.0) and run **Extensions: Install from VSIX**. |
+| **VS Code** | Download the `.vsix` from the [0.14.0 release](https://github.com/wsafight/gpui-rsx/releases/tag/v0.14.0) and run **Extensions: Install from VSIX**. |
 | **Zed** | Install `editors/zed` from this repository as a development extension. If you customize Rust language servers, add `"gpui-rsx"` alongside `"rust-analyzer"`. |
 
 Both extensions run `cargo rsx lsp` alongside `rust-analyzer` and provide:

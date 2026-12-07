@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-08
+
 ### Breaking Changes
 
 - `GPUI_SOURCE_REV` / `GPUI_COMPONENT_REV` advance to `gpui-pre@0.3.16` / `gpui-component@0.13.0`. The RSX macro syntax and generated code are unchanged.
@@ -17,7 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Upgrade the primary generated API target, demo, and standalone fixtures to GPUI Kit 0.13.0, `gpui-component` 0.13.0, and `gpui-pre` 0.3.16. All five RSX-facing traits (`Styled`, `InteractiveElement`, `StatefulInteractiveElement`, `ParentElement`, `FluentBuilder`) are unchanged between `gpui-pre` 0.3.12 and 0.3.16, so generated method tables carry only the new revision pins.
 - Migrating an application to Kit 0.13.0: Kit's `gpui::open_window` is now asynchronous and returns `Task<Result<(AnyWindowHandle, Entity<V>)>>`. Await it inside `cx.spawn` to handle the error, or call `.detach_and_log_err(cx)` when a logged failure is enough. Tests should call `cx.run_until_parked()` before polling it to completion. Demo applications now print the error and quit when their window fails to open.
+- Document the Rust 1.100+ requirement of GPUI Kit 0.13.0 on the compatibility pages and add a troubleshooting entry for the `E0658` `trim_prefix_suffix` error, since `gpui-pre` declares no `rust-version`.
 - The demo toolchain pin moves to Rust 1.100.1 because `gpui-pre` 0.3.16 uses `str::trim_prefix`/`trim_suffix` (stable since Rust 1.100). The macro/core MSRV (Rust 1.88) and tooling MSRV (Rust 1.98) are unchanged.
+
+### Security
+
+- Update `serde_json` to 1.0.157 in the workspace, demo and Zed extension lockfiles (RUSTSEC-2026-0649, RUSTSEC-2026-0650). This applies to `cargo install cargo-rsx --locked`.
+- Update the VS Code extension's `minimatch` override to 11.0.10 (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75, GHSA-3924-r96c-gp9w).
 
 ## [0.13.0] - 2026-11-21
 
@@ -1053,7 +1061,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-[Unreleased]: https://github.com/wsafight/gpui-rsx/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/wsafight/gpui-rsx/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/wsafight/gpui-rsx/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/wsafight/gpui-rsx/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/wsafight/gpui-rsx/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/wsafight/gpui-rsx/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/wsafight/gpui-rsx/compare/v0.10.2...v0.11.0

@@ -12,7 +12,7 @@ description: 通过 GPUI Kit 在 GPUI-RSX 中无冲突地集成 gpui-component �
 ```toml title="Cargo.toml"
 [dependencies]
 gpui = { package = "gpui-kit", version = "=0.13.0" }
-gpui-rsx = "0.13.0"
+gpui-rsx = "0.14.0"
 ```
 
 GPUI Kit 通过 `gpui::component` 导出带样式的控件，通过 `gpui::base` 导出无样式基础行为，并通过 `gpui::assets` 提供图标资源。打开窗口前请调用 `gpui::init(cx)`，并使用 `gpui::open_window(...)` 挂载根视图。
