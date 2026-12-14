@@ -8,6 +8,8 @@ mod diagnostics;
 mod discovery;
 pub mod format;
 mod incremental;
+mod lines;
+pub use lines::LineIndex;
 mod reuse;
 pub use class_tokens::{ClassToken, ClassTokenKind};
 pub mod preview;

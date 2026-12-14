@@ -51,27 +51,25 @@ pub(super) fn read(input: &mut impl BufRead) -> Result<Option<Result<Value, Stri
 }
 /// Line start offsets, built once per document version so converting an offset to an LSP
 /// position only scans the line it is on rather than the whole file.
-pub(super) struct LineIndex {
-    starts: Vec<usize>,
-}
+#[derive(Clone)]
+pub(super) struct LineIndex(gpui_rsx_tools::LineIndex);
 
 impl LineIndex {
     pub(super) fn new(source: &str) -> Self {
-        let starts = std::iter::once(0)
-            .chain(source.match_indices('\n').map(|(i, _)| i + 1))
-            .collect();
-        Self { starts }
+        Self(gpui_rsx_tools::LineIndex::new(source))
     }
 
-    /// Same result as [`position`], for the source this index was built from.
     pub(super) fn position(&self, source: &str, offset: usize) -> Value {
-        let mut offset = offset.min(source.len());
-        while !source.is_char_boundary(offset) {
-            offset -= 1;
-        }
-        let line = self.starts.partition_point(|&start| start <= offset) - 1;
-        let character = source[self.starts[line]..offset].encode_utf16().count();
+        let (line, character) = self.0.utf16_position(source, offset);
         json!({"line": line, "character": character})
+    }
+
+    pub(super) fn offset(&self, source: &str, pos: &Value) -> usize {
+        let line = pos["line"].as_u64().unwrap_or(0) as usize;
+        let column = pos["character"].as_u64().unwrap_or(0) as usize;
+        self.0
+            .utf16_offset(source, line, column, false)
+            .unwrap_or(source.len())
     }
 
     pub(super) fn range(&self, source: &str, start: usize, end: usize) -> Value {
@@ -79,28 +77,15 @@ impl LineIndex {
     }
 }
 
+#[cfg(test)]
 pub(super) fn position(source: &str, offset: usize) -> Value {
-    let mut offset = offset.min(source.len());
-    while !source.is_char_boundary(offset) {
-        offset -= 1;
-    }
-    let before = &source[..offset];
-    json!({"line": before.bytes().filter(|&b| b == b'\n').count(), "character": before.rsplit('\n').next().unwrap_or("").encode_utf16().count()})
+    LineIndex::new(source).position(source, offset)
 }
+#[cfg(test)]
 pub(super) fn offset(source: &str, pos: &Value) -> usize {
-    let line = pos["line"].as_u64().unwrap_or(0) as usize;
-    let column = pos["character"].as_u64().unwrap_or(0) as usize;
-    let start: usize = source.split_inclusive('\n').take(line).map(str::len).sum();
-    let rest = &source[start.min(source.len())..];
-    let mut units = 0;
-    for (i, c) in rest.char_indices() {
-        if units >= column || c == '\n' {
-            return start + i;
-        }
-        units += c.len_utf16();
-    }
-    source.len()
+    LineIndex::new(source).offset(source, pos)
 }
+#[cfg(test)]
 pub(super) fn range(source: &str, start: usize, end: usize) -> Value {
     json!({"start":position(source,start),"end":position(source,end)})
 }
@@ -136,6 +121,16 @@ pub(super) fn uri_path(uri: &str) -> Option<PathBuf> {
 
 pub(super) fn apply_content_changes(source: &str, changes: &[Value]) -> Result<String, String> {
     let mut updated = source.to_owned();
+    let mut lines = LineIndex::new(source);
+    apply_edits(&mut updated, &mut lines, changes)?;
+    Ok(updated)
+}
+
+pub(super) fn apply_edits(
+    updated: &mut String,
+    lines: &mut LineIndex,
+    changes: &[Value],
+) -> Result<(), String> {
     for change in changes {
         let text = change["text"]
             .as_str()
@@ -143,50 +138,35 @@ pub(super) fn apply_content_changes(source: &str, changes: &[Value]) -> Result<S
         let Some(range) = change.get("range") else {
             updated.clear();
             updated.push_str(text);
+            *lines = LineIndex::new(updated);
             continue;
         };
-        let start = edit_offset(&updated, &range["start"])?;
-        let end = edit_offset(&updated, &range["end"])?;
+        let start = edit_offset(updated, lines, &range["start"])?;
+        let end = edit_offset(updated, lines, &range["end"])?;
         if start > end {
             return Err("content change range is invalid".into());
         }
+        let rebuild =
+            end - start != text.len() || updated[start..end].contains('\n') || text.contains('\n');
         updated.replace_range(start..end, text);
+        if rebuild {
+            *lines = LineIndex::new(updated);
+        }
     }
-    Ok(updated)
+    Ok(())
 }
 
-fn edit_offset(source: &str, pos: &Value) -> Result<usize, String> {
+fn edit_offset(source: &str, lines: &LineIndex, pos: &Value) -> Result<usize, String> {
     let line = pos["line"]
         .as_u64()
         .ok_or("edit line must be a nonnegative integer")?;
     let column = pos["character"]
         .as_u64()
         .ok_or("edit character must be a nonnegative integer")?;
-    let mut start = 0;
-    for _ in 0..line {
-        start += source[start..]
-            .find('\n')
-            .ok_or("edit line is out of bounds")?
-            + 1;
-    }
-    let mut units = 0;
-    for (index, c) in source[start..].char_indices() {
-        if units == column {
-            return Ok(start + index);
-        }
-        if c == '\n' || (c == '\r' && source[start + index..].starts_with("\r\n")) {
-            break;
-        }
-        units += c.len_utf16() as u64;
-        if units > column {
-            return Err("edit splits a UTF-16 surrogate pair".into());
-        }
-    }
-    if units == column {
-        Ok(source.len())
-    } else {
-        Err("edit character is out of bounds".into())
-    }
+    lines
+        .0
+        .utf16_offset(source, line as usize, column as usize, true)
+        .map_err(String::from)
 }
 #[cfg(test)]
 mod tests {
@@ -197,10 +177,17 @@ mod tests {
         for source in ["", "a", "\n", "中文😀\r\nx\n\n😀y", "fn f() {}\n"] {
             let index = LineIndex::new(source);
             for offset in 0..=source.len() + 2 {
+                let end = source.floor_char_boundary(offset.min(source.len()));
+                let before = &source[..end];
+                let tail = before.rsplit('\n').next().unwrap();
+                let tail = if source[end..].starts_with('\n') {
+                    tail.trim_end_matches('\r')
+                } else {
+                    tail
+                };
                 assert_eq!(
                     index.position(source, offset),
-                    position(source, offset),
-                    "{source:?} @ {offset}"
+                    json!({"line":before.matches('\n').count(),"character":tail.encode_utf16().count()})
                 );
             }
         }
