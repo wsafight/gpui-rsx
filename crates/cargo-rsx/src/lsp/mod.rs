@@ -37,35 +37,23 @@ pub fn run() -> Result<(), String> {
     let mut initialized = false;
     let mut shutdown = false;
     let mut watch_files = false;
-    let mut pending = None;
-    while let Some(message) = pending.take().or_else(|| receiver.recv().ok()) {
-        let mut message = message?;
-        for _ in 0..64 {
-            let Ok(next) = receiver.try_recv() else {
-                break;
-            };
-            if let (Ok(left), Ok(Ok(right))) = (&mut message, &next)
-                && queue::merge(left, right, &docs)
-            {
-                continue;
+    while let Ok(first) = receiver.recv() {
+        for message in queue::batch(first, &receiver, &docs) {
+            let result = handle(
+                message?,
+                &mut out,
+                &mut docs,
+                &mut initialized,
+                &mut shutdown,
+                &mut watch_files,
+            );
+            // Nothing kept across messages holds a span, so the per-thread source map that
+            // `span-locations` parsing fills can be dropped; otherwise it grows on every edit.
+            gpui_rsx_tools::release_span_memory();
+            match result? {
+                Flow::Continue => {}
+                Flow::Exit(result) => return result,
             }
-            pending = Some(next);
-            break;
-        }
-        let result = handle(
-            message,
-            &mut out,
-            &mut docs,
-            &mut initialized,
-            &mut shutdown,
-            &mut watch_files,
-        );
-        // Nothing kept across messages holds a span, so the per-thread source map that
-        // `span-locations` parsing fills can be dropped; otherwise it grows on every edit.
-        gpui_rsx_tools::release_span_memory();
-        match result? {
-            Flow::Continue => {}
-            Flow::Exit(result) => return result,
         }
     }
     Ok(())

@@ -120,6 +120,14 @@ pub(super) fn uri_path(uri: &str) -> Option<PathBuf> {
 }
 
 pub(super) fn apply_content_changes(source: &str, changes: &[Value]) -> Result<String, String> {
+    if let [single] = changes
+        && single.get("range").is_none()
+    {
+        return single["text"]
+            .as_str()
+            .map(str::to_owned)
+            .ok_or_else(|| "content change is missing text".into());
+    }
     let mut updated = source.to_owned();
     let mut lines = LineIndex::new(source);
     apply_edits(&mut updated, &mut lines, changes)?;
