@@ -39,6 +39,7 @@ Playwright tests desktop and mobile in both languages and themes. The preview se
 - Edit the sidebar groups in `astro.config.mjs`. Article titles supply link labels. Put each group's introductory article first, since other articles in the group link to it from their breadcrumbs.
 - When moving a section, update links in both locales and add the old heading ID under its original page in `src/legacy-headings.json`. Targets are relative to that locale's homepage. `check:links` checks each destination against the generated HTML.
 - The RSX, Rust and install tabs live in `src/components/HomeHero.astro`. Keep the annotated layout and the shared Playground source in sync.
+- `NativeShowcase.astro` uses lossless WebP captures of the four macOS demo windows at their default sizes. Set `RSX_DEMO_ROWS=100000` for `incident_console`. Capture only the app window, without its shadow.
 - Use `src/styles/custom.css` for shared reading styles, colors and fonts. The site uses system fonts without external requests.
 - Run `cargo xtask bump --check` and `cargo xtask compat-matrix --check` from the repository root when changing version guidance. The marked compatibility tables are generated from the demo lockfile.
 

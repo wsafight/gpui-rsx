@@ -1,52 +1,180 @@
 ---
-import { Icon } from '@astrojs/starlight/components';
+import { Code, Icon } from '@astrojs/starlight/components';
+import NativeShowcase from './NativeShowcase.astro';
+import EditorExample from './EditorExample.astro';
 
 const { lang, siteTitleHref } = Astro.locals.starlightRoute;
 const zh = lang.toLowerCase().startsWith('zh');
 const base = `${siteTitleHref.replace(/\/$/, '')}/`;
+const builder = `div()
+  .flex().flex_col().gap(px(8.0))
+  .children(self.tasks.iter().map(|task| {
+    div()
+      .when(task.done, |row| {
+        row.line_through()
+      })
+      .child(task.title)
+  }))`;
+const rsx = `rsx! {
+  <div class="flex flex-col gap-8">
+    {for task in &self.tasks {
+      <div whenClass={(
+        task.done, "line-through"
+      )}>
+        {task.title}
+      </div>
+    }}
+  </div>
+}`;
+const questions = [
+  {
+    title: zh ? 'RSX 和 JSX 一样吗？需要 WebView 吗？' : 'Is RSX like JSX? Does it need a WebView?',
+    answer: zh
+      ? '标签写法相似，但花括号里写的是 Rust。即使写的是 <div>，宏生成的也是 GPUI 的 div() 调用，应用不依赖 DOM 或 WebView。'
+      : 'The tags look familiar, but braces contain Rust expressions. Even <div> becomes a GPUI div() call. Your app needs neither a DOM nor a WebView.',
+    href: 'usage/syntax/',
+    label: zh ? '标签语法' : 'Tag syntax',
+  },
+  {
+    title: zh ? '可以只改现有项目里的一个视图吗？' : 'Can I start with a single view?',
+    answer: zh
+      ? '可以。先把一个 render 方法里的布局改成 rsx!，其他视图保持原样。现有的渲染函数也能直接放进花括号，比如 {self.render_footer()}。'
+      : 'Yes. Replace the layout in one render method with rsx! and leave your other views alone. You can still call a helper like {self.render_footer()} inside the markup.',
+    href: 'migration/incremental/',
+    label: zh ? '逐步迁移' : 'Incremental migration',
+  },
+  {
+    title: zh ? '静态和动态 class 的运行时开销有何不同？' : 'What does class handling cost at runtime?',
+    answer: zh
+      ? '静态 class 在编译时展开成方法调用。条件样式里的字面量也能提前展开，运行时只判断条件。动态拼接的字符串则需要在运行时解析。'
+      : 'Static classes become method calls at compile time. Literal branches only need a condition check at runtime. A string built at runtime must also be parsed then.',
+    href: 'usage/class/',
+    label: zh ? '比较三种写法' : 'Compare class forms',
+  },
+  {
+    title: zh ? '能用自己的组件吗？' : 'Can I use my own components?',
+    answer: zh
+      ? '可以。已有的 GPUI 组件可以直接作为标签使用，预先配置的控件可以通过 base 传入。新组件也可以用 #[component] 从 Rust 函数定义。'
+      : 'Use an existing GPUI component as a tag or pass a configured control through base. For new components, #[component] turns a Rust function into a typed component.',
+    href: 'usage/components/',
+    label: zh ? '使用组件' : 'Using components',
+  },
+  {
+    title: zh ? '为什么 gap-4 和 Tailwind 里的间距不同？' : 'Why does gap-4 differ from Tailwind?',
+    answer: zh
+      ? '默认配置下，rsx! 的 gap-4 表示 4px。换用 rsx_tw! 后，每个单位是 4px，gap-4 就是 16px。写成 gap-[4px] 则始终是 4px。'
+      : 'By default, gap-4 in rsx! means 4px. With rsx_tw! each step is 4px, so the same class gives 16px. Use gap-[4px] for exactly 4px on either scale.',
+    href: 'usage/utilities/',
+    label: zh ? '间距刻度' : 'Spacing scales',
+  },
+];
 ---
 
-<div class="highlights not-content">
+<div class="overview not-content">
+<div class="highlights" role="group" aria-label={zh ? '设计理念' : 'Design principles'}>
   <section>
     <h2><Icon name="code-branch" size="1.25rem" />{zh ? '编译时展开' : 'Compiled to Rust'}</h2>
     <p>{zh ? (
-      <>宏把<a href={`${base}usage/syntax/`}>标签和属性</a>展开为 GPUI 方法调用。条件、循环和事件处理都由 Rust 编译器检查类型。</>
+      <>宏把<a href={`${base}usage/syntax/`}>标签和属性</a>展开为 GPUI 调用。Rust 编译器照常检查表达式和事件处理函数的类型。</>
     ) : (
       <>The macro turns <a href={`${base}usage/syntax/`}>tags and attributes</a> into GPUI calls. Rust type-checks your branches, loops and event handlers.</>
     )}</p>
   </section>
   <section>
-    <h2><Icon name="window" size="1.25rem" />{zh ? '复用原生组件' : 'Native components'}</h2>
+    <h2><Icon name="window" size="1.25rem" />{zh ? '原生渲染' : 'Native rendering'}</h2>
     <p>{zh ? (
-      <>在 RSX 里复用 GPUI 控件。看看<a href={`${base}examples/incident-console/`}>事故响应控制台</a>如何组合筛选器、虚拟列表和详情面板。</>
+      <>布局、绘制和输入交给 GPUI。可以直接使用<a href={`${base}guides/gpui-component/`}>原生控件</a>，无需浏览器或 WebView。</>
     ) : (
-      <>Use existing GPUI controls in RSX. The <a href={`${base}examples/incident-console/`}>Incident Console</a> combines filters, a virtualized list and a detail pane in one view.</>
+      <>GPUI handles layout, painting and input. Use <a href={`${base}guides/gpui-component/`}>native controls</a> without a browser or WebView.</>
     )}</p>
   </section>
   <section>
-    <h2><Icon name="puzzle" size="1.25rem" />{zh ? '编辑器支持' : 'Editor support'}</h2>
+    <h2><Icon name="puzzle" size="1.25rem" />{zh ? '逐步接入' : 'One view at a time'}</h2>
     <p>{zh ? (
-      <>在 <a href={`${base}tooling/editors/`}>VS Code 和 Zed</a> 里补全标签、属性和样式，悬停查看宏展开的 Rust 代码。</>
+      <>从一个视图开始，保留现有的状态和事件处理。RSX 标签可以和<a href={`${base}migration/builder/`}>手写的 Builder</a> 混用。</>
     ) : (
-      <>Complete tags, props and classes in <a href={`${base}tooling/editors/`}>VS Code and Zed</a>. Hover over a macro to inspect the generated Rust.</>
+      <>Mix RSX with <a href={`${base}migration/builder/`}>existing builders</a> in a single view. Keep your state and event handlers in place.</>
     )}</p>
   </section>
 </div>
 
+<NativeShowcase />
+
+<section class="comparison" aria-labelledby="compare">
+  <h2 id="compare">{zh ? '同一个任务列表，两种写法' : 'One task list, two ways to write it'}</h2>
+  <p>{zh ? (
+    <>给已完成的任务加上删除线。用 <a href={`${base}usage/control-flow/`}>for 和 whenClass</a> 把条件写在对应的标签上，任务数据和判断逻辑保持不变。</>
+  ) : (
+    <>Strike through completed tasks. With <a href={`${base}usage/control-flow/`}>for and whenClass</a>, the condition sits on the element it styles. The data and logic stay the same.</>
+  )}</p>
+  <div class="pair" data-pagefind-ignore>
+    <Code lang="rust" title="GPUI Builder" code={builder} wrap />
+    <Code lang="rust" title="GPUI-RSX" code={rsx} wrap />
+  </div>
+</section>
+
+<EditorExample />
+
+<section class="faq" aria-labelledby="questions">
+  <h2 id="questions">{zh ? '常见问题' : 'Frequently asked questions'}</h2>
+  <div>
+    {questions.map(question => (
+      <details>
+        <summary>{question.title}<Icon name="down-caret" size="1.125rem" /></summary>
+        <p>{question.answer} <a href={base + question.href}>{question.label}</a></p>
+      </details>
+    ))}
+  </div>
+</section>
+</div>
+
 <style>
+  .overview { color: var(--sl-color-gray-2); font-size: 1rem; line-height: 1.75; }
+  .overview :global(h2) { color: var(--sl-color-white); font-size: 1.625rem; line-height: 1.35; text-wrap: balance; }
+  .overview :global(a:not([role='tab'])) { color: var(--sl-color-text-accent); text-underline-offset: 3px; text-decoration-color: var(--rsx-border-strong); }
+  .overview :global(a:hover) { text-decoration-color: currentColor; }
   .highlights {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 2.5rem;
     padding-block: 1rem 3rem;
   }
-  h2 { display: flex; align-items: center; gap: 0.625rem; font-size: 1.0625rem; color: var(--sl-color-white); }
-  h2 :global(svg) { color: var(--sl-color-text-accent); }
-  p { font-size: 0.9375rem; line-height: 1.75; color: var(--sl-color-gray-2); margin-top: 0.625rem; }
-  a { color: var(--sl-color-text-accent); text-underline-offset: 3px; text-decoration-color: var(--rsx-border-strong); }
-  a:hover { text-decoration-color: currentColor; }
+  .highlights h2 { display: flex; align-items: center; gap: 0.625rem; font-size: 1.0625rem; }
+  .highlights h2 :global(svg) { color: var(--sl-color-text-accent); }
+  .highlights p { font-size: 0.9375rem; margin-top: 0.625rem; }
+  .comparison, .faq { padding-block: 3rem; }
+  .comparison p { margin-block: 0.625rem 1.5rem; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  .pair :global(.expressive-code) { margin: 0; --ec-codeFontSize: 0.875rem; }
+  .pair :global(.frame) { display: flex; flex-direction: column; height: 100%; background: var(--rsx-surface); }
+  .pair :global(pre) { flex: 1; }
+  .faq { display: grid; grid-template-columns: 30% 1fr; gap: 2rem; border-top: 1px solid var(--rsx-border); }
+  .faq h2 { padding-top: 0.5rem; }
+  details + details { border-top: 1px solid var(--rsx-border); }
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.875rem;
+    color: var(--sl-color-white);
+    cursor: pointer;
+    font-weight: 550;
+    line-height: 1.5;
+    list-style: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary:hover, details[open] summary { color: var(--sl-color-text-accent); }
+  summary :global(svg) { flex: none; }
+  details[open] :global(svg) { transform: rotate(180deg); }
+  details p { padding-bottom: 1rem; font-size: 0.9375rem; }
   @media (max-width: 48rem) {
+    .overview :global(h2) { font-size: 1.375rem; }
     .highlights { grid-template-columns: minmax(0, 1fr); gap: 1.375rem; padding-block: 0.25rem 2rem; }
-    p { margin-top: 0.375rem; }
+    .highlights p { margin-top: 0.375rem; }
+    .comparison, .faq { padding-block: 2rem; }
+    .pair, .faq { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .pair :global(.expressive-code) { --ec-codeFontSize: 0.8125rem; --ec-codePadInl: 0.875rem; }
+    .faq h2 { padding: 0; }
   }
 </style>
