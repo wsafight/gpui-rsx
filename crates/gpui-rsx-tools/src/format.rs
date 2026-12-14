@@ -12,6 +12,15 @@ pub fn check_rust_tokens(source: &str) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+pub fn validate_rewrite(source: &str) -> Result<(), String> {
+    check_rust_tokens(source)?;
+    for call in nested_macro_calls(source)? {
+        syn::parse_str::<RsxBody>(&source[call.start..call.end])
+            .map_err(|error| format!("{}! at byte {}: {error}", call.name, call.start))?;
+    }
+    Ok(())
+}
+
 /// Copies an embedded Rust expression from the source instead of re-printing its tokens,
 /// which would space out every token (`cx . listener (| this |`). Continuation lines are
 /// re-based onto `indent`, so formatting twice is a no-op.

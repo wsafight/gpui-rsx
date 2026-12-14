@@ -100,6 +100,7 @@ dependencies = [
  "gpui-rsx-tools",
  "proc-macro2",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

@@ -7,6 +7,7 @@ mod lint;
 mod lsp;
 mod preview;
 mod theme;
+mod writeback;
 
 use gpui_rsx_core::{ClassMode, SpacingScale};
 use serde_json::Value;
@@ -438,7 +439,10 @@ fn rewrite(opt: &Options, migrate: bool) -> Result<i32, String> {
     // Rewrite everything in memory first so an error never leaves the tree half-written.
     let mut rewritten = Vec::new();
     for (path, source) in sources(opt)? {
-        if opt.write || opt.check || migrate {
+        if opt.write {
+            gpui_rsx_tools::format::validate_rewrite(&source)
+                .map_err(|error| format!("{}: {error}", path.display()))?;
+        } else if opt.check || migrate {
             gpui_rsx_tools::format::check_rust_tokens(&source)
                 .map_err(|error| format!("{}: {error}", path.display()))?;
         }
@@ -455,23 +459,28 @@ fn rewrite(opt: &Options, migrate: bool) -> Result<i32, String> {
         }
         .map_err(|e| format!("{}: {e}", path.display()))?;
         if result != source {
-            rewritten.push((path, result));
+            if opt.write {
+                gpui_rsx_tools::format::validate_rewrite(&result)
+                    .map_err(|error| format!("{}: invalid rewrite: {error}", path.display()))?;
+            }
+            rewritten.push((path, source, result));
         } else if is_stdin(opt) && !opt.check {
             // As a filter, stdin input is echoed even when already formatted.
             print!("{result}");
         }
     }
     let changed = !rewritten.is_empty();
-    for (path, result) in rewritten {
-        if opt.write {
-            std::fs::write(&path, result).map_err(|e| format!("{}: {e}", path.display()))?;
-            eprintln!("updated {}", path.display());
-        } else if opt.check {
-            eprintln!("would change {}", path.display());
-        } else if is_stdin(opt) {
-            print!("{result}");
-        } else {
-            println!("// {}\n{result}", path.display());
+    if opt.write {
+        writeback::commit(&rewritten)?;
+    } else {
+        for (path, _, result) in rewritten {
+            if opt.check {
+                eprintln!("would change {}", path.display());
+            } else if is_stdin(opt) {
+                print!("{result}");
+            } else {
+                println!("// {}\n{result}", path.display());
+            }
         }
     }
     if migrate {

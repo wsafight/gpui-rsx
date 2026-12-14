@@ -133,6 +133,22 @@ fn batch_format_checks_and_migrations_reject_recoverable_lexical_damage_atomical
 }
 
 #[test]
+fn writes_reject_balanced_but_invalid_rsx_before_touching_any_file() {
+    for command in ["fmt", "migrate"] {
+        let project = Project::new();
+        let good = "fn main(){rsx!{<div class=\"gap-8\"/>};}";
+        let first = project.0.join("src/main.rs");
+        fs::write(&first, good).unwrap();
+        fs::write(project.0.join("src/z.rs"), "fn bad(){rsx!{<div></span>};}").unwrap();
+        assert_eq!(
+            project.run(&[command, "src", "--write"]).status.code(),
+            Some(2)
+        );
+        assert_eq!(fs::read_to_string(first).unwrap(), good);
+    }
+}
+
+#[test]
 fn aliased_formatting_is_idempotent_and_preserves_surrounding_rust() {
     let project = Project::new();
     let prefix = "use gpui_rsx::rsx as view;\nconst LABEL: &str = \"中文😀\";\nfn main(){";
