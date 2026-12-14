@@ -89,7 +89,7 @@ export async function probe({
       .replace('bg-emerald-600', 'bg-teal-600'));
     const after = await waitFor(frame => frame.revision === 'revision-b', patchTimeout);
     preserved(before, after);
-    const verification = { before, after, fixture: 'gpui-kit 0.9.0 / gpui-pre 0.3.11',
+    const verification = { before, after, fixture: 'gpui-kit 1.0.0 / gpui 0.3.0',
       saveToRenderObservationMs: performance.now() - patchStarted,
       observationPollMs: pollInterval,
       latencyScope: 'Source write through a native render log observation, not GPU presentation or display latency' };
