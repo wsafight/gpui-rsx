@@ -52,22 +52,19 @@ demo/src/bin/incident_console/
 
 ### 1. Derived View Snapshots
 
-`view.rs` computes a single snapshot of counts and sorted IDs, then passes focused slices to each pane. State transitions reconcile selection against active filters so the inspector never points to a hidden row:
+`view.rs` reads the cached snapshot for the sidebar counts. The queue reads the sorted indices from the same snapshot. The details pane looks up the selected incident by ID, so sorting does not change which incident you are inspecting. Here is the view without its header and metrics:
 
 ```rust
 let snapshot = self.snapshot();
-let visible_incidents = snapshot.visible_ids.iter()
-    .filter_map(|id| self.incidents.iter().find(|incident| incident.id == *id))
-    .collect::<Vec<_>>();
-
+let selected = self.selected_incident();
 let sidebar = sidebar::render(self, &snapshot.stats, cx);
-let queue = queue::render(self, &visible_incidents, cx);
-let details = details::render(self, self.selected_incident(), cx);
+let queue = queue::render(self, cx);
+let details = details::render(self, selected, cx);
 
 rsx! {
     <div class="size-full flex bg-demo-canvas">
         {sidebar}
-        <main class="flex-1 min-w-0">
+        <main class="flex flex-1 min-w-0">
             {queue}
             {details}
         </main>
@@ -83,11 +80,8 @@ Filter pills are generated from a static slice using standard Rust loops, `key` 
 {for filter in SeverityFilter::OPTIONS.iter() {
     <button
         key={filter.label()}
-        class={if view.severity_filter == *filter {
-            filter.selected_class()
-        } else {
-            "px-10 py-6 rounded-md text-demo-muted cursor-pointer"
-        }}
+        class="px-10 py-6 rounded-md cursor-pointer"
+        hoverClass="bg-demo-raised"
         onClick={rsx_listener!(cx, notify, {
             let filter = *filter;
             move |view, _, _window, _cx| {
@@ -102,7 +96,20 @@ Filter pills are generated from a static slice using standard Rust loops, `key` 
 
 ### 3. Virtualized 100k-Row Queue
 
-Instead of instantiating every matching row as a child, `queue.rs` renders fixed `72px` rows through GPUI's `uniform_list`. A cached snapshot stores sorted indices so switching tabs or selecting a row never re-runs filtering or sorting. Native tests confirm fewer than 100 rows are constructed inside the `1320 × 820` viewport even at 100,000 items.
+`queue.rs` uses GPUI's `uniform_list` for rows of equal height (`72px`). The callback receives a range of positions in the filtered queue. Map each position to the original record before calling `render_row`:
+
+```rust
+let snapshot = view.snapshot();
+range
+    .filter_map(|index| {
+        let position = *snapshot.visible_indices.get(index)?;
+        let incident = view.incidents().get(position)?;
+        Some(render_row(view, incident, cx))
+    })
+    .collect()
+```
+
+Selecting a row or switching detail tabs reuses the snapshot. Changing the filters, sort order or data rebuilds it. See [Profiling a native list](/gpui-rsx/performance/native/) to measure how many rows are built in a frame.
 
 ### 4. Centralized Tokens & Clean Empty States
 

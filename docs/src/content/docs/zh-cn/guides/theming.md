@@ -128,6 +128,6 @@ dynamic-runtime = "rsx_runtime" # 在多处动态 class 间共享运行时匹配
 gpui-path = "::engine"          # 可选：覆盖默认的 ::gpui 路径
 ```
 
-- **`spacing-scale = "tailwind"`：** 将数值间距/尺寸从 1px 切换为 Tailwind 的 4px 刻度；带显式单位的值（`gap-[14px]`）与命名令牌（`gap-gutter`）不受影响。切换现有项目前请先阅读[间距迁移指南](/gpui-rsx/zh-cn/guides/migration/#间距刻度状态前缀与组件迁移)。
-- **`dynamic-runtime = "rsx_runtime"`：** 配合 crate 根部的 `gpui_rsx::rsx_runtime!();` 复用动态 class 匹配器，降低编译体积。详见[性能优化](/gpui-rsx/zh-cn/guides/performance/#共享动态-class-runtime)。
+- **`spacing-scale = "tailwind"`：** 将数值间距/尺寸从 1px 切换为 Tailwind 的 4px 刻度；带显式单位的值（`gap-[14px]`）与命名令牌（`gap-gutter`）不受影响。切换现有项目前请先阅读[间距迁移指南](/gpui-rsx/zh-cn/migration/spacing/#间距刻度状态前缀与组件迁移)。
+- **`dynamic-runtime = "rsx_runtime"`：** 配合 crate 根部的 `gpui_rsx::rsx_runtime!();` 复用动态 class 匹配器，降低编译体积。详见[性能优化](/gpui-rsx/zh-cn/performance/classes/#共享动态-class-runtime)。
 - **`gpui-path`：** 当项目把 GPUI 命名为其他别名或通过 `crate::ui` 重导出时覆盖默认 `::gpui` 路径。详见[兼容性](/gpui-rsx/zh-cn/compatibility/#已有依赖别名)。

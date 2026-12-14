@@ -53,7 +53,7 @@ jobs:
         if: matrix.task == 'dry-run'
         with:
           tool: bun
-          version: 1.4.4
+          version: 1.4.5
       - uses: ./.github/actions/setup-ci-tool
         if: matrix.task == 'dry-run'
         with:

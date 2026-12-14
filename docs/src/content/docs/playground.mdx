@@ -5,7 +5,7 @@ tableOfContents: false
 ---
 import Playground from '../../components/Playground.astro';
 
-Try **GPUI-RSX** without installing a Rust toolchain. Pick a preset or edit the RSX body directly (no outer `rsx! { ... }` wrapper needed) to inspect the live static layout, generated Rust expansion, and compiler diagnostics—all powered locally by WebAssembly sharing the macro's Rust core.
+Choose a preset or paste the body of `rsx!` without the outer braces. The parser runs locally in your browser using WebAssembly.
 
 <Playground />
 
@@ -13,7 +13,7 @@ Try **GPUI-RSX** without installing a Rust toolchain. Pick a preset or edit the 
 - **Convert JSX / TSX:** Paste a JSX snippet or TSX component and click **Convert JSX / TSX** to generate RSX plus review notes for Rust-side handlers.
 - **Jump to errors:** Click any diagnostic item at the bottom to highlight the exact span in the source or theme editor.
 - **Spacing scale:** Numeric utilities default to pixels (`p-4` = 4px). Toggle **Tailwind scale (4px)** to test 4px units.
-- **Shareable links:** Your code never leaves the browser; **Copy share link** encodes the snippet, theme, and toggles directly into the URL hash.
+- **Shareable links:** The URL fragment contains the source, theme and settings. Anyone with the link can read them. Remove private data before sharing.
 :::
 
 :::note[Preview scope]

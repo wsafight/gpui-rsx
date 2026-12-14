@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.4.5",
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
@@ -17,11 +17,11 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@astrojs/starlight": "^0.42.8",
-    "@playwright/test": "1.65.0",
-    "@types/bun": "1.4.4",
-    "astro": "^7.4.13",
-    "sharp": "^0.35.5",
+    "@astrojs/starlight": "^0.43.3",
+    "@playwright/test": "1.66.0",
+    "@types/bun": "1.4.5",
+    "astro": "^7.5.1",
+    "sharp": "^0.35.6",
     "typescript": "^6.0.3"
   },
   "overrides": {

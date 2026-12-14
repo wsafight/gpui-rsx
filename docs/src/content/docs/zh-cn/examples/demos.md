@@ -10,7 +10,7 @@ description: 浏览并运行十个内置原生 GPUI 桌面示例，从极简计�
 在仓库根目录执行（将 `counter` 替换为下表中的任意二进制名称）：
 
 ```sh
-cargo run --manifest-path demo/Cargo.toml --bin counter --locked
+cargo +1.100.1 run --manifest-path demo/Cargo.toml --bin counter --locked
 ```
 
 > `demo/` 锁定 Rust `1.100.1`。构建前请确认已安装当前操作系统的原生图形编译依赖，详见[兼容性](/gpui-rsx/zh-cn/compatibility/)。
@@ -47,4 +47,4 @@ cargo +1.100.1 test --manifest-path demo/Cargo.toml --doc --locked
 
 > `api_contract`、`generated_api_contract` 与 `semantics_contract` 属于编译期合约测试目标，不是交互式图形示例。
 
-如需了解开发期的快速重载循环，请参阅[测量开发重载](/gpui-rsx/zh-cn/guides/performance/#测量开发重载)。
+如需了解开发期的快速重载循环，请参阅[测量开发重载](/gpui-rsx/zh-cn/performance/reload/#测量开发重载)。

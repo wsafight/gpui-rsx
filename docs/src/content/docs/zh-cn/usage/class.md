@@ -1,6 +1,6 @@
 ---
 title: Class 处理
-description: 深入了解 GPUI-RSX 的静态 class 展开、条件数组、状态变体、负值语义与动态匹配器边界。
+description: 比较静态字面量、条件数组和运行时动态 class。
 ---
 
 `class` 属性将类 Tailwind 工具类映射为原生 GPUI builder 方法。只要样式在编译期已知，请优先使用静态字面量或条件字面量数组，让所有样式在**编译期零开销展开**。
@@ -14,7 +14,7 @@ description: 深入了解 GPUI-RSX 的静态 class 展开、条件数组、状�
 | **运行时动态表达式** | `class={format!("w-[{}px]", width)}` | 运行时（`StyleRefinement` 匹配器） | 运行时外部拼接的动态样式字符串 |
 
 :::tip[已有 Rust 数值或主题色？]
-不要用 `format!` 拼成 class 字符串，直接通过原生属性传入（如 `w={px(width)}`、`bg={cx.theme().background}`），可完全跳过运行时解析。
+不要用 `format!` 拼成 class 字符串，直接通过原生属性传入（如 `w={px(width)}`、`bg={cx.theme().colors.background}`），可完全跳过运行时解析。
 :::
 
 ## 静态 Class
@@ -52,25 +52,7 @@ rsx! {
 
 > **注意：** 如果先把条件表达式赋给局部变量 `let cls = ...;` 再传给 `class={cls}`，宏会将其视为动态字符串。请将条件直接写在 `class={...}` 内以保留编译期优化。
 
-## 状态变体与状态 Class 属性
-
-静态字面量支持内联状态前缀：`hover:`、`focus:`、`focus-visible:`、`active:`、`group-hover:` 与 `group-active:`（含命名组，如 `group-hover/menu:`）。
-
-也可以将状态样式拆分到独立属性中，提升长标签的可读性：
-
-```rust
-rsx! {
-    <button
-        class="px-4 py-2 rounded-md bg-blue-500 text-white"
-        hoverClass="bg-blue-600"
-        focusClass="border-blue-500"
-        activeClass="opacity-75"
-    />
-}
-```
-
-- `hoverClass`、`focusClass`、`activeClass` 仅接受字符串字面量，且拒绝需要元素级状态的类（如 `overflow-scroll`、`debug-outline`）。
-- `active:` 与 `activeClass` 会自动注入 GPUI ID（因为 GPUI 的 `active` 钩子是有状态的）；`hoverClass` 与 `focusClass` 不注入 ID。
+[状态变体](/gpui-rsx/zh-cn/usage/state-classes/)、[工具类与间距刻度](/gpui-rsx/zh-cn/usage/utilities/)
 
 ## 动态 Class
 
@@ -98,42 +80,6 @@ rsx! { <div class={class_name} /> }
 | 静态有状态滚动类（`overflow-y-scroll`） | 支持（自动 ID） | 不支持 |
 | 状态变体（`hover:`、`focus:`、`active:`、`group-*`） | 支持 | 不支持 |
 | 响应式 / `dark:` 前缀 | 警告 / 严格报错 | 调试报告 / 严格 panic |
-
-## 支持的工具类家族
-
-| 类别 | 示例 |
-| --- | --- |
-| 布局 | `flex`、`flex-col`、`flex-row`、`flex-wrap`、`grid`、`hidden`、`absolute`、`relative`、grow/shrink |
-| 对齐 | `items-*`、`justify-*`、`content-*`、`self-*` |
-| 间距 | `gap-*`、`gap-x-*`、`gap-y-*`、`p-*`、`px-*`、`m-*`、方向变体与负间距（`-m-4`、`-mt-1.5`） |
-| 尺寸 | `w-*`、`h-*`、`size-*`、`min-*`、`max-*`、`*-full`、`*-auto`、百分比、分数、任意长度 |
-| 颜色 | 完整 Tailwind 色板（`slate`..`rose` `50`–`950`、`black`、`white`）、`#hex`、`rgb(...)`、`rgba(...)` |
-| 排版 | 字号、字重、对齐、装饰、`truncate`、空白处理、行数截断 |
-| 边框 | 宽度、单边宽度、颜色、`rounded-*`、虚线边框 |
-| 其他 | 光标样式、`debug-outline`、阴影、透明度、网格跨列（`col-span-full`） |
-
-## 长度语义与间距刻度
-
-默认采用**直接像素语义**：`w-64 gap-4` 展开为 `.w(px(64.0)).gap(px(4.0))`。
-
-- 若希望使用 **Tailwind 的 4px 刻度**（`gap-4` → `16px`），可按块使用 `rsx_tw!`、启用 Cargo feature `tailwind-scale`，或在 `rsx.toml` 中设置 `[options] spacing-scale = "tailwind"`。
-- 任意长度（`w-[280px]`、`h-[18rem]`、`max-w-[37.5%]`）与分数（`w-6/24`）始终保持声明值。
-- `gap-[10%]` 等百分比间距会被拒绝，因为 GPUI 间距 API 要求确定长度。
-
-## 负值工具类
-
-GPUI 提供 `*_neg_*` 预设的间距与尺寸族支持前导负号（`-m-2`、`-mt-1.5`、`-ml-[13px]`、`hover:-gap-1`）：
-
-| 负值族 | GPUI 布局实际效果 |
-| --- | --- |
-| `-m-*`、`-mx-*`、`-my-*`、`-mt-*`、`-ml-*` | 元素与后续兄弟向负方向偏移，形成重叠效果 |
-| `-mb-*`、`-mr-*` | 沿主轴将下一个兄弟元素拉近 |
-| `-gap-*`、`-gap-x-*`、`-gap-y-*` | 沿对应轴缩小兄弟间距 |
-| `-p-*`、`-px-*`、`-py-*`、`-pt-*`、`-pl-*` | 内容向外偏移超出容器边界 |
-| `-w-*`、`-h-*`、`-size-*`、`-max-w-*`、`-max-h-*` | 被 GPUI 钳制为 `0`（编译期发出警告） |
-| `-min-w-*`、`-min-h-*` | 被 GPUI 忽略（编译期发出警告） |
-
-`-auto`、`-full`、`rounded-*` 与 `leading-*` 不支持取负。像 `-mt-px` 这类预设值仅在静态字面量中支持，动态匹配器不解析 `px` / `0p5` 等预设名。
 
 ## 宏入口选择
 

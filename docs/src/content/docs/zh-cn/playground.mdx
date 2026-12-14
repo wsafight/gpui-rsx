@@ -5,7 +5,7 @@ tableOfContents: false
 ---
 import Playground from '../../../components/Playground.astro';
 
-无需安装 Rust 工具链即可体验 **GPUI-RSX**。选择一个内置模板，或直接输入 RSX 宏体（无需外层的 `rsx! { ... }`），实时查看静态布局预览、展开后的 Rust 代码与编译期诊断。所有解析均通过 WebAssembly 在浏览器本地完成，与宏共用同一套 Rust core。
+选择示例，或粘贴 `rsx!` 花括号内的内容。解析器通过 WebAssembly 在浏览器本地运行，无需安装 Rust。
 
 <Playground />
 
@@ -13,7 +13,7 @@ import Playground from '../../../components/Playground.astro';
 - **转换 JSX / TSX：** 粘贴 React JSX 片段或 TSX 组件，点击 **转换 JSX / TSX** 即可生成 RSX，并列出需要改写为 Rust 的事件与表达式提示。
 - **定位诊断：** 点击底部诊断列表中的任意条目，会自动高亮源码或主题配置中的对应位置。
 - **间距刻度：** 默认按像素计算（`p-4` = 4px）；勾选 **Tailwind 刻度 (4px)** 可切换为 4px 单位。
-- **分享代码：** 源码完全保留在本地；点击 **复制分享链接** 会把当前代码、主题与开关状态编码进 URL 片段中。
+- **分享代码：** 链接的 `#` 后包含源码、主题和开关设置。拿到链接的人都能读取这些内容，分享前请移除敏感信息。
 :::
 
 :::note[关于预览边界]

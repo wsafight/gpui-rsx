@@ -1,633 +1,157 @@
 ---
-import { Code, Icon } from '@astrojs/starlight/components';
+import { Code, Icon, Tabs, TabItem } from '@astrojs/starlight/components';
 import DefaultHero from '@astrojs/starlight/components/Hero.astro';
+import { encodeSample } from '../playground-share';
 
-const { lang, entry } = Astro.locals.starlightRoute;
+const { entry, lang, siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
 const isHome = entry.id === '' || entry.id === 'zh-cn';
 const zh = lang.toLowerCase().startsWith('zh');
-const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/${zh ? 'zh-cn/' : ''}`;
-
-const text = zh
-  ? {
-      badgeItems: ['编译期 RSX 宏', '零虚拟 DOM', 'GPUI Kit 0.10.0'],
-      first: '用 RSX 编写',
-      second: '原生 GPUI 桌面界面。',
-      description:
-        '用简洁的标签与工具类组织桌面视图，把状态、循环与类型检查留在原生 Rust。静态 RSX 在编译期直接展开为 GPUI builder 调用，无需虚拟 DOM，也没有运行时解析开销。',
-      start: '快速开始',
-      roadmap: '浏览学习路线',
-      playground: '在线体验 Playground',
-      copyLabel: '复制 Cargo 依赖',
-      copied: '已复制',
-      tabRsx: 'RSX 写法',
-      tabExpanded: '展开后的 Rust',
-      codeNoteRsx: '编译期直接展开，保留完整 Rust 类型检查。',
-      codeNoteExpanded: '零虚拟 DOM，直接生成原生 GPUI builder 链。',
-      tryLive: '在 Playground 试写',
-      syntax: '语法参考',
-      stat1Label: '锁定目标版本',
-      stat1Value: 'GPUI Kit 0.10.0',
-      stat1Sub: '统一引擎、组件与图标',
-      stat2Label: '最低工具链',
-      stat2Value: 'Rust 1.88+',
-      stat2Sub: '宏与核心支持 crate',
-      stat3Label: '运行时开销',
-      stat3Value: '0 VDOM',
-      stat3Sub: '静态结构纯编译期展开',
-    }
-  : {
-      badgeItems: ['Compile-time RSX', 'Zero Virtual DOM', 'GPUI Kit 0.10.0'],
-      first: 'Write native GPUI',
-      second: 'desktop views with RSX.',
-      description:
-        'Structure desktop views with clean tags and utility classes while keeping state, loops, and type checking in idiomatic Rust. Static RSX expands directly into GPUI builder calls at compile time.',
-      start: 'Get started',
-      roadmap: 'Explore roadmap',
-      playground: 'Open Playground',
-      copyLabel: 'Copy Cargo dependency',
-      copied: 'Copied',
-      tabRsx: 'RSX input',
-      tabExpanded: 'Expanded Rust',
-      codeNoteRsx: 'Compiles straight to GPUI calls with full Rust type checking.',
-      codeNoteExpanded: 'Zero virtual DOM—pure native GPUI builder chains.',
-      tryLive: 'Try in Playground',
-      syntax: 'Syntax reference',
-      stat1Label: 'Pinned Target',
-      stat1Value: 'GPUI Kit 0.10.0',
-      stat1Sub: 'Engine, components & icons',
-      stat2Label: 'Toolchain',
-      stat2Value: 'Rust 1.88+',
-      stat2Sub: 'Macro & core support crates',
-      stat3Label: 'Runtime Model',
-      stat3Value: '0 VDOM',
-      stat3Sub: 'Pure compile-time expansion',
-    };
-
-const rsxCode = `rsx! {
-  <div class="flex flex-col gap-[12px] p-[24px]">
-    <h1 class="text-xl font-bold">{"Hello, GPUI"}</h1>
-    <p class="text-gray-500">{"Native Rust UI"}</p>
-    <Button("save") label="Save" primary />
-  </div>
-}`;
-
-const expandedCode = `div()
-  .flex()
-  .flex_col()
-  .gap(px(12.0))
-  .p(px(24.0))
-  .child(div().text_xl().font_bold().child("Hello, GPUI"))
-  .child(div().text_color(rgb(0x6b7280)).child("Native Rust UI"))
-  .child(Button::new("save").label("Save").primary())`;
-
-const heroPlaygroundSource = `<div class="flex flex-col gap-[12px] p-[24px] w-full max-w-[360px] bg-white border border-zinc-200 rounded-xl">
-    <h1 class="text-xl font-bold text-zinc-900">{"Hello, GPUI"}</h1>
-    <p class="text-sm text-gray-500">{"Native Rust UI"}</p>
-    <Button("save") label="Save" primary />
+const base = `${siteTitleHref.replace(/\/$/, '')}/`;
+const title = zh ? '工作区' : 'Workspace';
+const subtitle = zh ? '最近打开的项目' : 'Recent projects';
+const source = `<div class="flex flex-col gap-8 p-16">
+  <h1 class="text-xl font-bold">
+    "${title}"
+  </h1>
+  <p>"${subtitle}"</p>
 </div>`;
-
-const heroPlaygroundHash = Buffer.from(
-  JSON.stringify({
-    source: heroPlaygroundSource,
-    strict: true,
-    tailwind: false,
-    theme: '',
-  }),
-  'utf8',
-).toString('base64');
+const builder = `div()
+    .flex().flex_col()
+    .gap(px(8.0)).p(px(16.0))
+    .child(div().text_xl()
+        .font_weight(FontWeight::BOLD)
+        .child("${title}"))
+    .child(div()
+        .child("${subtitle}"))`;
+const dependencies = `gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui-rsx = "0.15.0"`;
+const cli = `cargo install cargo-rsx --version 0.15.0 --locked
+cargo rsx doctor --manifest-path Cargo.toml`;
+const sample = encodeSample({ source, strict: true, tailwind: false, theme: '' });
+if (!sample) throw new Error('Homepage example exceeds the Playground share limit.');
 ---
 
 {isHome ? (
-  <section class="hero-card" aria-labelledby="_top">
-    <div class="hero-grid">
-      <div class="hero-copy">
-        <a class="hero-badge" href={`${base}compatibility/`}>
-          {text.badgeItems.map((item, idx) => (
-            <>
-              {idx > 0 && <span class="badge-sep" aria-hidden="true">·</span>}
-              <span>{item}</span>
-            </>
-          ))}
-        </a>
-
-        <h1 class="home-title" id="_top" data-page-title>
-          <span>{text.first}</span>
-          <span class="title-accent">{text.second}</span>
-        </h1>
-
-        <p class="hero-description">{text.description}</p>
-
-        <div class="hero-actions">
-          <a class="btn-primary" href={`${base}getting-started/`}>
-            <span>{text.start}</span>
-            <Icon name="right-arrow" size="0.95rem" />
-          </a>
-          <a class="btn-secondary" href="#roadmap">
-            <span>{text.roadmap}</span>
-          </a>
-          <a class="btn-amber" href={`${base}playground/`}>
-            <span>{text.playground}</span>
-            <Icon name="right-arrow" size="0.88rem" />
-          </a>
-        </div>
-
-        <button
-          type="button"
-          class="install-chip"
-          data-copy-text='gpui-rsx = "0.15.0"'
-          data-copied-label={text.copied}
-          aria-label={text.copyLabel}
-        >
-          <span class="chip-tag" aria-hidden="true">Cargo.toml</span>
-          <code>gpui-rsx = "0.15.0"</code>
-          <span class="chip-status" aria-live="polite">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-            </svg>
-          </span>
-        </button>
+  <section class="home-intro" aria-labelledby="_top">
+    <div class="intro-line">
+      <h1 id="_top" translate="no">{siteTitle}</h1>
+      <p>{zh ? '用 RSX 标签和 Rust 表达式编写原生 GPUI 桌面界面。' : 'Build native GPUI desktop views with RSX tags and Rust expressions.'}</p>
+      <div class="actions">
+        <a class="start" href={`${base}getting-started/`}><Icon name="open-book" size="1.125rem" />{zh ? '快速开始' : 'Get started'}</a>
+        <a href={`${base}playground/#${sample}`} data-playground-example><Icon name="pencil" size="1rem" />{zh ? '在线体验' : 'Playground'}</a>
       </div>
-
-      <figure class="code-showcase" data-active-tab="rsx">
-        <div class="code-toolbar">
-          <div class="code-tabs" role="tablist" aria-label="RSX compilation preview">
-            <button type="button" role="tab" aria-selected="true" data-tab="rsx" class="code-tab is-active">
-              {text.tabRsx}
-            </button>
-            <button type="button" role="tab" aria-selected="false" data-tab="expanded" class="code-tab">
-              {text.tabExpanded}
-            </button>
-          </div>
-          <span class="code-file" data-file-label>src/view.rs</span>
-        </div>
-
-        <div class="code-panel" data-panel="rsx">
-          <Code code={rsxCode} lang="rust" />
-        </div>
-        <div class="code-panel" data-panel="expanded" hidden>
-          <Code code={expandedCode} lang="rust" />
-        </div>
-
-        <figcaption>
-          <span class="code-note" data-note-rsx={text.codeNoteRsx} data-note-expanded={text.codeNoteExpanded}>
-            {text.codeNoteRsx}
-          </span>
-          <span class="code-links">
-            <a
-              class="code-try-link"
-              href={`${base}playground/`}
-              data-playground-hash={heroPlaygroundHash}
-            >
-              <span>{text.tryLive}</span>
-            </a>
-            <a href={`${base}usage/syntax/`}>
-              <span>{text.syntax}</span>
-              <Icon name="right-arrow" size="0.82rem" />
-            </a>
-          </span>
-        </figcaption>
-      </figure>
     </div>
-
-    <div class="hero-metrics">
-      <a class="metric-tile" href={`${base}compatibility/`}>
-        <span class="metric-label">{text.stat1Label}</span>
-        <strong class="metric-value metric-emerald tabular-nums">{text.stat1Value}</strong>
-        <span class="metric-sub">{text.stat1Sub}</span>
-      </a>
-      <a class="metric-tile" href={`${base}getting-started/`}>
-        <span class="metric-label">{text.stat2Label}</span>
-        <strong class="metric-value metric-sky tabular-nums">{text.stat2Value}</strong>
-        <span class="metric-sub">{text.stat2Sub}</span>
-      </a>
-      <a class="metric-tile" href={`${base}guides/performance/`}>
-        <span class="metric-label">{text.stat3Label}</span>
-        <strong class="metric-value metric-teal tabular-nums">{text.stat3Value}</strong>
-        <span class="metric-sub">{text.stat3Sub}</span>
-      </a>
+    <div class="workbench" data-pagefind-ignore>
+      <div class="editor">
+        <Tabs>
+          <TabItem label="RSX" icon="code-branch">
+            <Code lang="rust" code={`rsx! {\n  ${source.replaceAll('\n', '\n  ')}\n}`} frame="none" wrap />
+          </TabItem>
+          <TabItem label={zh ? '等价 Rust' : 'Rust'} icon="seti:rust">
+            <Code lang="rust" code={builder} frame="none" wrap />
+          </TabItem>
+          <TabItem label={zh ? '安装' : 'Install'} icon="download">
+            <div class="install">
+              <h2>Cargo.toml &nbsp; [dependencies]</h2>
+              <Code lang="toml" code={dependencies} frame="none" wrap />
+              <h2>{zh ? '可选：安装 CLI' : 'Optional CLI'}</h2>
+              <Code lang="bash" code={cli} frame="none" wrap />
+              <a href={`${base}compatibility/`}>{zh ? '核对版本兼容性' : 'Check compatibility'}</a>
+            </div>
+          </TabItem>
+        </Tabs>
+      </div>
+      <section class="inspector" aria-labelledby="preview-title">
+        <header>
+          <h2 id="preview-title"><Icon name="window" size="1.125rem" />{zh ? '布局示意' : 'Layout preview'}</h2>
+          <label><input type="checkbox" checked />{zh ? '标注间距' : 'Show spacing'}</label>
+        </header>
+        <div class="canvas">
+          <div class="layout">
+            <strong>{title}</strong>
+            <span>{subtitle}</span>
+            <div class="measure pad" aria-hidden="true">p-16</div>
+            <div class="measure gap" aria-hidden="true">gap-8</div>
+          </div>
+        </div>
+      </section>
     </div>
   </section>
-) : (
-  <DefaultHero />
-)}
-
-<script>
-  const showcase = document.querySelector<HTMLElement>('.code-showcase');
-  if (showcase) {
-    const tabs = showcase.querySelectorAll<HTMLButtonElement>('[data-tab]');
-    const panels = showcase.querySelectorAll<HTMLElement>('[data-panel]');
-    const note = showcase.querySelector<HTMLElement>('.code-note');
-    const fileLabel = showcase.querySelector<HTMLElement>('[data-file-label]');
-
-    tabs.forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const target = tab.dataset.tab ?? 'rsx';
-        showcase.dataset.activeTab = target;
-        tabs.forEach((btn) => {
-          const active = btn.dataset.tab === target;
-          btn.classList.toggle('is-active', active);
-          btn.setAttribute('aria-selected', String(active));
-        });
-        panels.forEach((panel) => {
-          panel.hidden = panel.dataset.panel !== target;
-        });
-        if (note) {
-          note.textContent =
-            target === 'expanded'
-              ? (note.dataset.noteExpanded ?? '')
-              : (note.dataset.noteRsx ?? '');
-        }
-        if (fileLabel) {
-          fileLabel.textContent = target === 'expanded' ? 'expanded.rs' : 'src/view.rs';
-        }
-      });
-    });
-  }
-
-  const copyBtn = document.querySelector<HTMLButtonElement>('.install-chip');
-  if (copyBtn) {
-    const status = copyBtn.querySelector<HTMLElement>('.chip-status');
-    const originalHtml = status?.innerHTML ?? '';
-    copyBtn.addEventListener('click', async () => {
-      const value = copyBtn.dataset.copyText ?? '';
-      try {
-        await navigator.clipboard.writeText(value);
-        copyBtn.classList.add('is-copied');
-        if (status) status.textContent = copyBtn.dataset.copiedLabel ?? 'Copied';
-        setTimeout(() => {
-          copyBtn.classList.remove('is-copied');
-          if (status) status.innerHTML = originalHtml;
-        }, 1600);
-      } catch {
-        // Fallback when clipboard permission is unavailable.
-      }
-    });
-  }
-
-  document.querySelectorAll<HTMLAnchorElement>('[data-playground-hash]').forEach((link) => {
-    const hash = link.dataset.playgroundHash;
-    if (hash) {
-      link.href = `${link.getAttribute('href') ?? ''}#${hash}`;
-    }
-  });
-</script>
+) : <DefaultHero />}
 
 <style>
-  .hero-card {
-    margin-top: 1.5rem;
-    padding: clamp(1.5rem, 3.2vw, 2.5rem);
-    border: 1px solid var(--rsx-border);
-    border-radius: 1.5rem;
-    background: var(--rsx-surface);
-    box-shadow: var(--rsx-shadow-sm);
-  }
-
-  .hero-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-    gap: clamp(1.75rem, 3.5vw, 3rem);
-    align-items: center;
-  }
-
-  .hero-copy {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1.15rem;
-  }
-
-  .hero-badge {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.3rem 0.8rem;
-    border: 1px solid rgba(16, 185, 129, 0.3);
-    border-radius: 999px;
-    background: rgba(16, 185, 129, 0.1);
-    color: var(--sl-color-text-accent);
-    font-size: 0.76rem;
-    font-weight: 600;
-    text-decoration: none;
-    transition: border-color 140ms ease, background-color 140ms ease;
-  }
-
-  .hero-badge:hover {
-    border-color: rgba(16, 185, 129, 0.55);
-    background: rgba(16, 185, 129, 0.15);
-  }
-
-  .badge-sep {
-    opacity: 0.45;
-  }
-
-  .home-title {
+  .intro-line { text-align: center; padding-block: 3.25rem 2.5rem; }
+  .actions, .actions a, header, h2, label { display: flex; align-items: center; gap: 0.5rem; }
+  .home-intro h1#_top { font-size: 3.25rem; font-weight: 780; margin: 0; }
+  .intro-line p { color: var(--sl-color-gray-2); font-size: 1.125rem; line-height: 1.65; margin-top: 0.75rem; text-wrap: balance; }
+  .actions { flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 1.375rem; }
+  .actions a { text-decoration: none; font-size: 0.9rem; font-weight: 600; min-height: 2.75rem; border-radius: 6px; padding: 0.5rem 1rem; border: 1px solid var(--rsx-border-strong); color: var(--sl-color-white); }
+  .actions a:hover { background: var(--sl-color-accent-low); }
+  .actions .start { background: var(--rsx-action); color: var(--rsx-action-text); border-color: transparent; }
+  .actions .start:hover { background: var(--rsx-action-hover); }
+  .workbench { display: grid; grid-template-columns: 53% minmax(0, 1fr); border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--rsx-border), var(--rsx-shadow-sm); }
+  .editor { background: #20242a; min-height: 17.25rem; color: #e1e4e8; }
+  .editor :global(.tablist-wrapper) { background: #181c21; padding-inline: 0.375rem; }
+  .editor :global([role='tablist']) { border: 0; }
+  .editor :global([role='tab']) { display: flex; align-items: center; gap: 0.5rem; color: #b9c3ce; height: 3rem; padding: 0 1rem; font-size: 0.875rem; border: none; }
+  .editor :global([role='tab']:hover) { color: white; }
+  .editor :global([aria-selected='true']) { background: #20242a; color: #95edd2; box-shadow: inset 0 2px #61c6ab; }
+  .editor :global([role='tab']:focus-visible) { outline: 2px solid #95edd2; outline-offset: -3px; }
+  .editor :global([role='tabpanel']) { margin: 0; }
+  .editor :global(.expressive-code) {
     margin: 0;
-    color: var(--sl-color-white);
-    font-size: clamp(2rem, 3.6vw, 3rem);
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    line-height: 1.16;
+    --ec-brdWd: 0px;
+    --ec-brdRad: 0px;
+    --ec-frm-edBg: #20242a;
+    --ec-codeFg: #e1e4e8;
+    --ec-codePadInl: 1.5rem;
+    --ec-codePadBlk: 1.25rem;
+    --ec-codeLineHt: 1.65;
+    --ec-frm-inlBtnFg: white;
+    --ec-frm-inlBtnBg: #30373e;
+    --ec-frm-inlBtnBrd: #aab8c6;
   }
-
-  .home-title span {
-    display: block;
+  .editor :global(.expressive-code pre span[style]) { color: var(--0); }
+  .install { padding: 0.875rem 0; }
+  .install :global(.expressive-code) { --ec-codePadBlk: 0.375rem; }
+  .install h2, .install a { margin-inline: 1.5rem; color: #c1cbd4; font-size: 0.8125rem; }
+  .install a { color: #95edd2; text-underline-offset: 3px; }
+  .inspector { display: grid; grid-template-rows: auto 1fr; background: var(--rsx-surface-raised); }
+  header { justify-content: space-between; min-height: 3rem; padding-inline: 1.25rem; background: var(--rsx-surface); border-bottom: 1px solid var(--rsx-border); }
+  h2 { font-size: 0.875rem; font-weight: 600; }
+  label { font-size: 0.8125rem; color: var(--sl-color-gray-2); min-height: 2.75rem; cursor: pointer; }
+  input { width: 1rem; height: 1rem; accent-color: var(--sl-color-accent); margin: 0; }
+  .canvas { display: grid; place-items: center; min-height: 12rem; background-image: radial-gradient(var(--rsx-border-strong) 0.8px, transparent 1px); background-size: 16px 16px; }
+  .layout { display: flex; flex-direction: column; position: relative; gap: 8px; padding: 16px; width: min(58%, 17rem); background: var(--rsx-surface); box-shadow: 0 2px 6px #0001, 0 8px 24px #16372c10; line-height: 1.5; }
+  .layout strong { font-size: 20px; color: var(--sl-color-white); }
+  .layout span { font-size: 16px; color: var(--sl-color-gray-2); }
+  .measure { display: none; position: absolute; font: 600 12px/1.5 var(--sl-font-mono); white-space: nowrap; color: var(--sl-color-text-accent); }
+  .inspector:has(:checked) .layout { outline: 1px solid #16886f; background: color-mix(in srgb, #1fc59e 16%, var(--rsx-surface)); }
+  .inspector:has(:checked) .layout :is(strong,span) { background: var(--rsx-surface); outline: 1px dashed #4fa88e; outline-offset: -1px; }
+  .inspector:has(:checked) .layout::before { content: ''; position: absolute; left: 16px; right: 16px; top: 46px; height: 8px; background: color-mix(in srgb, #ae74e0 34%, var(--rsx-surface)); }
+  .inspector:has(:checked) .measure { display: block; }
+  .pad { top: -32px; left: 16px; }
+  .pad::after { content: ''; position: absolute; height: 22px; width: 1px; left: 50%; top: 100%; background: currentColor; }
+  .gap { left: calc(100% + 14px); top: 41px; color: var(--rsx-code-text); }
+  .gap::before { content: ''; position: absolute; width: 40px; right: 110%; top: 50%; height: 1px; background: currentColor; }
+  @media (max-width: 48rem) {
+    .workbench { grid-template-columns: minmax(0, 1fr); }
+    .home-intro h1#_top { font-size: 2.375rem; }
+    .intro-line { padding-block: 1.75rem 1.5rem; }
+    .intro-line p { font-size: 1rem; margin-top: 0.5rem; }
+    .actions { margin-top: 1rem; }
+    .actions a { padding-inline: 0.75rem; }
+    .canvas { min-height: 10rem; padding-top: 0.875rem; }
+    .editor { min-height: 0; }
+    .editor :global([role='tab']) { padding-inline: 0.75rem; }
+    .editor :global(.expressive-code) { --ec-codeFontSize: 0.8rem; --ec-codePadInl: 0.875rem; --ec-codePadBlk: 0.875rem; }
+    .install h2, .install a { margin-inline: 0.875rem; }
+    .install :global(.expressive-code) { --ec-codePadBlk: 0.5rem; }
   }
-
-  .title-accent {
-    color: var(--sl-color-text-accent);
-  }
-
-  .hero-description {
-    margin: 0;
-    max-width: 52ch;
-    color: var(--sl-color-gray-2);
-    font-size: 1rem;
-    line-height: 1.75;
-  }
-
-  .hero-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.65rem;
-    margin-top: 0.2rem;
-  }
-
-  .btn-primary,
-  .btn-secondary,
-  .btn-amber {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.65rem 1.15rem;
-    border-radius: 0.75rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-    text-decoration: none;
-    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
-  }
-
-  .btn-primary {
-    background: var(--rsx-action);
-    color: var(--rsx-action-text);
-    box-shadow: var(--rsx-shadow-sm);
-  }
-
-  .btn-primary:hover {
-    background: var(--rsx-action-hover);
-  }
-
-  .btn-secondary {
-    border: 1px solid var(--rsx-border-strong);
-    background: var(--rsx-surface-raised);
-    color: var(--sl-color-white);
-  }
-
-  .btn-secondary:hover {
-    border-color: rgba(16, 185, 129, 0.5);
-  }
-
-  .btn-amber {
-    border: 1px solid var(--rsx-amber-border);
-    background: var(--rsx-amber-bg);
-    color: var(--rsx-amber);
-  }
-
-  .btn-amber:hover {
-    border-color: rgba(245, 158, 11, 0.55);
-  }
-
-  .install-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.65rem;
-    padding: 0.42rem 0.78rem;
-    border: 1px solid var(--rsx-border);
-    border-radius: 0.65rem;
-    background: var(--rsx-surface-raised);
-    color: var(--sl-color-gray-1);
-    font: 500 0.8rem/1.4 var(--sl-font-mono);
-    cursor: pointer;
-    transition: border-color 140ms ease, background-color 140ms ease;
-  }
-
-  .install-chip:hover {
-    border-color: rgba(16, 185, 129, 0.45);
-  }
-
-  .install-chip.is-copied {
-    border-color: rgba(16, 185, 129, 0.6);
-  }
-
-  .chip-tag {
-    color: var(--sl-color-gray-3);
-    font-size: 0.7rem;
-    font-weight: 600;
-    padding-right: 0.55rem;
-    border-right: 1px solid var(--rsx-border-strong);
-  }
-
-  .install-chip code {
-    background: transparent;
-    padding: 0;
-    color: var(--sl-color-white);
-    font-size: 0.78rem;
-  }
-
-  .chip-status {
-    display: inline-flex;
-    align-items: center;
-    color: var(--sl-color-text-accent);
-    font-family: var(--sl-font);
-    font-size: 0.72rem;
-    font-weight: 600;
-  }
-
-  /* Unified single-frame code showcase */
-  .code-showcase {
-    margin: 0;
-    min-width: 0;
-    border: 1px solid var(--rsx-border);
-    border-radius: 0.9rem;
-    background: var(--rsx-surface-raised);
-    overflow: hidden;
-  }
-
-  .code-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.55rem 0.85rem;
-    border-bottom: 1px solid var(--rsx-border);
-    background: var(--rsx-surface-raised);
-  }
-
-  .code-tabs {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.2rem;
-    padding: 0.18rem;
-    border-radius: 0.55rem;
-    background: var(--sl-color-bg);
-    border: 1px solid var(--rsx-border);
-  }
-
-  .code-tab {
-    padding: 0.26rem 0.65rem;
-    border: 0;
-    border-radius: 0.4rem;
-    background: transparent;
-    color: var(--sl-color-gray-2);
-    font: 600 0.75rem/1.35 var(--sl-font);
-    cursor: pointer;
-    transition: background-color 130ms ease, color 130ms ease;
-  }
-
-  .code-tab:hover {
-    color: var(--sl-color-white);
-  }
-
-  .code-tab.is-active {
-    background: rgba(16, 185, 129, 0.16);
-    color: var(--sl-color-text-accent);
-  }
-
-  .code-file {
-    color: var(--sl-color-gray-3);
-    font: 500 0.74rem/1.4 var(--sl-font-mono);
-  }
-
-  .code-panel {
-    min-width: 0;
-  }
-
-  .code-panel[hidden] {
-    display: none;
-  }
-
-  /* Strip nested expressive-code outer frame so there are zero double borders */
-  .code-showcase :global(.expressive-code) {
-    margin: 0 !important;
-  }
-
-  .code-showcase :global(.expressive-code .frame) {
-    border: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-  }
-
-  .code-showcase :global(.expressive-code pre) {
-    border: 0 !important;
-    border-radius: 0 !important;
-  }
-
-  .code-showcase figcaption {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.55rem 0.85rem;
-    padding: 0.65rem 0.9rem;
-    border-top: 1px solid var(--rsx-border);
-    background: var(--rsx-surface-raised);
-    color: var(--sl-color-gray-2);
-    font-size: 0.78rem;
-  }
-
-  .code-links {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.85rem;
-    flex-shrink: 0;
-  }
-
-  .code-showcase figcaption a {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    color: var(--sl-color-text-accent);
-    font-weight: 600;
-    text-decoration: none;
-    white-space: nowrap;
-  }
-
-  .code-showcase figcaption a.code-try-link {
-    color: var(--rsx-amber);
-  }
-
-  .code-showcase figcaption a:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
-  /* Bottom 3-column metrics strip */
-  .hero-metrics {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.85rem;
-    margin-top: 2rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--rsx-border);
-  }
-
-  .metric-tile {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.95rem 1.1rem;
-    border: 1px solid var(--rsx-border);
-    border-radius: 0.85rem;
-    background: var(--sl-color-bg);
-    text-decoration: none;
-    transition: border-color 140ms ease;
-  }
-
-  .metric-tile:hover {
-    border-color: rgba(16, 185, 129, 0.45);
-  }
-
-  .metric-label {
-    color: var(--sl-color-gray-3);
-    font-size: 0.74rem;
-    font-weight: 500;
-  }
-
-  .metric-value {
-    font-family: var(--sl-font-mono);
-    font-size: 1.25rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-
-  .metric-emerald {
-    color: var(--sl-color-text-accent);
-  }
-
-  .metric-sky {
-    color: var(--rsx-sky);
-  }
-
-  .metric-teal {
-    color: var(--rsx-teal);
-  }
-
-  .metric-sub {
-    color: var(--sl-color-gray-2);
-    font-size: 0.76rem;
-  }
-
-  @media (max-width: 64rem) {
-    .hero-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (max-width: 46rem) {
-    .hero-metrics {
-      grid-template-columns: 1fr;
-    }
+  @media (max-width: 23rem) {
+    .actions a { font-size: 0.825rem; padding-inline: 0.625rem; }
+    .editor :global([role='tab']) { padding-inline: 0.5rem; }
+    .layout { width: 56%; }
+    .gap { left: calc(100% + 10px); }
   }
 </style>

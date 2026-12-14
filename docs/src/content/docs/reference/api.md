@@ -23,9 +23,9 @@ use gpui_rsx::{
 | `rsx_fragment!` | Always returns `Vec<gpui::AnyElement>` for heterogeneous root elements. |
 | `rsx_expand!` | Returns a string preview of generated GPUI builder code (debug only; no type checking). |
 | `rsx_runtime!` | Emits shared dynamic class helpers at the crate root; pair with `[options] dynamic-runtime = "rsx_runtime"` ([Performance](/gpui-rsx/guides/performance/)). |
-| `rsx_listener!` | Wraps `cx.listener(...)`; the `notify` variant calls `cx.notify()` automatically after normal return ([Event listeners](/gpui-rsx/usage/syntax/#event-listeners)). |
-| `rsx_update!` | Executes a synchronous `FnOnce` update, calls `cx.notify()` on normal return, and returns the closure's value ([Explicit state updates](/gpui-rsx/usage/syntax/#explicit-state-updates)). |
-| `#[component]` | Generates a typed props builder for a named-field struct or synchronous function ([Components](/gpui-rsx/usage/syntax/#components)). |
+| `rsx_listener!` | Wraps `cx.listener(...)`; the `notify` variant calls `cx.notify()` automatically after normal return ([Event listeners](/gpui-rsx/usage/events/#event-listeners)). |
+| `rsx_update!` | Executes a synchronous `FnOnce` update, calls `cx.notify()` on normal return, and returns the closure's value ([Explicit state updates](/gpui-rsx/usage/events/#explicit-state-updates)). |
+| `#[component]` | Generates a typed props builder for a named-field struct or synchronous function ([Components](/gpui-rsx/usage/components/)). |
 
 > Generated GPUI paths default to `::gpui`. Override via `[options] gpui-path` in `rsx.toml` when using a renamed dependency ([Compatibility](/gpui-rsx/compatibility/#existing-dependency-aliases)).
 
