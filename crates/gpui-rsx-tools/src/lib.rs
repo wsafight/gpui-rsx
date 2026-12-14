@@ -342,7 +342,7 @@ fn analyze_parsed_body(
         }
     });
     let expansion = gpui_rsx_core::generate_body_with_diagnostics(body, mode);
-    diagnostics::semantic_errors(expansion.diagnostics, source, &mut analysis.diagnostics);
+    diagnostics::semantic_diagnostics(expansion.diagnostics, source, &mut analysis.diagnostics);
     (analysis, (expansion.tokens, expansion.uses_inline_runtime))
 }
 

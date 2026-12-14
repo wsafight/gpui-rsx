@@ -482,6 +482,54 @@ fn stdin_is_a_filter_for_lint_fmt_and_migrate() {
 }
 
 #[test]
+fn literal_loop_key_warnings_respect_deny_warnings() {
+    let source =
+        r#"fn f(){rsx!{<div>{for item in items {<div key="same" onClick={handler}/>}}</div>};}"#;
+    for deny in [false, true] {
+        let mut arguments = vec!["lint", "-", "--strict", "--json"];
+        if deny {
+            arguments.push("--deny-warnings");
+        }
+        let (status, output, stderr) = run(&arguments, source);
+        assert_eq!(status, Some(i32::from(deny)), "{stderr} {output}");
+        let report: Value = serde_json::from_str(&output).unwrap();
+        let diagnostic = &report["diagnostics"][0]["diagnostic"];
+        assert_eq!(report["ok"], !deny);
+        assert_eq!(diagnostic["severity"], "warning");
+        assert_eq!(diagnostic["code"], "rsx/constant-loop-key");
+    }
+}
+
+#[test]
+fn lint_reports_native_constructor_arguments_and_invalid_state_styles() {
+    for (tag, message) in [
+        (
+            r#"<div("x")/>"#,
+            "does not accept parenthesized constructor arguments",
+        ),
+        (r#"<div hoverClass="hover:bg-red-500"/>"#, "StyleRefinement"),
+        (r#"<div focusClass="group/row"/>"#, "StyleRefinement"),
+    ] {
+        let source = format!("fn view(){{rsx!{{{tag}}};}}");
+        let (status, output, stderr) = run(&["lint", "-", "--strict", "--json"], &source);
+        assert_eq!(status, Some(1), "{stderr} {output}");
+        let report: Value = serde_json::from_str(&output).unwrap();
+        let diagnostic = &report["diagnostics"][0]["diagnostic"];
+        assert_eq!(diagnostic["severity"], "error");
+        assert!(
+            diagnostic["message"].as_str().unwrap().contains(message),
+            "{report}"
+        );
+        if tag.starts_with("<div(") {
+            assert_eq!(
+                diagnostic["code"],
+                "rsx/unsupported-native-constructor-args"
+            );
+        }
+    }
+}
+
+#[test]
 fn lint_columns_count_characters_not_bytes() {
     // `名` is three bytes but one column; the diagnostic starts on the class token.
     let source = "fn f(){let 名 = 1; rsx!{<div class=\"flex-colum\"/>};}\n";

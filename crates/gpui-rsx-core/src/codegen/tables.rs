@@ -163,6 +163,12 @@ pub fn is_stateful_class(class: &str) -> bool {
     gpui_no_arg_class_method(class).is_some_and(|m| m.traits & T_STATEFUL != 0)
 }
 
+pub(crate) fn is_element_only_class(class: &str) -> bool {
+    is_stateful_class(class)
+        || matches!(class, "debug-outline" | "group")
+        || class.starts_with("group/")
+}
+
 /// 查找间距/尺寸 class 前缀（下划线形式，如 `"gap_x_"`）对应的 GPUI 方法名。
 pub fn lookup_spacing_method(prefix: &str) -> Option<&'static str> {
     let method = prefix.strip_suffix('_')?;

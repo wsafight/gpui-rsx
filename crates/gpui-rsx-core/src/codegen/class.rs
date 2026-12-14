@@ -306,10 +306,7 @@ pub fn analyze_class(class: &str, mode: ClassMode) -> ClassAnalysis {
         Ok(variant) => variant,
         Err(message) => return reject(message),
     };
-    if is_stateful_class(rest)
-        || matches!(rest, "debug-outline" | "group")
-        || rest.starts_with("group/")
-    {
+    if is_element_only_class(rest) {
         return ClassAnalysis {
             variant: None,
             outcome: ClassOutcome::Error {

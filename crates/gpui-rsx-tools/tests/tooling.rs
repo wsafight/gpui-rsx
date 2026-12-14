@@ -298,6 +298,26 @@ fn formatting_is_idempotent_and_preserves_comments_and_string_contents() {
 }
 
 #[test]
+fn migration_preserves_negative_lengths_and_variants() {
+    let body = r#"<div class="m-8 -mt-8 hover:-ml-4 -mx-1.5" focusClass="-mb-4"/>"#;
+    let source = format!("rsx!{{{body}}}");
+    let migrated = format::migrate_rust(&source).unwrap();
+    let expected = r#"<div class="m-2 -mt-2 hover:-ml-1 -mx-0.375" focusClass="-mb-1"/>"#;
+    assert_eq!(migrated, format!("rsx!{{{expected}}}"));
+    assert_eq!(
+        expand(body, ClassMode::STRICT).unwrap(),
+        expand(
+            expected,
+            ClassMode::STRICT.with_scale(SpacingScale::Tailwind)
+        )
+        .unwrap()
+    );
+
+    let unchanged = r#"rsx!{<div class="-w-1/2 -mt-[8px] -ml-gutter -mr-2rem -mt-inf"/>}; rsx_tw!{<div class="-mt-8"/>}"#;
+    assert_eq!(format::migrate_rust(unchanged).unwrap(), unchanged);
+}
+
+#[test]
 fn migration_preserves_expanded_spacing_and_skips_tailwind_macros() {
     let source = r#"fn f(){rsx!{<div class="gap-16 hover:p-8 w-[280px] h-1/2"/>};rsx_tw!{<div class="gap-16"/>};}"#;
     let migrated = format::migrate_rust(source).unwrap();

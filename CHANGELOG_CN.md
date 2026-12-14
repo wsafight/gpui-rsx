@@ -9,6 +9,24 @@
 
 ## [未发布]
 
+## [0.14.1] - 2026-12-14
+
+### 修复
+
+- `cargo rsx migrate` 迁移负间距时保持原有像素值，包括 `hover:-ml-4` 等变体。
+- `base={...}` 使用解引用、加法等表达式时，后续方法和 ID 作用于整个表达式的结果。
+- 编辑器补全循环缺失的 `key` 时保留组件构造参数和注释。
+- 原生标签误用构造参数时，工具现在也会报告 `rsx/unsupported-native-constructor-args`，与宏编译错误保持一致。
+- `hoverClass`、`focusClass` 和 `activeClass` 在解析时拒绝嵌套变体和只能用于元素的分组类，避免生成无效的样式调用。
+
+### 新增
+
+- 在循环中用字面量 `key` 生成自动 ID 时，宏和工具会发出警告（`rsx/constant-loop-key`）。请改用每项稳定且唯一的值。显式 `id` 和被忽略的 `key` 不受影响。
+
+### 依赖
+
+- 工作区锁文件更新到 `serde` / `serde_core` / `serde_derive` 1.0.230 和 `pin-project-lite` 0.2.19，避免锁定安装 CLI 时使用已撤回的版本。文档站固定 `css-what` 8.1.0，修复三条依赖安全告警。
+
 ## [0.14.0] - 2026-12-08
 
 ### 破坏性变更
@@ -948,7 +966,8 @@
 
 ---
 
-[未发布]: https://github.com/wsafight/gpui-rsx/compare/v0.14.0...HEAD
+[未发布]: https://github.com/wsafight/gpui-rsx/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/wsafight/gpui-rsx/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/wsafight/gpui-rsx/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/wsafight/gpui-rsx/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/wsafight/gpui-rsx/compare/v0.12.0...v0.12.1

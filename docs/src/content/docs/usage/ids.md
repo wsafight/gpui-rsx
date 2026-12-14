@@ -65,6 +65,7 @@ rsx! {
 ```
 
 - `key` is a macro-only attribute and never generates a `.key(...)` method call.
+- A literal like `key="row"` repeats the same automatic ID on every iteration. The macro and tools warn about this (`rsx/constant-loop-key`). Use `key={row.id}` instead. An explicit `id` takes precedence. The quick fix for a missing key inserts a `todo!` placeholder; replace it before running the view.
 - On non-stateful elements (e.g. `<div key={task.id} class="flex">`), `key` is ignored so the element stays lightweight.
 - Component tags with stateful attribute names still require `key` or `id` in loops because the macro validates loop safety before Rust type resolution.
 

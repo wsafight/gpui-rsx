@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-14
+
+### Fixed
+
+- `cargo rsx migrate` preserves the pixel size of negative spacing, including variants such as `hover:-ml-4`.
+- Chained methods and IDs now apply to the entire `base={...}` expression, including dereferences and binary operations.
+- The missing loop key quick fix preserves component constructor arguments and comments.
+- Native tag constructor arguments now produce `rsx/unsupported-native-constructor-args` in tooling as well as a compile error.
+- `hoverClass`, `focusClass` and `activeClass` reject nested variants and element-only group classes before generating invalid style calls.
+
+### Added
+
+- The macro and tools warn about literal keys reused for automatic IDs inside loops (`rsx/constant-loop-key`). Use a stable per-item key. Explicit IDs and ignored keys are unaffected.
+
+### Dependencies
+
+- The workspace lockfile uses `serde` / `serde_core` / `serde_derive` 1.0.230 and `pin-project-lite` 0.2.19 to avoid yanked releases in locked CLI installs. The docs build pins `css-what` 8.1.0 to address three dependency advisories.
+
 ## [0.14.0] - 2026-12-08
 
 ### Breaking Changes
@@ -1061,7 +1079,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-[Unreleased]: https://github.com/wsafight/gpui-rsx/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/wsafight/gpui-rsx/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/wsafight/gpui-rsx/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/wsafight/gpui-rsx/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/wsafight/gpui-rsx/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/wsafight/gpui-rsx/compare/v0.12.0...v0.12.1

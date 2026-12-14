@@ -36,6 +36,22 @@ fn native_elements_and_path_functions_receive_auto_ids() {
 }
 
 #[test]
+fn base_expressions_are_evaluated_before_chaining_methods() {
+    let widget = Box::new(div());
+    let _: gpui::Div = rsx! { <div base={*widget} flex /> };
+
+    struct Part;
+    impl std::ops::Add for Part {
+        type Output = gpui::Div;
+        fn add(self, _: Self) -> Self::Output {
+            div()
+        }
+    }
+    let combined = rsx! { <div base={Part + Part} id="sum" flex /> };
+    assert_eq!(Element::id(&combined), Some(ElementId::from("sum")));
+}
+
+#[test]
 fn component_event_props_keep_the_builder_type_and_infer_closures() {
     let _ = rsx! { <Card onClick={|_, window, _| { let _ = window; }} onHover={|hovered, _, _| { let _: &bool = hovered; }} /> }.build();
 }

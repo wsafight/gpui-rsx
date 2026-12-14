@@ -2,7 +2,7 @@
 use crate::{Diagnostic, DiagnosticSeverity, byte_offset};
 use gpui_rsx_core::SemanticDiagnostic;
 
-pub(crate) fn semantic_errors(
+pub(crate) fn semantic_diagnostics(
     diagnostics: Vec<SemanticDiagnostic>,
     source: &str,
     out: &mut Vec<Diagnostic>,
@@ -10,7 +10,11 @@ pub(crate) fn semantic_errors(
     out.extend(diagnostics.into_iter().map(|diagnostic| Diagnostic {
         start: byte_offset(source, diagnostic.span, false),
         end: byte_offset(source, diagnostic.span, true),
-        severity: DiagnosticSeverity::Error,
+        severity: if diagnostic.code.severity() == gpui_rsx_core::Severity::Warning {
+            DiagnosticSeverity::Warning
+        } else {
+            DiagnosticSeverity::Error
+        },
         code: Some(diagnostic.code.as_str().to_owned()),
         message: diagnostic.message,
         suggestion: diagnostic.suggestion,
@@ -29,7 +33,7 @@ mod tests {
         let mut expansion = generate_body_with_diagnostics(&body, ClassMode::PERMISSIVE);
         expansion.diagnostics[0].message = "提示文案可以独立修改".into();
         let mut diagnostics = Vec::new();
-        semantic_errors(expansion.diagnostics, source, &mut diagnostics);
+        semantic_diagnostics(expansion.diagnostics, source, &mut diagnostics);
         let diagnostic = &diagnostics[0];
         assert_eq!(diagnostic.code.as_deref(), Some("rsx/missing-loop-key"));
         let mut fixed = source.to_owned();

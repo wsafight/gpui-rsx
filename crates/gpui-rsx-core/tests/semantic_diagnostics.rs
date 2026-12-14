@@ -20,6 +20,34 @@ fn explicit_keys_and_ids_fix_nested_loop_errors() {
 }
 
 #[test]
+fn literal_keys_warn_only_when_used_for_loop_ids() {
+    let source = r#"<div key="outside" onClick={handler}>{for item in items {
+        <div key="ignored"/>
+        <div key="overridden" id={item.id} onClick={handler}/>
+        <div key={item.id} onClick={handler}/>
+        <div key="same" onClick={handler}/>
+        <uniform_list key={(-7)} count={10} render={render_rows}/>
+        <div>{for cell in item.cells {<div key={true} class="active:opacity-50"/>}}</div>
+    }}</div>"#;
+    let body: RsxBody = syn::parse_str(source).unwrap();
+    let expansion = generate_body_with_diagnostics(&body, ClassMode::STRICT);
+    let spans = expansion
+        .diagnostics
+        .iter()
+        .map(|diagnostic| {
+            assert_eq!(diagnostic.code, SemanticDiagnosticCode::ConstantLoopKey);
+            assert_eq!(diagnostic.code.severity(), gpui_rsx_core::Severity::Warning);
+            assert!(diagnostic.suggestion.is_none());
+            &source[diagnostic.span.byte_range()]
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(spans, [r#""same""#, "(-7)", "true"]);
+    let tokens = expansion.tokens.to_string();
+    assert_eq!(tokens.matches("deprecated").count(), 3);
+    assert!(!tokens.contains("compile_error"));
+}
+
+#[test]
 fn sibling_errors_share_codes_spans_and_compile_messages() {
     let source = "<><img/><canvas/>{for row in rows {<button onClick={handler}/><div onClick={handler}/>}}</>";
     let body: RsxBody = syn::parse_str(source).unwrap();
@@ -113,10 +141,27 @@ fn constructor_args_reject_base_conflicts_and_native_tags() {
         "{conflict}"
     );
 
-    for native in [r#"<div("id") />"#, r#"<svg("icon.svg") />"#] {
+    for native in [
+        r#"<div("id") />"#,
+        r#"<svg("icon.svg") />"#,
+        "<img()/>",
+        "<canvas()/>",
+        "<uniform_list()/>",
+    ] {
         let body: RsxBody = syn::parse_str(native).unwrap();
         let expansion = generate_body_with_diagnostics(&body, ClassMode::PERMISSIVE);
+        assert_eq!(expansion.diagnostics.len(), 1);
+        let diagnostic = &expansion.diagnostics[0];
+        assert_eq!(
+            diagnostic.code,
+            SemanticDiagnosticCode::UnsupportedNativeConstructorArgs
+        );
+        assert_eq!(
+            &native[diagnostic.span.byte_range()],
+            &native[1..native.find('(').unwrap()]
+        );
         let tokens = expansion.tokens.to_string();
+        assert_eq!(tokens, diagnostic.to_compile_error().to_string());
         assert!(tokens.contains("compile_error"), "{native}: {tokens}");
         assert!(
             tokens.contains("does not accept parenthesized constructor arguments"),

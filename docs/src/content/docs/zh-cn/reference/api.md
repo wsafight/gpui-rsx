@@ -105,6 +105,8 @@ rsx! {
 
 `whenClass` 仅接受字符串字面量，并拒绝有状态滚动类。
 
+`hoverClass`、`focusClass` 和 `activeClass` 只接受普通样式类。请把 `hover:bg-red-500` 等变体以及 `group`、`group/row` 等元素类写在 `class` 中。
+
 ## Class 支持速览
 
 | 类别 | 示例 |
@@ -132,6 +134,8 @@ rsx! {
 | 滚动类 | `overflow-scroll`、`overflow-x-scroll`、`overflow-y-scroll` |
 
 在 `{for ...}` 循环内，有状态元素必须提供 `id={...}` 或 `key={...}`。`groupHover`、`scrollbarWidth` 以及鼠标离开/压感/捏合监听器**不会**注入有状态 ID。
+
+如果字面量 `key="same"` 会使自动 ID 在循环中重复，工具会提示 `rsx/constant-loop-key`。请改用 `key={item.id}` 等每项稳定且唯一的值。
 
 ## 返回值形态
 

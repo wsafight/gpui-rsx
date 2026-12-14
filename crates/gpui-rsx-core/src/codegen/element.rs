@@ -25,7 +25,7 @@ use super::tables::{
 };
 use crate::SemanticDiagnostic;
 use crate::semantic::{BodyExpansion, CodegenErrors};
-use tag::{TagInputs, extract_child_slot_ident, generate_tag, is_native_tag};
+use tag::{TagInputs, base_receiver, extract_child_slot_ident, generate_tag, is_native_tag};
 
 #[derive(Default)]
 struct AttrAnalysis {
@@ -111,6 +111,12 @@ use std::cell::OnceCell;
 
 type CodegenResult = Result<TokenStream, CodegenErrors>;
 
+#[derive(Default)]
+struct GenerationState {
+    dynamic_used: bool,
+    diagnostics: Vec<SemanticDiagnostic>,
+}
+
 /// 生成 GPUI 代码（入口）
 ///
 /// 将解析后的 RSX AST 转换为 GPUI 的类型安全代码。
@@ -131,10 +137,9 @@ fn generate_body_with_erased_roots(
     mode: ClassMode,
     erase_roots: bool,
 ) -> TokenStream {
-    let mut dynamic_used = false;
-    let code = generate_body_checked(body, mode.clone(), &mut dynamic_used, erase_roots)
-        .unwrap_or_else(|err| err.tokens);
-    if dynamic_used && mode.dynamic_runtime_path().is_none() {
+    let expansion = expand_body(body, mode.clone(), erase_roots);
+    let code = expansion.tokens;
+    if expansion.uses_inline_runtime {
         let helper = super::runtime::get_cached_dynamic_class_helper(mode);
         quote! { { #helper #code } }
     } else {
@@ -151,33 +156,29 @@ pub fn generate_body_without_runtime(body: &RsxBody, mode: ClassMode) -> (TokenS
 }
 
 pub fn generate_body_with_diagnostics(body: &RsxBody, mode: ClassMode) -> BodyExpansion {
+    expand_body(body, mode, false)
+}
+
+fn expand_body(body: &RsxBody, mode: ClassMode, erase_roots: bool) -> BodyExpansion {
     let inline_runtime = mode.dynamic_runtime_path().is_none();
-    let mut dynamic_used = false;
-    let (tokens, diagnostics) = match generate_body_checked(body, mode, &mut dynamic_used, false) {
-        Ok(tokens) => (tokens, Vec::new()),
-        Err(error) => (error.tokens, error.diagnostics),
+    let mut state = GenerationState::default();
+    let tokens = match generate_body_checked(body, mode, &mut state, erase_roots) {
+        Ok(tokens) => tokens,
+        Err(error) => {
+            state.diagnostics.extend(error.diagnostics);
+            error.tokens
+        }
     };
     BodyExpansion {
         tokens,
-        uses_inline_runtime: dynamic_used && inline_runtime,
-        diagnostics,
+        uses_inline_runtime: state.dynamic_used && inline_runtime,
+        diagnostics: state.diagnostics,
     }
 }
 
 pub fn generate_fragment_without_runtime(body: &RsxBody, mode: ClassMode) -> (TokenStream, bool) {
-    generate_body_without_runtime_with_erased_roots(body, mode, true)
-}
-
-fn generate_body_without_runtime_with_erased_roots(
-    body: &RsxBody,
-    mode: ClassMode,
-    erase_roots: bool,
-) -> (TokenStream, bool) {
-    let inline_runtime = mode.dynamic_runtime_path().is_none();
-    let mut dynamic_used = false;
-    let code = generate_body_checked(body, mode, &mut dynamic_used, erase_roots)
-        .unwrap_or_else(|err| err.tokens);
-    (code, dynamic_used && inline_runtime)
+    let expansion = expand_body(body, mode, true);
+    (expansion.tokens, expansion.uses_inline_runtime)
 }
 
 pub fn generate_body_expansion_preview(body: &RsxBody, mode: ClassMode) -> String {
@@ -187,13 +188,13 @@ pub fn generate_body_expansion_preview(body: &RsxBody, mode: ClassMode) -> Strin
 fn generate_body_checked(
     body: &RsxBody,
     mode: ClassMode,
-    dynamic_used: &mut bool,
+    state: &mut GenerationState,
     erase_roots: bool,
 ) -> CodegenResult {
     let gpui = OnceCell::new();
     match body {
         RsxBody::Single(element) => {
-            let expr = generate_element_checked(element, false, mode.clone(), dynamic_used, &gpui)?;
+            let expr = generate_element_checked(element, false, mode.clone(), state, &gpui)?;
             if erase_roots {
                 let gpui = gpui.get_or_init(|| mode.gpui_path());
                 Ok(collect_any_elements(
@@ -206,7 +207,7 @@ fn generate_body_checked(
         }
         RsxBody::Fragment(children) => {
             let child_exprs =
-                generate_flattened_nodes(children, false, mode.clone(), dynamic_used, &gpui)?;
+                generate_flattened_nodes(children, false, mode.clone(), state, &gpui)?;
             if erase_roots || child_exprs.iter().any(|(_, yields_many)| *yields_many) {
                 let gpui = gpui.get_or_init(|| mode.gpui_path());
                 // A loop or spread contributes many elements, so erase types and collect.
@@ -229,12 +230,12 @@ fn generate_node_checked(
     node: &RsxNode,
     require_loop_key: bool,
     mode: ClassMode,
-    dynamic_used: &mut bool,
+    state: &mut GenerationState,
     gpui: &OnceCell<syn::Path>,
 ) -> CodegenResult {
     match node {
         RsxNode::Element(elem) => {
-            generate_element_checked(elem, require_loop_key, mode, dynamic_used, gpui)
+            generate_element_checked(elem, require_loop_key, mode, state, gpui)
         }
         // Every caller iterates `flattened_nodes`, which never yields a fragment group.
         RsxNode::Fragment(_) => unreachable!("nested fragment was not flattened"),
@@ -245,7 +246,7 @@ fn generate_node_checked(
             binding,
             iter,
             body,
-        } => generate_for_loop_checked(binding, iter, body, mode, dynamic_used, gpui),
+        } => generate_for_loop_checked(binding, iter, body, mode, state, gpui),
     }
 }
 
@@ -265,10 +266,10 @@ fn generate_for_loop_checked(
     iter: &syn::Expr,
     body: &[RsxNode],
     mode: ClassMode,
-    dynamic_used: &mut bool,
+    state: &mut GenerationState,
     gpui: &OnceCell<syn::Path>,
 ) -> CodegenResult {
-    let body_exprs = generate_flattened_nodes(body, true, mode.clone(), dynamic_used, gpui)?;
+    let body_exprs = generate_flattened_nodes(body, true, mode.clone(), state, gpui)?;
     if body_exprs.is_empty() {
         let gpui = gpui.get_or_init(|| mode.gpui_path());
         Ok(quote! {
@@ -305,14 +306,14 @@ fn generate_flattened_nodes(
     nodes: &[RsxNode],
     require_loop_key: bool,
     mode: ClassMode,
-    dynamic_used: &mut bool,
+    state: &mut GenerationState,
     gpui: &OnceCell<syn::Path>,
 ) -> Result<Vec<(TokenStream, bool)>, CodegenErrors> {
     let mut expressions = Vec::new();
     let mut errors = TokenStream::new();
     let mut diagnostics = Vec::new();
     for node in flattened_nodes(nodes) {
-        match generate_node_checked(node, require_loop_key, mode.clone(), dynamic_used, gpui) {
+        match generate_node_checked(node, require_loop_key, mode.clone(), state, gpui) {
             Ok(expression) => expressions.push((
                 expression,
                 matches!(node, RsxNode::For { .. } | RsxNode::Spread(_)),
@@ -394,10 +395,10 @@ fn generate_element_checked(
     element: &RsxElement,
     require_loop_key: bool,
     mode: ClassMode,
-    dynamic_used: &mut bool,
+    state: &mut GenerationState,
     gpui: &OnceCell<syn::Path>,
 ) -> CodegenResult {
-    generate_element_inner(element, false, require_loop_key, mode, dynamic_used, gpui)
+    generate_element_inner(element, false, require_loop_key, mode, state, gpui)
 }
 
 fn generate_element_inner(
@@ -405,7 +406,7 @@ fn generate_element_inner(
     skip_slot_attr: bool,
     require_loop_key: bool,
     mode: ClassMode,
-    dynamic_used: &mut bool,
+    state: &mut GenerationState,
     gpui: &OnceCell<syn::Path>,
 ) -> CodegenResult {
     // 缓存标签名字符串，避免多次 to_string() 堆分配
@@ -489,28 +490,28 @@ fn generate_element_inner(
                     analysis.hints(unknown_class_handler),
                     &mut methods,
                     mode.clone(),
-                    dynamic_used,
+                    &mut state.dynamic_used,
                 );
             }
         }
     }
 
     if require_loop_key && needs_id && user_id.is_none() && user_key.is_none() {
-        return Err(SemanticDiagnostic::missing_loop_key(&element.name.path, &tag_str).into());
+        return Err(SemanticDiagnostic::missing_loop_key(element, &tag_str).into());
     }
 
-    let list_id_tokens = if is_uniform_list && base_expr.is_none() {
-        Some(if let Some(id_value) = user_id {
-            quote! { #id_value }
-        } else if let Some(key_expr) = user_key {
-            let gpui = gpui.get_or_init(|| mode.gpui_path());
-            make_keyed_auto_id(&element.name, key_expr, gpui)
-        } else {
-            make_auto_id(&element.name)
-        })
-    } else {
-        None
+    let mut automatic_id = || match user_key {
+        Some(key) => make_keyed_auto_id(
+            &element.name,
+            key,
+            gpui.get_or_init(|| mode.gpui_path()),
+            require_loop_key.then_some(&mut state.diagnostics),
+        ),
+        None => make_auto_id(&element.name),
     };
+    let list_constructor = is_uniform_list && base_expr.is_none();
+    let list_id =
+        list_constructor.then(|| user_id.map_or_else(&mut automatic_id, ToTokens::to_token_stream));
 
     let native_tag = is_native_tag(&element.name, &tag_str);
 
@@ -520,7 +521,7 @@ fn generate_element_inner(
     //  3. 需要 id，无 key       → 纯源码位置的自动 ID
     //  4. 不需要 id            → 不注入（key 在此情况下静默忽略）
     let tag = if let Some(base) = base_expr {
-        quote! { #base }
+        base_receiver(base)
     } else {
         generate_tag(
             &tag_str,
@@ -530,26 +531,22 @@ fn generate_element_inner(
                 img_source,
                 canvas_prepaint,
                 canvas_paint,
-                list_id: list_id_tokens,
+                list_id,
                 list_count,
                 list_render,
             },
         )?
     };
-    let base = if is_uniform_list && base_expr.is_none() {
+    let base = if list_constructor {
         tag
     } else if let Some(id_value) = user_id {
         quote! { #tag.id(#id_value) }
     } else if needs_id {
-        let gpui = gpui.get_or_init(|| mode.gpui_path());
-        let auto_id = if let Some(key_expr) = user_key {
-            make_keyed_auto_id(&element.name, key_expr, gpui)
-        } else {
-            make_auto_id(&element.name)
-        };
+        let auto_id = automatic_id();
         // Custom constructors and base expressions may return RenderOnce builders whose
         // event setters must run before rendering. Only actual GPUI elements need an ID.
         if base_expr.is_some() || element.args.is_some() || !native_tag {
+            let gpui = gpui.get_or_init(|| mode.gpui_path());
             super::auto_id::with_auto_id(tag, auto_id, gpui)
         } else {
             quote! { #tag.id(#auto_id) }
@@ -573,7 +570,7 @@ fn generate_element_inner(
         require_loop_key,
         &mut methods,
         mode.clone(),
-        dynamic_used,
+        state,
         gpui,
     )?;
 
@@ -587,7 +584,7 @@ fn generate_children_methods(
     require_loop_key: bool,
     methods: &mut ElementMethods,
     mode: ClassMode,
-    dynamic_used: &mut bool,
+    state: &mut GenerationState,
     gpui: &OnceCell<syn::Path>,
 ) -> Result<(), CodegenErrors> {
     let mut errors = TokenStream::new();
@@ -602,7 +599,7 @@ fn generate_children_methods(
                 true,
                 require_loop_key,
                 mode.clone(),
-                dynamic_used,
+                state,
                 gpui,
             ) {
                 Ok(expr) => methods.push(quote! { .#slot_ident(#expr) }),
@@ -614,7 +611,7 @@ fn generate_children_methods(
             continue;
         }
         let yields_many = matches!(node, RsxNode::For { .. } | RsxNode::Spread(_));
-        match generate_node_checked(node, require_loop_key, mode.clone(), dynamic_used, gpui) {
+        match generate_node_checked(node, require_loop_key, mode.clone(), state, gpui) {
             Ok(expr) => methods.push(if yields_many {
                 quote! { .children(#expr) }
             } else {
