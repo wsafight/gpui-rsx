@@ -1,6 +1,42 @@
 //! Reuse macro boundaries when an edit is confined to one previously balanced body.
 use crate::{MacroCall, RustAnalysis, discovery, nested_macro_calls};
 
+fn common_edges(source: &str, old: &str) -> (usize, usize) {
+    let shared = source.len().min(old.len());
+    let mut prefix = 0;
+    let mut suffix = 0;
+    let left = source.as_bytes();
+    let right = old.as_bytes();
+    const BLOCK: usize = 128;
+    while prefix + BLOCK <= shared && left[prefix..prefix + BLOCK] == right[prefix..prefix + BLOCK]
+    {
+        prefix += BLOCK;
+    }
+    while prefix < shared && left[prefix] == right[prefix] {
+        prefix += 1;
+    }
+    while !source.is_char_boundary(prefix) || !old.is_char_boundary(prefix) {
+        prefix -= 1;
+    }
+    while suffix + BLOCK <= shared - prefix
+        && left[left.len() - suffix - BLOCK..left.len() - suffix]
+            == right[right.len() - suffix - BLOCK..right.len() - suffix]
+    {
+        suffix += BLOCK;
+    }
+    while suffix < shared - prefix
+        && left[left.len() - suffix - 1] == right[right.len() - suffix - 1]
+    {
+        suffix += 1;
+    }
+    while !source.is_char_boundary(source.len() - suffix)
+        || !old.is_char_boundary(old.len() - suffix)
+    {
+        suffix -= 1;
+    }
+    (prefix, suffix)
+}
+
 pub(crate) fn calls(source: &str, old: &str, previous: &RustAnalysis) -> Option<Vec<MacroCall>> {
     if source.contains("macro_rules")
         || discovery::imports_require_full_scan(source)
@@ -11,27 +47,9 @@ pub(crate) fn calls(source: &str, old: &str, previous: &RustAnalysis) -> Option<
     {
         return None;
     }
-    let mut prefix = source
-        .bytes()
-        .zip(old.bytes())
-        .take_while(|(a, b)| a == b)
-        .count();
-    while !source.is_char_boundary(prefix) || !old.is_char_boundary(prefix) {
-        prefix -= 1;
-    }
-    if source == old {
+    let (prefix, suffix) = common_edges(source, old);
+    if prefix == source.len() && prefix == old.len() {
         return Some(previous.calls.clone());
-    }
-    let mut suffix = source[prefix..]
-        .bytes()
-        .rev()
-        .zip(old[prefix..].bytes().rev())
-        .take_while(|(a, b)| a == b)
-        .count();
-    while !source.is_char_boundary(source.len() - suffix)
-        || !old.is_char_boundary(old.len() - suffix)
-    {
-        suffix -= 1;
     }
     let old_end = old.len() - suffix;
     let outer = previous
@@ -83,6 +101,37 @@ mod tests {
 
     fn previous(source: &str) -> RustAnalysis {
         analyze_rust_document(source, ClassMode::PERMISSIVE)
+    }
+
+    #[test]
+    fn block_edges_match_unicode_scalar_comparisons() {
+        for padding in [0, 1, 125, 126, 127, 128, 129, 255, 513] {
+            let pad = "a".repeat(padding);
+            for (before, after) in [
+                ("", ""),
+                ("中", "丰"),
+                ("😀", "😁"),
+                ("文", ""),
+                ("", "\r\n"),
+            ] {
+                let old = format!("{pad}{before}😀{pad}");
+                let new = format!("{pad}{after}😀{pad}");
+                let prefix: usize = old
+                    .chars()
+                    .zip(new.chars())
+                    .take_while(|(old, new)| old == new)
+                    .map(|(ch, _)| ch.len_utf8())
+                    .sum();
+                let suffix: usize = old[prefix..]
+                    .chars()
+                    .rev()
+                    .zip(new[prefix..].chars().rev())
+                    .take_while(|(old, new)| old == new)
+                    .map(|(ch, _)| ch.len_utf8())
+                    .sum();
+                assert_eq!(common_edges(&new, &old), (prefix, suffix));
+            }
+        }
     }
 
     #[test]
