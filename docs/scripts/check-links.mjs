@@ -3,6 +3,8 @@
 // Bun's HTMLRewriter decodes HTML attributes without an additional parser dependency.
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { decodeSample } from '../src/playground-share.ts';
+import legacyHeadings from '../src/legacy-headings.json';
 
 const dist = new URL('../dist/', import.meta.url);
 const files = new Set();
@@ -32,6 +34,15 @@ if (!home.canonical) throw new Error('The built homepage must have a canonical U
 const base = new URL(home.canonical);
 if (!base.pathname.endsWith('/')) base.pathname += '/';
 const failures = [];
+for (const [slug, headings] of Object.entries(legacyHeadings)) {
+  const page = pages.get(`${slug}/index.html`);
+  if (!page) throw new Error(`Missing redirect source: ${slug}`);
+  const locale = slug.startsWith('zh-cn/') ? 'zh-cn/' : '';
+  for (const [id, destination] of Object.entries(headings)) {
+    if (page.ids.has(id)) failures.push(`${slug}: old heading #${id} conflicts with a live heading`);
+    page.links.push(`${base.pathname}${locale}${destination}`);
+  }
+}
 let checked = 0;
 for (const [file, page] of pages) {
   const current = new URL(file.replace(/index\.html$/, ''), base);
@@ -45,6 +56,7 @@ for (const [file, page] of pages) {
     if (!match) {
       failures.push(`${file}: missing target ${href}`);
     } else if (target.hash && pages.has(match) && !pages.get(match).ids.has(decodeURIComponent(target.hash.slice(1)))) {
+      if (/(^|\/)playground\/index\.html$/.test(match) && decodeSample(target.hash)) continue;
       failures.push(`${file}: missing anchor ${href}`);
     }
   }

@@ -290,6 +290,8 @@ const presets = [
 </div>
 
 <script>
+  import { decodeSample, encodeSample } from '../playground-share';
+
   const root = document.querySelector<HTMLElement>('.rsx-playground')!;
   const messages = JSON.parse(root.dataset.messages!) as Record<string, string>;
   type Preset = { id: string; label: string; tailwind: boolean; theme: string; source: string };
@@ -623,18 +625,8 @@ const presets = [
   });
 
   shareBtn.addEventListener('click', async () => {
-    const encoded = btoa(
-      Array.from(
-        new TextEncoder().encode(JSON.stringify({
-          source: source.value,
-          strict: strict.checked,
-          tailwind: tailwind.checked,
-          theme: theme.value,
-        })),
-        (byte) => String.fromCharCode(byte),
-      ).join(''),
-    );
-    if (encoded.length > 16_000) { setStatus(messages.tooLong, 'error'); return; }
+    const encoded = encodeSample({ source: source.value, strict: strict.checked, tailwind: tailwind.checked, theme: theme.value });
+    if (!encoded) { setStatus(messages.tooLong, 'error'); return; }
     const url = new URL(location.href);
     url.hash = encoded;
     history.replaceState(null, '', url);
@@ -647,23 +639,15 @@ const presets = [
     }
   });
 
-  if (location.hash.length > 1 && location.hash.length <= 16_001) {
-    try {
-      const shared = JSON.parse(
-        new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(1)), (c) => c.charCodeAt(0))),
-      );
-      if (
-        typeof shared.source === 'string' &&
-        shared.source.length <= 100_000 &&
-        (shared.theme === undefined || (typeof shared.theme === 'string' && shared.theme.length <= 20_000))
-      ) {
-        source.value = shared.source;
-        theme.value = shared.theme ?? '';
-        strict.checked = shared.strict !== false;
-        tailwind.checked = shared.tailwind === true;
-        presetButtons.forEach((el) => el.classList.remove('is-active'));
-      }
-    } catch {
+  if (location.hash) {
+    const shared = decodeSample(location.hash);
+    if (shared) {
+      source.value = shared.source;
+      theme.value = shared.theme;
+      strict.checked = shared.strict;
+      tailwind.checked = shared.tailwind;
+      presetButtons.forEach((el) => el.classList.remove('is-active'));
+    } else {
       setStatus(messages.invalid, 'error');
     }
   }
@@ -689,7 +673,6 @@ const presets = [
     color: var(--sl-color-gray-3);
     font-size: 0.78rem;
     font-weight: 600;
-    letter-spacing: 0.02em;
     text-transform: uppercase;
   }
 
@@ -727,7 +710,7 @@ const presets = [
   .expansion-panel,
   .diagnostics-panel {
     border: 1px solid var(--rsx-border);
-    border-radius: 1rem;
+    border-radius: 0.5rem;
     overflow: hidden;
     background: var(--rsx-surface);
   }

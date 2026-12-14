@@ -128,6 +128,6 @@ dynamic-runtime = "rsx_runtime" # Share runtime matcher across call sites
 gpui-path = "::engine"          # Optional: override default ::gpui path
 ```
 
-- **`spacing-scale = "tailwind"`:** Switches numeric spacing/sizing from 1px to Tailwind's 4px scale. Explicit lengths (`gap-[14px]`) and named tokens (`gap-gutter`) are unaffected. See the [spacing migration guide](/gpui-rsx/guides/migration/#spacing-scale-state-variants-and-components) before flipping this on an existing codebase.
-- **`dynamic-runtime = "rsx_runtime"`:** Deduplicates generated dynamic class matchers by delegating to `gpui_rsx::rsx_runtime!();` at the crate root. See [Performance](/gpui-rsx/guides/performance/#share-the-dynamic-class-runtime).
+- **`spacing-scale = "tailwind"`:** Switches numeric spacing/sizing from 1px to Tailwind's 4px scale. Explicit lengths (`gap-[14px]`) and named tokens (`gap-gutter`) are unaffected. See the [spacing migration guide](/gpui-rsx/migration/spacing/#spacing-scale-state-variants-and-components) before flipping this on an existing codebase.
+- **`dynamic-runtime = "rsx_runtime"`:** Deduplicates generated dynamic class matchers by delegating to `gpui_rsx::rsx_runtime!();` at the crate root. See [Performance](/gpui-rsx/performance/classes/#share-the-dynamic-class-runtime).
 - **`gpui-path`:** Overrides `::gpui` when your crate aliases GPUI under another name or re-exports it at `crate::ui`. See [Compatibility](/gpui-rsx/compatibility/#existing-dependency-aliases) for `build.rs` tracking and function-component caveats.

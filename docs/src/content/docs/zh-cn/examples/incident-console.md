@@ -52,22 +52,19 @@ demo/src/bin/incident_console/
 
 ### 1. 派生视图快照
 
-`view.rs` 每次渲染只计算一次统计指标与排序后的 ID 快照，再把精简切片传给各子面板。状态变更会自动校准选中项，确保详情面板始终指向当前可见的事故：
+`view.rs` 从缓存的快照读取侧栏统计值。队列从同一份快照读取排序后的索引。详情面板按事故 ID 查找记录，所以切换排序时仍能查看同一条事故。下面省略了标题栏和指标区：
 
 ```rust
 let snapshot = self.snapshot();
-let visible_incidents = snapshot.visible_ids.iter()
-    .filter_map(|id| self.incidents.iter().find(|incident| incident.id == *id))
-    .collect::<Vec<_>>();
-
+let selected = self.selected_incident();
 let sidebar = sidebar::render(self, &snapshot.stats, cx);
-let queue = queue::render(self, &visible_incidents, cx);
-let details = details::render(self, self.selected_incident(), cx);
+let queue = queue::render(self, cx);
+let details = details::render(self, selected, cx);
 
 rsx! {
     <div class="size-full flex bg-demo-canvas">
         {sidebar}
-        <main class="flex-1 min-w-0">
+        <main class="flex flex-1 min-w-0">
             {queue}
             {details}
         </main>
@@ -83,11 +80,8 @@ rsx! {
 {for filter in SeverityFilter::OPTIONS.iter() {
     <button
         key={filter.label()}
-        class={if view.severity_filter == *filter {
-            filter.selected_class()
-        } else {
-            "px-10 py-6 rounded-md text-demo-muted cursor-pointer"
-        }}
+        class="px-10 py-6 rounded-md cursor-pointer"
+        hoverClass="bg-demo-raised"
         onClick={rsx_listener!(cx, notify, {
             let filter = *filter;
             move |view, _, _window, _cx| {
@@ -102,7 +96,20 @@ rsx! {
 
 ### 3. 十万行级虚拟化队列
 
-`queue.rs` 使用 GPUI 的 `uniform_list` 渲染固定 `72px` 行高，而不是一次性创建所有子节点；排序结果缓存在快照中，切换详情标签或点击选中项不会重复过滤排序。原生回归测试确认在 10 万条数据下，`1320 × 820` 视口内实际构造的行节点始终少于 100 个。
+`queue.rs` 用 GPUI 的 `uniform_list` 渲染行高为 `72px` 的等高列表。回调拿到的 `range` 是筛选后队列中的位置范围。先查出对应的原始记录，再交给 `render_row`：
+
+```rust
+let snapshot = view.snapshot();
+range
+    .filter_map(|index| {
+        let position = *snapshot.visible_indices.get(index)?;
+        let incident = view.incidents().get(position)?;
+        Some(render_row(view, incident, cx))
+    })
+    .collect()
+```
+
+选中一行或切换详情标签时会复用快照。筛选条件、排序方式或数据变化时才会重新计算。想知道每帧实际构建多少行，可以按[原生列表采样](/gpui-rsx/zh-cn/performance/native/)的步骤测量。
 
 ### 4. 统一设计令牌与空状态闭环
 

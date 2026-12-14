@@ -1,6 +1,10 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
+function group(label, zh, items, collapsed = true) {
+  return { label, translations: { 'zh-CN': zh }, items, collapsed };
+}
+
 export default defineConfig({
   site: 'https://wsafight.github.io',
   base: '/gpui-rsx',
@@ -12,6 +16,8 @@ export default defineConfig({
       customCss: ['./src/styles/custom.css'],
       components: {
         SiteTitle: './src/components/SiteTitle.astro',
+        Footer: './src/components/SiteFooter.astro',
+        PageTitle: './src/components/ArticleTitle.astro',
         Hero: './src/components/HomeHero.astro',
         Head: './src/components/SiteHead.astro',
         LanguageSelect: './src/components/LanguageSelect.astro',
@@ -19,9 +25,9 @@ export default defineConfig({
       expressiveCode: {
         themes: ['github-dark', 'github-light'],
         styleOverrides: {
-          borderRadius: '0.75rem',
-          codeFontSize: '0.8125rem',
-          codeLineHeight: '1.8',
+          borderRadius: '0.5rem',
+          codeFontSize: '0.875rem',
+          codeLineHeight: '1.65',
           codePaddingBlock: '1rem',
         },
       },
@@ -47,153 +53,38 @@ export default defineConfig({
         },
       ],
       sidebar: [
-        {
-          label: 'Start',
-          translations: {
-            'zh-CN': '开始',
-          },
-          items: [
-            {
-              label: 'Overview',
-              translations: {
-                'zh-CN': '概览',
-              },
-              slug: '',
-            },
-            {
-              label: 'Getting Started',
-              translations: {
-                'zh-CN': '快速开始',
-              },
-              slug: 'getting-started',
-            },
-            {
-              label: 'Compatibility',
-              translations: {
-                'zh-CN': '兼容性',
-              },
-              slug: 'compatibility',
-            },
-            { label: 'Playground', translations: { 'zh-CN': '在线体验' }, slug: 'playground' },
-          ],
-        },
-        {
-          label: 'Build your UI',
-          translations: {
-            'zh-CN': '构建界面',
-          },
-          items: [
-            {
-              label: 'Syntax Reference',
-              translations: {
-                'zh-CN': '语法参考',
-              },
-              slug: 'usage/syntax',
-            },
-            {
-              label: 'Class Handling',
-              translations: {
-                'zh-CN': 'Class 处理',
-              },
-              slug: 'usage/class',
-            },
-            {
-              label: 'Themes & Design Tokens',
-              translations: { 'zh-CN': '主题与设计令牌' },
-              slug: 'guides/theming',
-            },
-            {
-              label: 'IDs and Keys',
-              translations: {
-                'zh-CN': 'ID 与 Key',
-              },
-              slug: 'usage/ids',
-            },
-            {
-              label: 'gpui-component',
-              slug: 'guides/gpui-component',
-            },
-          ],
-        },
-        {
-          label: 'Examples',
-          translations: {
-            'zh-CN': '示例',
-          },
-          items: [
-            {
-              label: 'Runnable Demos',
-              translations: { 'zh-CN': '可运行示例' },
-              slug: 'examples/demos',
-            },
-            {
-              label: 'Incident Console',
-              translations: {
-                'zh-CN': '事故响应控制台',
-              },
-              slug: 'examples/incident-console',
-            },
-          ],
-        },
-        {
-          label: 'Workflow',
-          translations: {
-            'zh-CN': '开发工作流',
-          },
-          items: [
-            { label: 'CLI & Editors', translations: { 'zh-CN': 'CLI 与编辑器' }, slug: 'guides/tooling' },
-            {
-              label: 'Performance',
-              translations: {
-                'zh-CN': '性能优化',
-              },
-              slug: 'guides/performance',
-            },
-            {
-              label: 'Best Practices',
-              translations: {
-                'zh-CN': '最佳实践',
-              },
-              slug: 'guides/best-practices',
-            },
-            {
-              label: 'Migration Guide',
-              translations: {
-                'zh-CN': '迁移指南',
-              },
-              slug: 'guides/migration',
-            },
-            {
-              label: 'Troubleshooting',
-              translations: {
-                'zh-CN': '问题排查',
-              },
-              slug: 'guides/troubleshooting',
-            },
-          ],
-        },
-        {
-          label: 'Reference',
-          translations: {
-            'zh-CN': '参考',
-          },
-          items: [
-            {
-              label: 'API Reference',
-              translations: {
-                'zh-CN': 'API 参考',
-              },
-              slug: 'reference/api',
-            },
-            {
-              label: 'Release Checklist',
-              translations: {
-                'zh-CN': '发布检查清单',
-              },
-              slug: 'reference/release-checklist',
-            },
-          ],
-        },
+        group('Essentials', '入门', [
+          { slug: '', label: 'Overview', translations: { 'zh-CN': '文档首页' } },
+          'getting-started', 'examples/counter', 'compatibility', 'playground',
+        ], false),
+        group('RSX syntax', 'RSX 语法', [
+          'usage/syntax', 'usage/attributes', 'usage/children', 'usage/control-flow', 'usage/events', 'usage/ids',
+        ], false),
+        group('Components', '组件', [
+          'usage/components', 'usage/define-components', 'usage/slots', 'usage/props', 'guides/gpui-component',
+        ]),
+        group('Styling', '样式与主题', [
+          'usage/class', 'usage/state-classes', 'usage/utilities', 'guides/theming',
+        ]),
+        group('Examples', '原生示例', ['examples/demos', 'examples/incident-console'], false),
+        group('Development tools', '开发工具', [
+          'guides/tooling', 'tooling/checks', 'tooling/convert', 'tooling/editors',
+        ]),
+        group('View patterns', '视图实践', ['guides/best-practices', 'guides/lists', 'guides/view-state']),
+        group('Performance', '性能与测量', [
+          'guides/performance', 'performance/classes', 'performance/render', 'performance/builds',
+          'performance/reload', 'performance/native', 'performance/benchmarks',
+        ]),
+        group('Migration', '升级与迁移', [
+          'guides/migration', 'migration/kit', 'migration/spacing', 'migration/incremental',
+          'migration/builder', 'migration/history', 'migration/legacy',
+        ]),
+        group('Troubleshooting', '排错', [
+          'guides/troubleshooting', 'troubleshooting/parser', 'troubleshooting/classes',
+          'troubleshooting/conditions', 'troubleshooting/identity', 'troubleshooting/types',
+          'troubleshooting/runtime', 'troubleshooting/hot-reload', 'troubleshooting/dependencies',
+        ]),
+        group('Reference', '参考', ['reference/api', 'reference/release-checklist']),
       ],
     }),
   ],

@@ -1,9 +1,12 @@
 ---
 import DefaultHead from '@astrojs/starlight/components/Head.astro';
+import legacyHeadings from '../legacy-headings.json';
 
 const { entry, head, lang } = Astro.locals.starlightRoute;
 const basePath = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
 const isZh = lang.toLowerCase().startsWith('zh');
+const moved = (legacyHeadings as Record<string, Record<string, string>>)[entry.id];
+const localeBase = basePath + (isZh ? 'zh-cn/' : '');
 
 if (entry.id === '404' || entry.id.endsWith('/404')) {
   // Astro emits the root error route as 404.html, while Starlight formats it as /404/.
@@ -19,43 +22,21 @@ if (entry.id === '404' || entry.id.endsWith('/404')) {
 }
 ---
 <DefaultHead />
-<script is:inline define:vars={{ basePath, isZh }}>
+{moved && <script is:inline define:vars={{ moved, localeBase }}>
+  function followMovedHeading() {
+    let id;
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+    if (!Object.hasOwn(moved, id)) return;
+    const target = new URL(localeBase + moved[id], location.origin);
+    target.search = location.search;
+    location.replace(target);
+  }
+  followMovedHeading();
+  window.addEventListener('hashchange', followMovedHeading);
+</script>}
+<script is:inline define:vars={{ isZh }}>
   (() => {
-    const READ_KEY = 'gpui-rsx-read-pages';
     const FOCUS_KEY = 'gpui-rsx-focus-mode';
-
-    const normalizeSlug = (pathname) => {
-      let path = pathname || '/';
-      if (path.startsWith(basePath)) {
-        path = path.slice(basePath.length);
-      } else if (path.startsWith('/')) {
-        path = path.slice(1);
-      }
-      if (path.startsWith('zh-cn/')) {
-        path = path.slice('zh-cn/'.length);
-      } else if (path === 'zh-cn') {
-        path = '';
-      }
-      if (!path || path === '404.html' || path === '404/' || path === 'index.html') {
-        return '';
-      }
-      return path.endsWith('/') ? path : `${path}/`;
-    };
-
-    const recordReadPage = () => {
-      const slug = normalizeSlug(window.location.pathname);
-      if (!slug || slug === 'playground/') return;
-      try {
-        const raw = localStorage.getItem(READ_KEY);
-        const list = Array.isArray(JSON.parse(raw || '[]')) ? JSON.parse(raw || '[]') : [];
-        if (!list.includes(slug)) {
-          list.push(slug);
-          localStorage.setItem(READ_KEY, JSON.stringify(list));
-        }
-      } catch {
-        // Ignore storage errors in restricted contexts
-      }
-    };
 
     const mountProgressBar = () => {
       if (document.getElementById('rsx-reading-progress')) return;
@@ -133,13 +114,13 @@ if (entry.id === '404' || entry.id.endsWith('/404')) {
         '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>';
 
       const syncTopVisibility = () => {
-        topBtn.dataset.visible = window.scrollY > 360 ? 'true' : 'false';
+        topBtn.hidden = window.scrollY <= 360;
       };
       window.addEventListener('scroll', syncTopVisibility, { passive: true });
       syncTopVisibility();
 
       topBtn.addEventListener('click', () => {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0 });
       });
 
       dock.appendChild(topBtn);
@@ -148,12 +129,9 @@ if (entry.id === '404' || entry.id.endsWith('/404')) {
 
     const mountLightbox = () => {
       if (document.getElementById('rsx-lightbox')) return;
-      const overlay = document.createElement('div');
+      const overlay = document.createElement('dialog');
       overlay.id = 'rsx-lightbox';
-      overlay.setAttribute('role', 'dialog');
-      overlay.setAttribute('aria-modal', 'true');
       overlay.setAttribute('aria-label', isZh ? '图片放大预览' : 'Image preview');
-      overlay.hidden = true;
 
       const closeBtn = document.createElement('button');
       closeBtn.type = 'button';
@@ -169,27 +147,29 @@ if (entry.id === '404' || entry.id.endsWith('/404')) {
       overlay.append(closeBtn, figure);
       document.body.appendChild(overlay);
 
-      const close = () => {
-        overlay.hidden = true;
-        document.body.style.overflow = '';
-      };
+      for (const image of document.querySelectorAll('.sl-markdown-content img:not(.no-lightbox)')) {
+        if (image.closest('a, button')) continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'zoom-image';
+        button.dataset.lightboxSrc = image.src;
+        button.dataset.lightboxAlt = image.alt;
+        button.setAttribute('aria-label', `${isZh ? '放大查看截图' : 'Zoom screenshot'}: ${image.alt}`);
+        image.replaceWith(button);
+        button.appendChild(image);
+      }
 
       const open = (src, alt) => {
         img.src = src;
         img.alt = alt || '';
         caption.textContent = alt || '';
         caption.hidden = !alt;
-        overlay.hidden = false;
-        document.body.style.overflow = 'hidden';
-        closeBtn.focus();
+        overlay.showModal();
       };
 
-      closeBtn.addEventListener('click', close);
+      closeBtn.addEventListener('click', () => overlay.close());
       overlay.addEventListener('click', (event) => {
-        if (event.target === overlay) close();
-      });
-      document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && !overlay.hidden) close();
+        if (event.target === overlay) overlay.close();
       });
 
       document.addEventListener('click', (event) => {
@@ -204,15 +184,10 @@ if (entry.id === '404' || entry.id.endsWith('/404')) {
           return;
         }
 
-        if (target instanceof HTMLImageElement && target.closest('.sl-markdown-content')) {
-          if (target.closest('a') || target.classList.contains('no-lightbox')) return;
-          open(target.currentSrc || target.src, target.alt);
-        }
       });
     };
 
     const boot = () => {
-      recordReadPage();
       mountProgressBar();
       mountDock();
       mountLightbox();

@@ -10,7 +10,7 @@ The repository's `demo/` crate ships **ten runnable native GPUI applications** p
 Run from the repository root (replace `counter` with any binary name below):
 
 ```sh
-cargo run --manifest-path demo/Cargo.toml --bin counter --locked
+cargo +1.100.1 run --manifest-path demo/Cargo.toml --bin counter --locked
 ```
 
 > The demo crate pins Rust `1.100.1`. Install your platform's native graphics dependencies first—see [Compatibility](/gpui-rsx/compatibility/).
@@ -47,4 +47,4 @@ cargo +1.100.1 test --manifest-path demo/Cargo.toml --doc --locked
 
 > `api_contract`, `generated_api_contract`, and `semantics_contract` are compile-time contract binaries rather than interactive GUI apps.
 
-For fast rebuild/restart loops during UI iteration, see [Measure development reloads](/gpui-rsx/guides/performance/#measure-development-reloads).
+For fast rebuild/restart loops during UI iteration, see [Measure development reloads](/gpui-rsx/performance/reload/#measure-development-reloads).

@@ -23,9 +23,9 @@ use gpui_rsx::{
 | `rsx_fragment!` | 始终返回 `Vec<gpui::AnyElement>`，适用于混合类型的多个根节点。 |
 | `rsx_expand!` | 返回展开后的 GPUI builder 代码字符串，用于调试查看（不执行类型检查）。 |
 | `rsx_runtime!` | 在 crate 根部生成共享动态 class 辅助函数；需配合 `[options] dynamic-runtime = "rsx_runtime"`（[性能优化](/gpui-rsx/zh-cn/guides/performance/)）。 |
-| `rsx_listener!` | 包装 `cx.listener(...)`；`notify` 形式在闭包正常返回后自动调用 `cx.notify()`（[事件监听器](/gpui-rsx/zh-cn/usage/syntax/#事件监听器)）。 |
-| `rsx_update!` | 执行同步 `FnOnce` 状态更新，正常返回后调用 `cx.notify()` 并保留返回值（[显式状态更新](/gpui-rsx/zh-cn/usage/syntax/#显式状态更新)）。 |
-| `#[component]` | 为具名字段结构体或同步函数生成强类型 Props 与 builder（[组件](/gpui-rsx/zh-cn/usage/syntax/#组件)）。 |
+| `rsx_listener!` | 包装 `cx.listener(...)`；`notify` 形式在闭包正常返回后自动调用 `cx.notify()`（[事件监听器](/gpui-rsx/zh-cn/usage/events/#事件监听器)）。 |
+| `rsx_update!` | 执行同步 `FnOnce` 状态更新，正常返回后调用 `cx.notify()` 并保留返回值（[显式状态更新](/gpui-rsx/zh-cn/usage/events/#显式状态更新)）。 |
+| `#[component]` | 为具名字段结构体或同步函数生成强类型 Props 与 builder（[组件](/gpui-rsx/zh-cn/usage/components/)）。 |
 
 > 生成的 GPUI 路径默认为 `::gpui`。若项目改名了 GPUI 依赖，可在 `rsx.toml` 中配置 `[options] gpui-path`（详见[兼容性](/gpui-rsx/zh-cn/compatibility/#已有依赖别名)）。
 

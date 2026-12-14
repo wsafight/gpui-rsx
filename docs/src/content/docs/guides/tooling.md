@@ -22,75 +22,29 @@ description: Install cargo-rsx, run diagnostics and formatting, convert JSX, ins
 
 ## 1. Install & Diagnose
 
+Run from the directory containing your application's `Cargo.toml`:
+
 ```sh
 cargo install cargo-rsx --version 0.15.0 --locked
-cargo rsx doctor --manifest-path demo/Cargo.toml
+cargo rsx doctor --manifest-path Cargo.toml
 ```
 
-`doctor` inspects the resolved Cargo dependency graph (aliases, Git dependencies, published snapshots) and can also verify hot-patch readiness:
+`doctor` checks the resolved dependency graph, including aliases, Git dependencies and published packages. For the [verified Kit setup](/gpui-rsx/compatibility/), check that there is one `gpui 0.3.0` engine.
+
+To check the hot-reload fixture, run this from the **GPUI-RSX repository root**:
 
 ```sh
 cargo rsx dev --check --manifest-path tests/fixtures/hot-reload/Cargo.toml --features hotreload,kit
-cargo rsx dev my-bin
 ```
 
-`cargo rsx dev` auto-detects `hotreload` / `hot-reload` features when `--features` is omitted, checks `dx serve --hot-patch` support (override the binary via `RSX_DX`), and warns if macros named `rsx` might be intercepted by Dioxus CLI. See [hot-reload troubleshooting](/gpui-rsx/guides/troubleshooting/#dx-serve---hot-patch-ignores-rsx-edits) for details.
+In your own project, run `cargo rsx dev my-bin` with the name of your binary.
 
-## 2. Lint & Format in CI
+`cargo rsx dev` auto-detects `hotreload` / `hot-reload` features when `--features` is omitted, checks `dx serve --hot-patch` support (override the binary via `RSX_DX`), and warns if macros named `rsx` might be intercepted by Dioxus CLI. See [hot-reload troubleshooting](/gpui-rsx/troubleshooting/hot-reload/#dx-serve---hot-patch-ignores-rsx-edits) for details.
 
-```sh
-cargo rsx lint --deny-warnings
-cargo rsx lint --min-severity warning --json
-cargo rsx fmt --check
-cargo rsx fmt src/main.rs --write
-```
+## Workflows
 
-- **Workspace-aware:** `lint` follows workspace members and reads each crate's `rsx.toml` and `tailwind-scale` feature (`--tailwind` overrides). Use `--quiet` / `-q` for errors only; `--deny-warnings` still fails if warnings are hidden by `--min-severity`.
-- **Non-invasive formatting:** `fmt` rewrites balanced RSX macro bodies only and leaves surrounding Rust—and macro bodies containing comments—untouched.
-- **Import aliases & recovery:** Direct macro aliases like `use gpui_rsx::{rsx as gpui_view, rsx_tw as tw};` preserve strictness and spacing scale in block scope (local `macro_rules!` shadowing is respected). Incomplete Rust files still expose balanced RSX macros to editor/lint tools while reporting `rsx/rust-syntax`.
-- **Structured codes:** JSON and LSP diagnostics include stable codes such as `rsx/missing-loop-key`, `rsx/missing-required-attribute`, and `rsx/missing-component-prop`.
+- [Lint, format and inspect macro output](/gpui-rsx/tooling/checks/)
+- [Convert JSX, preview a view and migrate spacing](/gpui-rsx/tooling/convert/)
+- [Set up VS Code or Zed](/gpui-rsx/tooling/editors/)
 
-## 3. Inspect Themes & Expansions
-
-```sh
-cargo rsx theme check --manifest-path demo/Cargo.toml
-cargo rsx theme list --manifest-path demo/Cargo.toml --json
-cargo rsx theme explain bg-primary --manifest-path demo/Cargo.toml
-printf '<div class="flex gap-4" />' | cargo rsx expand -
-```
-
-`expand` prints the full Rust output (including inline dynamic helpers when shared runtime is disabled) and accepts `--strict` or `--tailwind`. For files containing multiple macros, use `preview --index N` or the editor's hover expansion.
-
-## 4. Convert JSX, Preview & Migrate Spacing
-
-```sh
-cargo rsx convert component.tsx --tailwind
-cargo rsx preview src/main.rs --watch
-cargo rsx migrate src/main.rs          # dry run
-cargo rsx migrate src/main.rs --write  # apply once
-```
-
-- **`convert`:** Powered by SWC; preserves simple identifiers/member access and emits review notes for JavaScript expressions, handlers, and unsupported classes. Pass `--tailwind` to emit `rsx_tw! { ... }`.
-- **`preview`:** Serves an approximate static layout at `http://127.0.0.1:9230` (with `--watch` reloading on both `.rs` and `rsx.toml` edits). Like the [Playground](/gpui-rsx/playground/), preview does not execute arbitrary Rust expressions or type-check—verify interactions in a native GPUI build.
-- **`migrate`:** Divides numeric spacing classes by 4 once before enabling `tailwind-scale` or `[options] spacing-scale = "tailwind"`, leaving `rsx_tw!`, explicit units, and fractions untouched.
-
-## 5. Connect Your Editor
-
-| Editor | Setup |
-| --- | --- |
-| **VS Code** | Download the `.vsix` from the [0.15.0 release](https://github.com/wsafight/gpui-rsx/releases/tag/v0.15.0) and run **Extensions: Install from VSIX**. |
-| **Zed** | Install `editors/zed` from this repository as a development extension. If you customize Rust language servers, add `"gpui-rsx"` alongside `"rust-analyzer"`. |
-
-Both extensions run `cargo rsx lsp` alongside `rust-analyzer` and provide:
-- Static class, tag, GPUI method, and local `#[component]` prop completions.
-- Expansion hover previews, semantic highlighting, and `rsx.toml` color swatches.
-- Diagnostics with quick fixes (bare text, mismatched closing tags, missing required props, missing loop keys).
-- Live file watching on `rsx.toml` and `Cargo.toml`.
-
-:::tip[Enabling RSX formatting in your editor]
-Editor formatting is off by default so it never overrides `rustfmt` for surrounding Rust code. Opt in explicitly:
-- **VS Code:** `"gpuiRsx.format.enable": true` (set `gpuiRsx.serverPath` if `cargo-rsx` is not on `PATH`).
-- **Zed:** `{"lsp": {"gpui-rsx": {"initialization_options": {"formatting": true}}}}`.
-:::
-
-For fast local native rebuild loops, see [Measure development reloads](/gpui-rsx/guides/performance/#measure-development-reloads).
+For fast local native rebuild loops, see [Measure development reloads](/gpui-rsx/performance/reload/#measure-development-reloads).
