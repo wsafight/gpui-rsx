@@ -1,0 +1,30 @@
+[
+  {
+    "body": "<div>{\"中文😀\"}{for item in items {<Button(item.id) onClick={handler}/>}}</div>",
+    "code": "rsx/missing-loop-key",
+    "severity": "error",
+    "target": "onClick",
+    "suggestion": "key={todo!(\"choose a stable unique key\") as usize} onClick"
+  },
+  {
+    "body": "<div>{\"中文😀\"}{for item in items {<button key=\"same\" onClick={handler}/>}}</div>",
+    "code": "rsx/constant-loop-key",
+    "severity": "warning",
+    "target": "\"same\"",
+    "replacement": "{item.id}"
+  },
+  {
+    "body": "<div>{\"中文😀\"}<img/></div>",
+    "code": "rsx/missing-required-attribute",
+    "severity": "error",
+    "target": "img",
+    "replacement": "img src={path}"
+  },
+  {
+    "body": "<div>{\"中文😀\"}<span(1)/></div>",
+    "code": "rsx/unsupported-native-constructor-args",
+    "severity": "error",
+    "target": "span",
+    "replacement": "Badge"
+  }
+]
