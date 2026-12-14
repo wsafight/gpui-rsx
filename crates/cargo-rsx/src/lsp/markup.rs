@@ -21,7 +21,7 @@ pub(super) fn complete(document: &Document, cursor: usize) -> Value {
     let mut candidates = BTreeMap::new();
     let (start, end) = match context {
         CompletionContext::Tag { start, end } => {
-            for &name in gpui_rsx_core::codegen::tables::HTML_TAGS {
+            for &name in gpui_rsx_core::queries::HTML_TAGS {
                 candidates.insert(name.to_owned(), (10, "GPUI element".to_owned()));
             }
             for c in &document.analysis.components {
@@ -60,7 +60,7 @@ pub(super) fn complete(document: &Document, cursor: usize) -> Value {
                     }
                 }
             } else {
-                for method in gpui_rsx_core::codegen::tables::GPUI_METHODS {
+                for method in gpui_rsx_core::queries::GPUI_METHODS {
                     let mut parts = method.name.split('_');
                     let mut camel = parts.next().unwrap_or_default().to_owned();
                     for part in parts {

@@ -55,6 +55,14 @@ pub mod syntax {
     pub use crate::{RsxAttribute, RsxBody, RsxElement, RsxElementName, RsxNode};
 }
 
+pub mod queries {
+    pub use crate::codegen::attribute::static_class_literals;
+    pub use crate::codegen::class::color_rgba;
+    pub use crate::codegen::tables::{
+        GPUI_METHODS, HTML_TAGS, lookup_tag_default, split_length_class, supports_negative_length,
+    };
+}
+
 use proc_macro2::TokenStream;
 
 /// RSX body macros exported by `gpui-rsx`, shared by tools and the generated spec.

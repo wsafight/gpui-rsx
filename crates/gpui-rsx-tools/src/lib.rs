@@ -14,7 +14,7 @@ mod reuse;
 pub use class_tokens::{ClassToken, ClassTokenKind};
 pub mod preview;
 
-use gpui_rsx_core::codegen::attribute::static_class_literals;
+use gpui_rsx_core::queries::static_class_literals;
 use gpui_rsx_core::syntax::{RsxAttribute, RsxBody, RsxElement, RsxNode};
 use gpui_rsx_core::{ClassMode, SpacingScale};
 use proc_macro2::{Span, TokenStream};

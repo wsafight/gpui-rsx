@@ -1,6 +1,6 @@
 //! Formatting and explicit, behavior-preserving spacing migration.
 use crate::{byte_offset, class_literals, macro_calls, nested_macro_calls, walk_body};
-use gpui_rsx_core::codegen::tables::{split_length_class, supports_negative_length};
+use gpui_rsx_core::queries::{split_length_class, supports_negative_length};
 use gpui_rsx_core::syntax::{RsxAttribute, RsxBody, RsxElement, RsxNode};
 use quote::ToTokens;
 use syn::spanned::Spanned;

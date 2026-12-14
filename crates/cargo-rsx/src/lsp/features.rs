@@ -231,7 +231,7 @@ pub(super) fn request(
 }
 #[cfg(test)]
 fn color(value: &str) -> Option<(f64, f64, f64, f64)> {
-    gpui_rsx_core::codegen::class::color_rgba(value).map(rgba_channels)
+    gpui_rsx_core::queries::color_rgba(value).map(rgba_channels)
 }
 fn rgba_channels(rgba: u32) -> (f64, f64, f64, f64) {
     (
