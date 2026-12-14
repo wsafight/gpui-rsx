@@ -1,6 +1,6 @@
 # GPUI-RSX Demos
 
-The demos use GPUI Kit 0.9.0 and its pinned `gpui-pre 0.3.11` snapshot:
+The demos use GPUI Kit 1.0.0 and its pinned `gpui 0.3.0` snapshot:
 
 ```toml
 gpui = { package = "gpui-kit", version = "=0.9.0" }

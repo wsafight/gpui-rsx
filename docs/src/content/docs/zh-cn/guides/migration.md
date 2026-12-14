@@ -6,6 +6,14 @@ description: 从手写 GPUI builder 链迁移，升级工具 API，并对齐 GPU
 
 先查看当前版本对应的升级说明。后文另有从 Zed Git 切换依赖、将 builder 链改写为 RSX 的步骤。
 
+## 从 0.14.x 升级到 0.15.0
+
+1. 同时保留原有清单和锁文件。Kit 应用固定 `gpui = { package = "gpui-kit", version = "=1.0.0" }`，工具统一为 0.15.0。发布前可用本地依赖 `gpui-rsx = { path = "../gpui-rsx" }`。刷新锁文件，运行 `cargo rsx doctor --manifest-path Cargo.toml`，应只看到一个 `gpui@0.3.0`，不要再添加 `gpui-pre` 引擎。
+2. 同时导入 `gpui::*` 和 `gpui::prelude::*` 时，显式写 `#[derive(gpui::IntoElement)]`。使用别名时保留 `rsx.toml` 的 `[options]` 下的 `gpui-path = "::engine"`。动态 class 较多时，在 crate 根调用一次 `gpui_rsx::rsx_runtime!();`，并在 `[options]` 下设置 `dynamic-runtime = "rsx_runtime"`。静态 class 和默认内联方式不需要修改。
+3. 运行 `cargo rsx lint --json` 和 `cargo rsx fmt --check`。`--write` 先校验输入和输出，再逐文件替换。迁移中断时先核对已完成路径，重复转换单位会改变尺寸。要回退，请一起恢复清单、锁文件、配置和已迁移源码，重新安装 0.14.1 的 CLI 和编辑器扩展。
+
+**兼容约定。** 宏语法不变，公开 AST 未增加必填字段，现有结构体字面量可以继续使用。表达式仍采用 `syn 2`，匹配非穷尽枚举时保留 `_` 分支。使用 core 根入口、`syntax`、`queries` 和 `analyze_semantics`，隐藏的 codegen 路径暂时保留，属于实验接口。诊断码、级别和 UTF-8 字节范围不变。lint JSON 保留 `ok`、`diagnostics`、从 1 开始的字符列以及可选的 `code` 和 `suggestion`。LSP 位置从 0 开始，列按 UTF-16 计算。热补丁、静态预览还原度和性能测量仍属实验能力。
+
 ## 从 0.13 升级到 0.14
 
 RSX 语法、生成代码与最低 Rust 版本（宏/core 为 Rust 1.88，CLI/工具库为 Rust 1.98）均不变。本版本更新了已验证的 GPUI 目标。
@@ -139,11 +147,11 @@ UTF-16 位置依次应用，未修改的宏复用诊断结果。同一次 RSX �
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.13.0" }
+gpui = { package = "gpui-kit", version = "=1.0.0" }
 gpui-rsx = "0.15.0"
 ```
 
-Kit 0.13.0 固定 `gpui-pre = 0.3.16`。从 `gpui::component` 导入带样式控件，
+Kit 1.0.0 固定 `gpui = 0.3.0`。从 `gpui::component` 导入带样式控件，
 从 `gpui::base` 导入基础行为。将 `gpui_platform::application()` 改为
 `gpui::application()`；打开窗口前初始化 Kit，并挂载其根视图：
 
@@ -408,7 +416,7 @@ application().run(|cx: &mut App| {
 
 ```bash
 cargo check --manifest-path demo/Cargo.toml --bins --locked
-cargo tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
+cargo tree --manifest-path demo/Cargo.toml --locked -i gpui
 cargo xtask check-gpui
 ```
 

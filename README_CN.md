@@ -51,13 +51,13 @@ bun run dev
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.13.0" }
+gpui = { package = "gpui-kit", version = "=1.0.0" }
 gpui-rsx = "0.15.0"
 ```
 
 ### GPUI 版本目标
 
-demo 使用 GPUI Kit 0.13.0 及其固定的 `gpui-pre 0.3.16` 快照。Cargo 中的 `gpui`
+demo 使用 GPUI Kit 1.0.0 及其固定的 `gpui 0.3.0` 快照。Cargo 中的 `gpui`
 别名保留了 RSX 展开和 GPUI derive 所需的路径；Kit 统一导出配套的渲染引擎、
 平台入口、组件和资源。宏与 core crate 不依赖 GPUI 运行时。
 

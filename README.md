@@ -51,13 +51,13 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.13.0" }
+gpui = { package = "gpui-kit", version = "=1.0.0" }
 gpui-rsx = "0.15.0"
 ```
 
 ### GPUI Version Target
 
-The demo uses GPUI Kit 0.13.0 and its exact `gpui-pre 0.3.16` snapshot. The Cargo
+The demo uses GPUI Kit 1.0.0 and its exact `gpui 0.3.0` snapshot. The Cargo
 alias `gpui` preserves the paths used by RSX expansions and GPUI derives. Kit
 re-exports the matching engine, platform entry point, components and assets.
 The macro and core crates have no GPUI runtime dependency.

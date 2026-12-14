@@ -11,7 +11,7 @@ Depend on `gpui-kit` aliased as `gpui`:
 
 ```toml title="Cargo.toml"
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.13.0" }
+gpui = { package = "gpui-kit", version = "=1.0.0" }
 gpui-rsx = "0.15.0"
 ```
 
@@ -70,12 +70,12 @@ use gpui::component::Sizable as _;
 
 ## 4. Verify Single Engine Identity
 
-If Rust reports mismatched GPUI types between your app and a component, check for duplicate `gpui-pre` crate instances first:
+If Rust reports mismatched GPUI types between your app and a component, check for duplicate `gpui` crate instances first:
 
 ```bash
 cargo check --manifest-path demo/Cargo.toml --bins --locked
 cargo xtask check-gpui
-cargo tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
+cargo tree --manifest-path demo/Cargo.toml --locked -i gpui
 ```
 
 Commit your `Cargo.lock` so all contributors resolve the same unified Kit graph.

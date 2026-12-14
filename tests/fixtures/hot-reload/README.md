@@ -1,6 +1,6 @@
 # Dioxus / GPUI-RSX hot-reload reproduction
 
-This standalone workspace pins GPUI Pre 0.3.11 and the Dioxus RSX parser and
+This standalone workspace pins GPUI 0.3.0 and the Dioxus RSX parser and
 change detector to 0.7.10. It does not change the demo's dependency matrix or
 add a runtime dependency to the published macro crates.
 

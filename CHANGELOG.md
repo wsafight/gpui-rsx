@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 0.15.0
+
+- The demo and hot-reload fixture use Kit/Component 1.0.0 and official GPUI 0.3.0. Use `#[derive(gpui::IntoElement)]` when glob imports conflict. The separate GPUI 0.2.2 regression target remains.
+- `gpui_rsx_core::analyze_semantics` and `queries` expose element, ID, runtime, style and diagnostic information without requiring a full expansion. Repeated static classes reuse clean results only within their macro invocation.
+- The language server batches versioned changes, flushes on save and cancels queued work on close. CLI and editor positions use the same line index. Debug builds report at most 256 distinct unknown names of up to 256 bytes per site.
+- `fmt --write` and `migrate --write` now reject malformed RSX, links, read-only files and detected concurrent edits. Replacements are atomic per file, not per workspace. A failure lists completed and pending paths.
+- Optional conversion moves to SWC common 28, AST/visit 31 and parser 48. The public AST stays on syn 2. See the [migration guide](docs/src/content/docs/guides/migration.md) for rollback steps.
+
 ## [0.14.1] - 2026-12-14
 
 ### Fixed

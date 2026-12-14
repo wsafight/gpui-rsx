@@ -383,10 +383,10 @@ version with Subsecond support and an application feature forwarding to
 Check `dx --version` and distinguish a missing rebuild from a generated patch
 that fails to update the window. These are separate stages.
 
-The standalone fixture in `tests/fixtures/hot-reload/` pins GPUI Pre 0.3.16 and
+The standalone fixture in `tests/fixtures/hot-reload/` pins GPUI 0.3.0 and
 Dioxus 0.7.10. Its README provides parser tests and native builder, original macro
 and alias comparisons. It is separate from the demo's verified dependency set.
-Its `kit` feature checks Kit 0.13.0 initialization and root-window mounting. From
+Its `kit` feature checks Kit 1.0.0 initialization and root-window mounting. From
 the repository root, `node scripts/test-hot-reload.mjs` uses Dioxus CLI 0.7.10 to
 edit a temporary copy and check revision, PID and timer state in native render
 callbacks. It does not click controls or compare pixels. The development CLI's
@@ -442,7 +442,7 @@ Remember that GPUI-RSX is not Tailwind CSS. State variants such as `hover:bg-blu
 If `gpui-component` types do not match your application types, inspect the dependency tree:
 
 ```bash
-cargo tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
+cargo tree --manifest-path demo/Cargo.toml --locked -i gpui
 ```
 
 Use the single Kit dependency shown in [Compatibility](/gpui-rsx/compatibility/) and import components through `gpui::component`. In this repository, `cargo xtask check-gpui` validates the matching snapshot and shared engine types.
@@ -463,14 +463,14 @@ If `--locked` fails because the lockfile needs changes, decide whether the GPUI 
 error[E0658]: use of unstable library feature `trim_prefix_suffix`
 ```
 
-GPUI Kit 0.13.0 needs Rust 1.100 or newer, but `gpui-pre` does not declare a `rust-version`, so Cargo cannot report the requirement. Update the toolchain (`rustup update stable`, or pin `1.100.1` in `rust-toolchain.toml`) and rebuild. See [Compatibility](/gpui-rsx/compatibility/#rust-version-for-applications).
+Kit 1.0.0 still re-exports `gpui-pre-macros`. Use the demo’s pinned Rust 1.100.1. If glob imports make the derive ambiguous, use `#[derive(gpui::IntoElement)]`.
 
 ## Getting Help
 
 When filing an issue, include:
 
 - GPUI-RSX version.
-- The resolved GPUI snapshot version and source from `cargo tree -i gpui-pre`.
+- The resolved GPUI snapshot version and source from `cargo tree -i gpui`.
 - Minimal RSX snippet.
 - Full compiler error or runtime symptom.
 - Whether the issue reproduces in the `demo/` crate.

@@ -379,10 +379,10 @@ fn content() -> impl gpui::IntoElement {
 `dx serve --hot-patch --hot-reload true --features hotreload` 启用。先检查 `dx --version`，
 再区分“没有触发编译”和“补丁已生成但窗口没有更新”，这属于两个不同阶段。
 
-独立夹具 `tests/fixtures/hot-reload/` 固定使用 GPUI Pre 0.3.16 和
+独立夹具 `tests/fixtures/hot-reload/` 固定使用 GPUI 0.3.0 和
 Dioxus 0.7.10，其 README 提供解析器测试以及原生 builder、原始宏和别名
 的对照步骤。它与 demo 的已验证依赖组合分开维护。
-夹具的 `kit` feature 单独验证 Kit 0.13.0 的初始化和根窗口路径。仓库根目录的
+夹具的 `kit` feature 单独验证 Kit 1.0.0 的初始化和根窗口路径。仓库根目录的
 `node scripts/test-hot-reload.mjs` 会用 Dioxus CLI 0.7.10 自动修改临时副本，检查
 原生 render 回调中的版本、PID 和计时状态。它不会点击控件或比较屏幕像素。
 开发版 `cargo rsx dev --check` 或 `doctor --hot-reload --features hotreload,kit` 可先检查环境；通过检查不表示补丁已经生效。
@@ -435,7 +435,7 @@ let preview = gpui_rsx::rsx_expand! {
 如果 `gpui-component` 类型和应用类型不匹配，先检查依赖树：
 
 ```bash
-cargo tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
+cargo tree --manifest-path demo/Cargo.toml --locked -i gpui
 ```
 
 采用[兼容性说明](/gpui-rsx/zh-cn/compatibility/)中的单一 Kit 依赖，通过 `gpui::component` 导入组件。仓库内可用 `cargo xtask check-gpui` 检查配套快照和共享的 GPUI 类型。
@@ -456,14 +456,14 @@ cargo check --manifest-path demo/Cargo.toml --bins --locked
 error[E0658]: use of unstable library feature `trim_prefix_suffix`
 ```
 
-GPUI Kit 0.13.0 需要 Rust 1.100 或更高版本，但 `gpui-pre` 没有声明 `rust-version`，Cargo 无法提示这个要求。升级工具链（`rustup update stable`，或在 `rust-toolchain.toml` 中固定 `1.100.1`）后重新构建。详见[兼容性](/gpui-rsx/zh-cn/compatibility/#应用的-rust-版本)。
+Kit 1.0.0 仍重导出 `gpui-pre-macros`。请使用 demo 固定的 Rust 1.100.1；如果两个通配符导入使派生宏冲突，写作 `#[derive(gpui::IntoElement)]`。
 
 ## 获取帮助
 
 提交 issue 时请包含：
 
 - GPUI-RSX 版本。
-- `cargo tree -i gpui-pre` 中解析到的 GPUI 快照版本和 source。
+- `cargo tree -i gpui` 中解析到的 GPUI 快照版本和 source。
 - 最小 RSX 片段。
 - 完整编译错误或运行时现象。
 - 问题是否能在 `demo/` crate 中复现。
