@@ -34,6 +34,7 @@ use tag::{TagInputs, base_receiver, extract_child_slot_ident, generate_tag, is_n
 struct AttrAnalysis {
     name: Option<String>,
     static_class: Option<String>,
+    compiled: Option<Vec<TokenStream>>,
     needs_id: bool,
 }
 
@@ -47,7 +48,13 @@ impl AttrAnalysis {
     }
 }
 
-fn analyze_attr(attr: &RsxAttribute, mode: ClassMode) -> AttrAnalysis {
+type LiteralCache = std::collections::HashMap<String, (bool, Vec<TokenStream>)>;
+
+fn analyze_attr(
+    attr: &RsxAttribute,
+    mode: ClassMode,
+    cache: Option<&mut LiteralCache>,
+) -> AttrAnalysis {
     match attr {
         RsxAttribute::Value { name, value: _ } if name == "id" || name == "key" => {
             AttrAnalysis::default()
@@ -62,6 +69,26 @@ fn analyze_attr(attr: &RsxAttribute, mode: ClassMode) -> AttrAnalysis {
             } else {
                 None
             };
+            if let (Some(class), Some(cache)) = (&static_class, cache) {
+                if let Some((needs_id, compiled)) = cache.get(class) {
+                    return AttrAnalysis {
+                        needs_id: *needs_id,
+                        compiled: Some(compiled.clone()),
+                        ..Default::default()
+                    };
+                }
+                let needs_id = class.split_ascii_whitespace().any(is_stateful_class);
+                let (compiled, reusable) =
+                    super::class::compile_literal(class, mode, syn::spanned::Spanned::span(value));
+                if reusable {
+                    cache.insert(class.clone(), (needs_id, compiled.clone()));
+                }
+                return AttrAnalysis {
+                    needs_id,
+                    compiled: Some(compiled),
+                    ..Default::default()
+                };
+            }
             let needs_id = if let Some(class) = static_class.as_deref() {
                 class.split_ascii_whitespace().any(is_stateful_class)
             } else {
@@ -116,6 +143,7 @@ type CodegenResult = Result<TokenStream, CodegenErrors>;
 
 #[derive(Default)]
 struct GenerationState {
+    literals: Option<LiteralCache>,
     dynamic_used: bool,
     diagnostics: Vec<SemanticDiagnostic>,
 }
@@ -164,7 +192,13 @@ pub fn generate_body_with_diagnostics(body: &RsxBody, mode: ClassMode) -> BodyEx
 
 fn expand_body(body: &RsxBody, mode: ClassMode, erase_roots: bool) -> BodyExpansion {
     let inline_runtime = mode.dynamic_runtime_path().is_none();
-    let mut state = GenerationState::default();
+    let mut state = GenerationState {
+        literals: match body {
+            RsxBody::Single(element) if element.children.is_empty() => None,
+            _ => Some(LiteralCache::new()),
+        },
+        ..Default::default()
+    };
     let tokens = match generate_body_checked(body, mode, &mut state, erase_roots) {
         Ok(tokens) => tokens,
         Err(error) => {
@@ -436,8 +470,13 @@ fn generate_element_inner(
         skip_slot_attr,
         require_loop_key,
         &mode,
+        state.literals.as_mut(),
         |attr, analysis| {
             if let Some(analysis) = analysis {
+                if let Some(compiled) = analysis.compiled {
+                    methods.extend(compiled);
+                    return;
+                }
                 generate_attr_methods_with_mode(
                     attr,
                     analysis.hints(unknown_class_handler),

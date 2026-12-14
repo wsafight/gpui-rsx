@@ -350,6 +350,15 @@ pub fn parse_class_string_with_mode(
     mode: ClassMode,
     span: Span,
 ) -> Vec<TokenStream> {
+    compile_literal(class_str, mode, span).0
+}
+
+pub(super) fn compile_literal(
+    class_str: &str,
+    mode: ClassMode,
+    span: Span,
+) -> (Vec<TokenStream>, bool) {
+    let mut reusable = true;
     let mut methods = Vec::new();
     let mut variants: Vec<(Variant, Vec<TokenStream>)> = Vec::new();
 
@@ -358,11 +367,13 @@ pub fn parse_class_string_with_mode(
         let tokens = match analysis.outcome {
             ClassOutcome::Supported(tokens) => {
                 if let Some(message) = negative_size_warning(class, mode.clone()) {
+                    reusable = false;
                     methods.push(warning(&message, span));
                 }
                 tokens
             }
             ClassOutcome::PassThrough { tokens, suggestion } => {
+                reusable = false;
                 methods.push(warning(
                     &passthrough_message(class, suggestion.as_deref()),
                     span,
@@ -370,10 +381,12 @@ pub fn parse_class_string_with_mode(
                 tokens
             }
             ClassOutcome::Ignored { message } => {
+                reusable = false;
                 methods.push(warning(&message, span));
                 continue;
             }
             ClassOutcome::Error { message } => {
+                reusable = false;
                 methods.push(compile_error_at(&message, span));
                 continue;
             }
@@ -388,7 +401,7 @@ pub fn parse_class_string_with_mode(
     }
 
     methods.extend(variants.iter().map(|(variant, inner)| variant.call(inner)));
-    methods
+    (methods, reusable)
 }
 
 /// 单个已知 class 的方法调用（供动态 class 快速路径使用）。

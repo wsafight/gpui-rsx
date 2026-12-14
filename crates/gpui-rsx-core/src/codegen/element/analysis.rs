@@ -20,6 +20,7 @@ pub(super) fn prepare<'ast>(
     skip_slot_attr: bool,
     require_loop_key: bool,
     mode: &ClassMode,
+    mut cache: Option<&mut super::LiteralCache>,
     mut visit: impl FnMut(&'ast RsxAttribute, Option<AttrAnalysis>),
 ) -> Result<Plan<'ast>, SemanticDiagnostic> {
     let tag_str = element.name.to_string();
@@ -73,7 +74,7 @@ pub(super) fn prepare<'ast>(
             }
             RsxAttribute::Value { name, .. } if name == "onUnknownClass" => {}
             _ => {
-                let analysis = analyze_attr(attr, mode.clone());
+                let analysis = analyze_attr(attr, mode.clone(), cache.as_deref_mut());
                 if !needs_id && analysis.needs_id {
                     needs_id = true;
                 }
@@ -154,7 +155,7 @@ impl<'ast> BodySemantics<'ast> {
         errors: &mut Vec<SemanticDiagnostic>,
     ) {
         let mut dynamic_class = false;
-        let plan = prepare(element, false, in_loop, mode, |attr, analysis| {
+        let plan = prepare(element, false, in_loop, mode, None, |attr, analysis| {
             if let RsxAttribute::Value { name, value } = attr
                 && name == "class"
                 && analysis.is_some_and(|facts| facts.static_class.is_none())
@@ -205,6 +206,30 @@ impl<'ast> BodySemantics<'ast> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repeated_literal_reuses_id_and_variant_order_without_caching_diagnostics() {
+        let mut cache = super::super::LiteralCache::new();
+        let body: RsxBody =
+            syn::parse_quote!(<div class="active:opacity-75 hover:bg-blue-500 active:bg-red-500"/>);
+        let RsxBody::Single(element) = body else {
+            unreachable!()
+        };
+        for _ in 0..2 {
+            let facts = analyze_attr(&element.attributes[0], ClassMode::STRICT, Some(&mut cache));
+            assert!(facts.needs_id);
+            let tokens = facts.compiled.unwrap();
+            assert_eq!(tokens.len(), 2);
+            assert!(tokens[0].to_string().contains("active"));
+            assert!(tokens[1].to_string().contains("hover"));
+        }
+        let body: RsxBody = syn::parse_quote!(<div class="not-a-real-class"/>);
+        let RsxBody::Single(element) = body else {
+            unreachable!()
+        };
+        analyze_attr(&element.attributes[0], ClassMode::STRICT, Some(&mut cache));
+        assert_eq!(cache.len(), 1);
+    }
 
     #[test]
     fn analysis_matches_expansion_including_spans_and_error_order() {
