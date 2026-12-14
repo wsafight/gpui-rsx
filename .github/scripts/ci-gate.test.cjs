@@ -19,7 +19,7 @@ test('documentation-only runs accept intentional skips', () => {
 });
 
 test('required tasks cannot silently skip, cancel, fail or disappear', () => {
-  for (const result of ['skipped', 'cancelled', 'failure', undefined]) {
+  for (const result of ['skipped', 'cancelled', 'abandoned', 'failure', undefined]) {
     const jobs = docsRun();
     jobs.site = { result };
     assert.match(failures(jobs).join('\n'), /site:.*required/);

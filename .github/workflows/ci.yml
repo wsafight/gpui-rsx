@@ -122,6 +122,8 @@ jobs:
     if: needs.changes.outputs.core == 'true' || needs.changes.outputs.tooling == 'true'
     name: Test Suite
     runs-on: ${{ matrix.os }}
+    # Share each macOS slot with one native check to limit hosted runner demand per run.
+    concurrency: ci-${{ github.run_id }}-${{ matrix.os }}-${{ matrix.rust }}
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
@@ -165,6 +167,7 @@ jobs:
     if: needs.changes.outputs.demo == 'true'
     name: Demo GPUI Check
     runs-on: ${{ matrix.os }}
+    concurrency: ci-${{ github.run_id }}-${{ matrix.os }}-${{ matrix.os == 'macos-latest' && 'stable' || 'demo' }}
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
@@ -224,6 +227,7 @@ jobs:
     if: needs.changes.outputs.core == 'true'
     name: GPUI 0.2.2 Feedback Regressions
     runs-on: macos-latest
+    concurrency: ci-${{ github.run_id }}-macos-latest-beta
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -502,7 +506,7 @@ jobs:
       - uses: ./.github/actions/setup-ci-tool
         with:
           tool: bun
-          version: 1.4.4
+          version: 1.4.5
       - name: Build VS Code extension
         run: |
           bun install --cwd editors/vscode --frozen-lockfile

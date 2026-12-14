@@ -6,8 +6,9 @@ const path = require('node:path');
 const test = require('node:test');
 
 const installer = path.resolve(__dirname, '../../scripts/install-ci-tool.sh');
+const bunVersion = readFileSync(path.join(__dirname, '../../docs/.bun-version'), 'utf8').trim();
 const versions = [
-  ['bun', '1.4.4', 'bun', '1.4.4'],
+  ['bun', bunVersion, 'bun', bunVersion],
   ['binaryen', '130.0.0', 'wasm-opt', 'wasm-opt version 130 (version_130)'],
   ['wasm-pack', '0.15.1', 'wasm-pack', 'wasm-pack 0.15.1'],
   ['wasm-bindgen-cli', '0.2.130', 'wasm-bindgen', 'wasm-bindgen 0.2.130'],
@@ -116,17 +117,19 @@ test('package-manager failures are propagated instead of skipping checks', conte
 
 test('unknown tools, floating versions and missing arguments are rejected before installation', context => {
   const setup = fixture(context);
-  for (const args of [[], ['other', '1.4.4', setup.installRoot], ['bun', 'latest', setup.installRoot]]) {
+  for (const args of [[], ['other', bunVersion, setup.installRoot], ['bun', 'latest', setup.installRoot]]) {
     assert.equal(setup.run({}, args).status, 1);
   }
   assert.throws(() => setup.command(), { code: 'ENOENT' });
 });
 
 test('workflows share the cached installer without weakening optimization or audits', () => {
-  const workflows = ['ci.yml', 'docs.yml'].map(name => readFileSync(path.join(__dirname, '../workflows', name), 'utf8'));
+  const workflows = ['ci.yml', 'docs.yml', 'preflight.yml'].map(name => readFileSync(path.join(__dirname, '../workflows', name), 'utf8'));
+  assert.equal(require('../../docs/package.json').packageManager, `bun@${bunVersion}`);
   for (const workflow of workflows) {
     assert.doesNotMatch(workflow, /oven-sh\/setup-bun|bun-version:/);
-    assert.match(workflow, /uses: \.\/\.github\/actions\/setup-ci-tool\n\s+with:\n\s+tool: bun\n\s+version: 1\.4\.4/);
+    const installs = workflow.matchAll(/uses: \.\/\.github\/actions\/setup-ci-tool\n(?:\s+if: .*\n)?\s+with:\n\s+tool: bun\n\s+version: (\S+)/g);
+    assert.deepEqual(new Set(Array.from(installs, match => match[1])), new Set([bunVersion]));
   }
   for (const [tool, version] of versions.slice(1)) {
     assert.ok(workflows[0].includes(`tool: ${tool}\n          version: ${version}`));
