@@ -54,7 +54,6 @@ export default defineConfig({
       ],
       sidebar: [
         group('Essentials', '入门', [
-          { slug: '', label: 'Overview', translations: { 'zh-CN': '文档首页' } },
           'getting-started', 'examples/counter', 'compatibility', 'playground',
         ], false),
         group('RSX syntax', 'RSX 语法', [

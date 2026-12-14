@@ -83,6 +83,9 @@ for (const locale of ['', 'zh-cn/']) {
 
         await page.goto(`${locale}getting-started/`);
         await openMobileNavigation(page);
+        const essentials = page.locator('#starlight__sidebar details').first();
+        await expect(essentials.locator('a').first()).toHaveAttribute('href', `/gpui-rsx/${locale}getting-started/`);
+        await expect(essentials.locator(`a[href="/gpui-rsx/${locale}"]`)).toHaveCount(0);
         const demoLink = page.locator('#starlight__sidebar a').filter({ hasText: locale ? '可运行示例' : 'Runnable Demos' });
         await expect(demoLink).toHaveCount(1);
         await demoLink.click();

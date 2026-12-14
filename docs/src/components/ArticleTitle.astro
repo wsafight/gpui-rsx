@@ -5,7 +5,7 @@ import DefaultTitle from '@astrojs/starlight/components/PageTitle.astro';
 const { sidebar, siteTitleHref, lang, hasSidebar } = Astro.locals.starlightRoute;
 const group = sidebar.find(item => item.type === 'group' && item.entries.some(child => child.type === 'link' && child.isCurrent));
 const zh = lang.toLowerCase().startsWith('zh');
-const first = group?.type === 'group' ? group.entries.find(item => item.type === 'link' && item.href !== siteTitleHref) : undefined;
+const first = group?.type === 'group' ? group.entries[0] : undefined;
 ---
 
 {hasSidebar && group && first?.type === 'link' && (
