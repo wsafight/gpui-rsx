@@ -33,6 +33,28 @@ fn resolves_snapshot_sources_instead_of_the_kit_facade_and_rejects_ambiguity() {
 }
 
 #[test]
+fn resolves_the_engine_macro_edge_even_when_kit_reexports_legacy_derives() {
+    let mut graph = serde_json::json!({
+        "packages": [
+            {"id":"kit", "name":"gpui-kit"},
+            {"id":"engine", "name":"gpui"},
+            {"id":"legacy", "name":"gpui-pre-macros", "manifest_path":"/legacy/Cargo.toml"},
+            {"id":"current", "name":"gpui-macros", "manifest_path":"/current/Cargo.toml"}
+        ],
+        "resolve":{"nodes":[
+            {"id":"kit", "deps":[{"name":"gpui_macros","pkg":"legacy"}]},
+            {"id":"engine", "deps":[{"name":"gpui_macros","pkg":"current"}]}
+        ]}
+    });
+    assert_eq!(
+        package_root(&graph, "gpui_macros").unwrap(),
+        Path::new("/current")
+    );
+    graph["resolve"]["nodes"][1]["deps"] = serde_json::json!([]);
+    assert!(package_root(&graph, "gpui_macros").is_err());
+}
+
+#[test]
 fn signatures_detect_type_and_generic_bound_changes_with_equal_arity() {
     let a: syn::ItemTrait =
         syn::parse_quote! { trait A { fn set<T: Into<Hsla>>(self, value:T)->Self; } };

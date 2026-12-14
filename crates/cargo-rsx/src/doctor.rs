@@ -269,6 +269,9 @@ mod tests {
     fn checks_companion_crates_for_each_engine() {
         for (engine, companion) in [
             ("gpui", "gpui_macros"),
+            ("gpui", "gpui-macros"),
+            ("gpui", "gpui_platform"),
+            ("gpui", "gpui_platform_web"),
             ("gpui-pre", "gpui-pre-macros"),
             ("gpui-fast", "gpui-fast-platform"),
         ] {
