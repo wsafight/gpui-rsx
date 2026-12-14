@@ -688,6 +688,36 @@ mod tests {
     }
 
     #[test]
+    fn loop_key_actions_preserve_constructor_arguments() {
+        for (constructor, attrs) in [
+            ("Button(row.id)", "onClick={handler}"),
+            (
+                "ui::Button(format!(\"{}\", row.id), /* ) */)",
+                "small onClick={handler}",
+            ),
+            ("Button()", "activeClass=\"bg-red-500\""),
+        ] {
+            let source = format!(
+                "fn f(){{let label=\"中文😀\";rsx!{{<div>{{for row in rows {{<{constructor} {attrs}/>}}}}</div>}};}}"
+            );
+            let (actions, _) = request_at("textDocument/codeAction", &source, 0, json!({}));
+            assert_eq!(actions.as_array().unwrap().len(), 1, "{actions}");
+            let edit = &actions[0]["edit"]["changes"]["file:///tmp/rsx-lsp-test.rs"][0];
+            let start = offset(&source, &edit["range"]["start"]);
+            let end = offset(&source, &edit["range"]["end"]);
+            let mut fixed = source.clone();
+            fixed.replace_range(start..end, edit["newText"].as_str().unwrap());
+            assert!(
+                fixed.contains(&format!("<{constructor} key={{todo!(")),
+                "{fixed}"
+            );
+            assert!(fixed.contains(attrs), "{fixed}");
+            let document = Document::new("file:///tmp/rsx-lsp-test.rs", &fixed);
+            assert!(diagnostics(&document).is_empty(), "{fixed}");
+        }
+    }
+
+    #[test]
     fn diagnostics_map_severities_and_carry_suggestions() {
         let source =
             "fn f(){rsx!{<div class=\"flex-colum\"/>};rsx_strict!{<p class=\"nonsense\"/>};}";

@@ -1,5 +1,6 @@
 //! Formatting and explicit, behavior-preserving spacing migration.
 use crate::{byte_offset, class_literals, macro_calls, nested_macro_calls, walk_body};
+use gpui_rsx_core::codegen::tables::{split_length_class, supports_negative_length};
 use gpui_rsx_core::syntax::{RsxAttribute, RsxBody, RsxElement, RsxNode};
 use quote::ToTokens;
 use syn::spanned::Spanned;
@@ -296,7 +297,7 @@ pub fn migrate_rust(source: &str) -> Result<String, String> {
                     let value = lit.value();
                     let converted = value
                         .split_ascii_whitespace()
-                        .map(migrate_class)
+                        .map(|class| rescale_length(class, 0.25))
                         .collect::<Vec<_>>()
                         .join(" ");
                     if converted != value {
@@ -322,18 +323,16 @@ pub fn migrate_rust(source: &str) -> Result<String, String> {
     Ok(out)
 }
 
-fn migrate_class(class: &str) -> String {
-    let (variant, base) = class
-        .rsplit_once(':')
-        .map(|(v, b)| (format!("{v}:"), b))
-        .unwrap_or_else(|| (String::new(), class));
-    if let Some((_, value, _)) = gpui_rsx_core::codegen::tables::split_length_class(base)
-        && !value.contains(['[', '/', '%'])
-        && let Ok(n) = value.parse::<f32>()
-        && n.is_finite()
+pub(crate) fn rescale_length(class: &str, factor: f32) -> String {
+    let base = class.rsplit(':').next().unwrap_or(class);
+    let unsigned = base.strip_prefix('-').unwrap_or(base);
+    if let Some((method, value, _)) = split_length_class(unsigned)
+        && (unsigned == base || supports_negative_length(method))
+        && let Ok(number) = value.parse::<f32>()
+        && (number * factor).is_finite()
     {
-        let prefix = &base[..base.len() - value.len()];
-        return format!("{variant}{prefix}{}", n / 4.0);
+        let prefix = &class[..class.len() - value.len()];
+        return format!("{prefix}{}", number * factor);
     }
     class.into()
 }

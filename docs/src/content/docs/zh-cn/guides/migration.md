@@ -140,7 +140,7 @@ UTF-16 位置依次应用，未修改的宏复用诊断结果。同一次 RSX �
 ```toml
 [dependencies]
 gpui = { package = "gpui-kit", version = "=0.13.0" }
-gpui-rsx = "0.14.0"
+gpui-rsx = "0.14.1"
 ```
 
 Kit 0.13.0 固定 `gpui-pre = 0.3.16`。从 `gpui::component` 导入带样式控件，

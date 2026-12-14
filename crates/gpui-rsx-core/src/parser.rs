@@ -2,7 +2,7 @@
 //!
 //! 解析类似 JSX 的语法结构
 
-use crate::codegen::tables::is_stateful_class;
+use crate::codegen::tables::{is_element_only_class, is_stateful_class};
 use crate::diagnostics::*;
 use proc_macro2::{Delimiter, Span, TokenStream, TokenTree};
 use quote::ToTokens;
@@ -489,7 +489,7 @@ fn parse_state_class_lit(value: Expr, attr_name: &Ident) -> Result<syn::LitStr> 
         let class_value = lit_str.value();
         if let Some(class) = class_value
             .split_ascii_whitespace()
-            .find(|class| is_stateful_class(class) || matches!(*class, "debug-outline"))
+            .find(|class| class.contains(':') || is_element_only_class(class))
         {
             return Err(state_class_unsupported_class_error(
                 attr_name, &lit_str, class,
@@ -641,11 +641,30 @@ mod tests {
             .to_string();
         assert!(error.contains("debug-outline"), "{error}");
         for attribute in ["hoverClass", "focusClass", "activeClass"] {
+            for class in [
+                "hover:bg-red-500",
+                "focus:opacity-50",
+                "group-hover/row:flex",
+                "group",
+                "group/row",
+                "overflow-scroll",
+            ] {
+                let source = format!(r#"<div {attribute}="flex {class}" />"#);
+                let error = parse(&source)
+                    .err()
+                    .expect("element-only class")
+                    .to_string();
+                assert!(
+                    error.contains(class) && error.contains(attribute),
+                    "{error}"
+                );
+            }
             assert!(
                 parse(&format!("<div {attribute}=\"bg-red-500\" />")).is_ok(),
                 "{attribute}"
             );
         }
+        assert!(parse(r#"<div whenClass={(show, "hover:bg-red-500 group/row")} />"#).is_ok());
     }
 
     #[test]

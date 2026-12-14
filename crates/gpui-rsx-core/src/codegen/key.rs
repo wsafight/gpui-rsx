@@ -1,7 +1,8 @@
 //! Borrow keys once; concrete integers use GPUI's allocation-free named integer IDs.
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{quote, quote_spanned};
 
+use crate::SemanticDiagnostic;
 use crate::parser::RsxElementName;
 
 pub(super) fn make_auto_id(tag_name: &RsxElementName) -> TokenStream {
@@ -14,6 +15,7 @@ pub(super) fn make_keyed_auto_id(
     tag_name: &RsxElementName,
     key_expr: &syn::Expr,
     gpui: &syn::Path,
+    loop_warnings: Option<&mut Vec<SemanticDiagnostic>>,
 ) -> TokenStream {
     let location = tag_name.span().start();
     let prefix_suffix = format!(
@@ -21,7 +23,21 @@ pub(super) fn make_keyed_auto_id(
         tag_name, location.line, location.column
     );
     if let Some(static_suffix) = static_key_suffix(key_expr) {
-        return quote! { concat!(file!(), #prefix_suffix, #static_suffix) };
+        let id = quote! { concat!(file!(), #prefix_suffix, #static_suffix) };
+        if let Some(warnings) = loop_warnings {
+            let diagnostic = SemanticDiagnostic::constant_loop_key(key_expr);
+            let usage = quote_spanned! {diagnostic.span=> __RsxConstantLoopKey };
+            let message = &diagnostic.message;
+            let warned = quote! {{
+                #[deprecated(note = #message)]
+                struct __RsxConstantLoopKey;
+                let _ = #usage;
+                #id
+            }};
+            warnings.push(diagnostic);
+            return warned;
+        }
+        return id;
     }
     dynamic_key(&prefix_suffix, key_expr, gpui)
 }

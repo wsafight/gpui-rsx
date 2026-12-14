@@ -1,0 +1,11 @@
+error: use of deprecated unit struct `main::{closure#0}::__RsxConstantLoopKey`: A literal `key` in a for-loop produces the same ID on every iteration. Use a stable per-item value such as `key={item.id}`.
+ --> tests/ui/constant_loop_key.rs:9:22
+  |
+9 |             <div key="same" onClick={|_, _, _| {}} />
+  |                      ^^^^^^
+  |
+note: the lint level is defined here
+ --> tests/ui/constant_loop_key.rs:1:9
+  |
+1 | #![deny(deprecated)]
+  |         ^^^^^^^^^^

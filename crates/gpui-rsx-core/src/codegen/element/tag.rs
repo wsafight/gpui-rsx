@@ -25,6 +25,16 @@ pub(super) fn is_native_tag(name: &RsxElementName, tag_str: &str) -> bool {
             || matches!(tag_str, "svg" | "img" | "canvas" | "uniform_list"))
 }
 
+pub(super) fn base_receiver(base: &syn::Expr) -> TokenStream {
+    match base {
+        syn::Expr::Call(_)
+        | syn::Expr::MethodCall(_)
+        | syn::Expr::Path(_)
+        | syn::Expr::Paren(_) => quote! { #base },
+        _ => quote! { (#base) },
+    }
+}
+
 pub(super) fn extract_child_slot_ident(element: &RsxElement) -> Option<syn::Ident> {
     let slot_lit = element.attributes.iter().find_map(|attr| match attr {
         RsxAttribute::Value {
@@ -65,12 +75,10 @@ pub(super) fn generate_tag(
 ) -> Result<TokenStream, CodegenErrors> {
     if let Some(args) = inputs.args {
         if is_native_tag(name, tag_str) {
-            let err =
-                crate::diagnostics::unsupported_native_constructor_args_error(&name.path, tag_str);
-            return Err(CodegenErrors {
-                tokens: err.to_compile_error(),
-                diagnostics: Vec::new(),
-            });
+            return Err(SemanticDiagnostic::unsupported_native_constructor_args(
+                &name.path, tag_str,
+            )
+            .into());
         }
         let path = &name.path;
         let is_type_ctor = path.segments.last().is_some_and(|seg| {

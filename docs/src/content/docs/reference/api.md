@@ -105,6 +105,8 @@ rsx! {
 
 `whenClass` requires a string literal and rejects stateful scroll classes.
 
+`hoverClass`, `focusClass` and `activeClass` accept plain style classes only. Place variants such as `hover:bg-red-500` and element classes such as `group` or `group/row` in `class` instead.
+
 ## Class Support Summary
 
 | Area | Examples |
@@ -132,6 +134,8 @@ The macro injects `.id(...)` automatically when any of the following are present
 | Scroll classes | `overflow-scroll`, `overflow-x-scroll`, `overflow-y-scroll` |
 
 Inside `{for ...}`, stateful elements must specify `id={...}` or `key={...}`. `groupHover`, `scrollbarWidth`, and mouse exit/pressure/pinch handlers do **not** require a stateful ID.
+
+`rsx/constant-loop-key` warns when a literal such as `key="same"` would repeat an automatic ID. Use `key={item.id}` or another stable per-item value.
 
 ## Return Shapes
 
