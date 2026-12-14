@@ -4,6 +4,18 @@ import { readFile } from 'node:fs/promises';
 import { initSync, analyze, analyze_with_theme, format, convert, convert_with_options } from '../docs/public/playground/pkg/gpui_rsx_wasm.js';
 
 initSync({ module: await readFile(new URL('../docs/public/playground/pkg/gpui_rsx_wasm_bg.wasm',import.meta.url)) });
+const cases = JSON.parse(await readFile(new URL('../tests/fixtures/diagnostics.json', import.meta.url), 'utf8'));
+for (const { body, target, code, severity, suggestion, replacement } of cases) {
+  const { diagnostics } = JSON.parse(analyze(body, false, false));
+  assert.equal(diagnostics.length, 1);
+  const { start, end, ...diagnostic } = diagnostics[0];
+  assert.equal(diagnostic.code, code);
+  assert.equal(diagnostic.severity, severity);
+  assert.equal(diagnostic.suggestion, suggestion);
+  assert.equal(Buffer.from(body).subarray(start, end).toString(), target);
+  const fixed = body.replace(target, suggestion ?? replacement);
+  assert.deepEqual(JSON.parse(analyze(fixed, false, false)).diagnostics, []);
+}
 const loop = JSON.parse(analyze('<div>{for item in items {<button onClick={handler}/>}}</div>', true, false));
 assert.equal(loop.diagnostics[0].code, 'rsx/missing-loop-key');
 assert.match(loop.diagnostics[0].suggestion, /key=/);

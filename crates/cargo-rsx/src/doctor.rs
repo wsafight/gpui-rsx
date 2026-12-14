@@ -19,7 +19,7 @@ fn selected_dependency(package: &Value, node: &Value, target: &Value) -> bool {
         Some("gpui-fast" | "gpui-fast-platform" | "gpui-fast-web") => fast,
         Some(
             "gpui" | "gpui-pre" | "gpui_platform" | "gpui-pre-platform" | "gpui_web"
-            | "gpui-pre-web",
+            | "gpui-pre-web" | "gpui_platform_web",
         ) => !fast,
         _ => true,
     }
@@ -119,7 +119,12 @@ pub fn inspect(metadata: &Value) -> Value {
         let companion_names: &[&str] = match engine_name {
             "gpui-pre" => &["gpui-pre-macros", "gpui-pre-platform"],
             "gpui-fast" => &["gpui-fast-macros", "gpui-fast-platform"],
-            _ => &["gpui_macros", "gpui_platform"],
+            _ => &[
+                "gpui_macros",
+                "gpui-macros",
+                "gpui_platform",
+                "gpui_platform_web",
+            ],
         };
         for companion in packages
             .iter()
@@ -264,6 +269,9 @@ mod tests {
     fn checks_companion_crates_for_each_engine() {
         for (engine, companion) in [
             ("gpui", "gpui_macros"),
+            ("gpui", "gpui-macros"),
+            ("gpui", "gpui_platform"),
+            ("gpui", "gpui_platform_web"),
             ("gpui-pre", "gpui-pre-macros"),
             ("gpui-fast", "gpui-fast-platform"),
         ] {

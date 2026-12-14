@@ -12,6 +12,7 @@ pub(super) fn run(opt: &Options) -> Result<i32, String> {
         } else {
             gpui_rsx_tools::analyze_rust(&source, mode)
         };
+        let lines = std::cell::OnceCell::new();
         for diagnostic in diagnostics {
             failed |= match diagnostic.severity {
                 DiagnosticSeverity::Error => true,
@@ -36,14 +37,10 @@ pub(super) fn run(opt: &Options) -> Result<i32, String> {
             if rank(diagnostic.severity) > maximum {
                 continue;
             }
-            let line = source[..diagnostic.start]
-                .bytes()
-                .filter(|&b| b == b'\n')
-                .count()
-                + 1;
-            // Columns count characters, as editors and rustc do, not bytes.
-            let line_start = source[..diagnostic.start].rfind('\n').map_or(0, |n| n + 1);
-            let column = source[line_start..diagnostic.start].chars().count() + 1;
+            let (line, column) = lines
+                .get_or_init(|| gpui_rsx_tools::LineIndex::new(&source))
+                .scalar_position(&source, diagnostic.start);
+            let (line, column) = (line + 1, column + 1);
             if !opt.json {
                 println!(
                     "{}:{line}:{column}: {}: {}",

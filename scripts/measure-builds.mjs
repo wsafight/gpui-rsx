@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -60,7 +60,8 @@ for (const phase of ['cold', 'unchanged', 'edit-view']) {
   if (code !== 0) throw new Error(`${phase} build failed; see ${directory}/${phase}.log`);
   const seconds = Number(((performance.now() - start) / 1000).toFixed(3));
   await copyFile(path.join(target, 'cargo-timings/cargo-timing.html'), path.join(directory, `${phase}.html`));
-  report.measurements.push({ phase, seconds });
+  const binary = path.join(target, 'debug', `gpui-rsx-demo${process.platform === 'win32' ? '.exe' : ''}`);
+  report.measurements.push({ phase, seconds, binaryBytes: (await stat(binary)).size });
   await writeFile(path.join(directory, 'results.json'), JSON.stringify(report, null, 2));
   console.log(`${phase}: ${seconds}s`);
 }

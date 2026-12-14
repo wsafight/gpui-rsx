@@ -1,9 +1,9 @@
 ---
 title: 兼容性
-description: GPUI Kit、gpui-pre、gpui-component、Rust 工具链与自定义依赖别名的兼容性说明。
+description: GPUI Kit、gpui、gpui-component、Rust 工具链与自定义依赖别名的兼容性说明。
 ---
 
-GPUI-RSX 当前的主要验证目标是 **GPUI Kit** 及其锁定的 `gpui-pre` 快照（由 Longbridge 发布的 Zed GPUI 快照系列，版本号与官方 `gpui` crate 相互独立）。
+主要验证目标为 **GPUI Kit 1.0.0** 和官方 `gpui 0.3.0`。Kit 的默认 feature 仍叫 `gpui-pre`；它不代表实际引擎的包名。
 
 宏与 core crate 本身不依赖 GPUI 运行时。将 `gpui-kit` 重命名为 `gpui` 可以让 RSX 展开代码与 GPUI derive 宏自然对齐。
 
@@ -12,20 +12,20 @@ GPUI-RSX 当前的主要验证目标是 **GPUI Kit** 及其锁定的 `gpui-pre` 
 
 | GPUI-RSX | GPUI Kit | GPUI snapshot | Component |
 | --- | --- | --- | --- |
-| `0.14.1` | `0.13.0` | `gpui-pre@0.3.16` | `gpui-component@0.13.0` |
+| `0.15.0` | `1.0.0` | `gpui@0.3.0` | `gpui-component@1.0.0` |
 
 此矩阵来自 demo/Cargo.lock。Kit 统一提供 GPUI、组件和资源；以下 Cargo 别名保留 RSX 展开所需的 gpui:: 路径。请提交应用的 lockfile。
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.13.0" }
-gpui-rsx = "0.14.1"
+gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui-rsx = "0.15.0"
 ```
 <!-- gpui-rsx:compat:end -->
 
 ### 应用的 Rust 版本
 
-GPUI Kit 0.13.0 需要 **Rust 1.100 或更高版本**。它使用的 `gpui-pre` 0.3.16 快照调用了 Rust 1.100 才稳定的 `str::trim_prefix`。`gpui-pre` 没有声明 `rust-version`，所以旧版编译器不会提示最低版本，而是在 `gpui-pre-macros` 中报 `E0658` 错误。`gpui-rsx` crate 本身仍支持 Rust 1.88。
+demo 使用 **Rust 1.100.1**。Kit 仍通过 `gpui-pre-macros 0.3.16` 兼容重导出派生宏，实际引擎的样式表来自 `gpui-macros 0.3.0`。宏和 core 的最低版本为 Rust 1.88，工具和 CLI 为 1.98。
 
 ## 验证范围
 
@@ -50,7 +50,7 @@ GPUI Kit 0.13.0 需要 **Rust 1.100 或更高版本**。它使用的 `gpui-pre` 
 
 ```toml title="Cargo.toml"
 [dependencies]
-engine = { package = "gpui-kit", version = "=0.13.0" }
+engine = { package = "gpui-kit", version = "=1.0.0" }
 ```
 
 ```rust title="src/main.rs"
@@ -94,7 +94,7 @@ cargo +1.100.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --tar
 
 | 项目 | 说明 |
 | --- | --- |
-| 渲染后端 | Kit 默认的 `gpui-pre`（来自 crates.io） |
+| 渲染后端 | Kit 默认的 `gpui`（来自 crates.io） |
 | GPUI-RSX 根 crate MSRV | `1.88.0` |
 | Demo Rust 工具链 | `1.100.1` |
 | Demo 检查命令 | `cargo +1.100.1 check --manifest-path demo/Cargo.toml --bins --locked` |
@@ -121,9 +121,9 @@ cargo test --manifest-path tests/fixtures/gpui-0.2.2/Cargo.toml
 
 ```bash
 cargo xtask check-gpui
-cargo tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
+cargo tree --manifest-path demo/Cargo.toml --locked -i gpui
 ```
 
 ## 同步更新版本
 
-跟随 GPUI Kit 正式版本升级。兼容性工作流会自动选取 crates.io 上最新的非撤回 Kit 版本，同步更新 demo 锁定版本、lockfile、API 表、快照、规范及本页矩阵。GPUI Fast 为可选后端，当前矩阵默认验证 `gpui-pre` 后端。
+跟随 GPUI Kit 正式版本升级。兼容性工作流会自动选取 crates.io 上最新的非撤回 Kit 版本，同步更新 demo 锁定版本、lockfile、API 表、快照、规范及本页矩阵。GPUI Fast 为可选后端，当前矩阵默认验证 `gpui` 后端。

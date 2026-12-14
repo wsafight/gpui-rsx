@@ -16,7 +16,7 @@ scripts/check.sh --proxy --release
 ```
 
 该脚本会运行根 crate 格式、测试、clippy，以及基于固定 lockfile 的真实 GPUI demo
-check/clippy/test。`--release` 模式还会检查 benchmark 目标、确认 demo 中只有一个 `gpui-pre`
+check/clippy/test。`--release` 模式还会检查 benchmark 目标、确认 demo 中只有一个 `gpui`
 实例、构建文档站，并执行 cargo publish dry-run。
 
 ## 发布包内容
@@ -35,7 +35,7 @@ cargo package --list --allow-dirty
 ```bash
 cargo bench --bench class_performance --no-run
 cargo xtask check-gpui
-cargo tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
+cargo tree --manifest-path demo/Cargo.toml --locked -i gpui
 cargo package --list --allow-dirty
 bun install --cwd docs --frozen-lockfile
 bun run --cwd docs check

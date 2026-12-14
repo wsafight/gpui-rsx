@@ -8,11 +8,13 @@ mod diagnostics;
 mod discovery;
 pub mod format;
 mod incremental;
+mod lines;
+pub use lines::LineIndex;
 mod reuse;
 pub use class_tokens::{ClassToken, ClassTokenKind};
 pub mod preview;
 
-use gpui_rsx_core::codegen::attribute::static_class_literals;
+use gpui_rsx_core::queries::static_class_literals;
 use gpui_rsx_core::syntax::{RsxAttribute, RsxBody, RsxElement, RsxNode};
 use gpui_rsx_core::{ClassMode, SpacingScale};
 use proc_macro2::{Span, TokenStream};
@@ -262,10 +264,12 @@ pub struct BodyReport {
 pub fn report_body(source: &str, mode: ClassMode) -> BodyReport {
     match syn::parse_str::<RsxBody>(source) {
         Ok(body) => {
-            let (analysis, (expanded, dynamic)) = analyze_parsed_body(source, &body, mode.clone());
+            let expanded = gpui_rsx_core::generate_body_with_diagnostics(&body, mode.clone());
+            let analysis = analyze_parsed_body(source, &body, mode.clone(), expanded.diagnostics);
             BodyReport {
                 diagnostics: analysis.diagnostics,
-                expansion: pretty_expansion(expanded).map(|code| with_helper_note(code, dynamic)),
+                expansion: pretty_expansion(expanded.tokens)
+                    .map(|code| with_helper_note(code, expanded.uses_inline_runtime)),
                 preview: preview::render_body(&body, mode),
             }
         }
@@ -284,7 +288,8 @@ fn analyze_body_with_ranges(
 ) -> BodyAnalysis {
     match syn::parse_str::<RsxBody>(source) {
         Ok(body) => {
-            let mut result = analyze_parsed_body(source, &body, mode).0;
+            let semantic = gpui_rsx_core::analyze_semantics(&body, mode.clone());
+            let mut result = analyze_parsed_body(source, &body, mode, semantic.diagnostics);
             components::diagnostics(source, &body, components, &mut result.diagnostics);
             result
         }
@@ -296,13 +301,12 @@ fn analyze_body_with_ranges(
     }
 }
 
-/// Lints a parsed body and returns its helper-free expansion, which semantic checks already
-/// need, with whether it references the dynamic class helper.
 fn analyze_parsed_body(
     source: &str,
     body: &RsxBody,
     mode: ClassMode,
-) -> (BodyAnalysis, (TokenStream, bool)) {
+    semantic: Vec<gpui_rsx_core::SemanticDiagnostic>,
+) -> BodyAnalysis {
     let mut analysis = BodyAnalysis {
         class_tokens: Vec::new(),
         literals: Vec::new(),
@@ -341,9 +345,8 @@ fn analyze_parsed_body(
             }
         }
     });
-    let expansion = gpui_rsx_core::generate_body_with_diagnostics(body, mode);
-    diagnostics::semantic_diagnostics(expansion.diagnostics, source, &mut analysis.diagnostics);
-    (analysis, (expansion.tokens, expansion.uses_inline_runtime))
+    diagnostics::semantic_diagnostics(semantic, source, &mut analysis.diagnostics);
+    analysis
 }
 
 pub(crate) fn class_literals(attr: &RsxAttribute) -> Option<Vec<&syn::LitStr>> {

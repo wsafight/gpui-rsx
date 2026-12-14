@@ -1,6 +1,6 @@
 # Dioxus / GPUI-RSX hot-reload reproduction
 
-This standalone workspace pins GPUI Pre 0.3.11 and the Dioxus RSX parser and
+This standalone workspace pins GPUI 0.3.0 and the Dioxus RSX parser and
 change detector to 0.7.10. It does not change the demo's dependency matrix or
 add a runtime dependency to the published macro crates.
 
@@ -119,11 +119,11 @@ click counter retained their state. The CLI also reported `GPUI hot reload appli
 
 ## Kit integration and automated probe
 
-The `kit` feature adds GPUI Kit 0.9.0, which uses the same GPUI Pre 0.3.11
+The `kit` feature adds GPUI Kit 1.0.0, which uses the same official GPUI 0.3.0
 snapshot as this fixture. Both binaries then initialize Kit, install its assets
 and mount its root with `gpui_kit::open_window`. This is a narrow hot-patch check;
 the full generated API contract and native behavior are checked separately by the
-demo against its locked Kit 0.9.0 set.
+demo against its locked Kit 1.0.0 set.
 
 From the repository root:
 

@@ -186,9 +186,9 @@ pub fn missing_required_attribute_error<T: Spanned>(
     syn::Error::new(
         tag_span.span(),
         format!(
-            "Element `<{tag_name}>` requires `{required}` for GPUI 0.2 construction.\n\
+            "Element `<{tag_name}>` requires `{required}` for GPUI construction.\n\
              \x20 help: Use the format: {example}\n\
-             \x20 note: GPUI 0.2 does not expose a zero-argument `{tag_name}()` constructor"
+             \x20 note: GPUI does not expose a zero-argument `{tag_name}()` constructor"
         ),
     )
 }

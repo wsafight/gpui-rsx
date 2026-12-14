@@ -1,0 +1,80 @@
+name: Release preflight
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: [.github/workflows/preflight.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [dry-run, starter]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+      - name: Install GPUI build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libwayland-dev libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev
+      - name: Compare starter builds with the last release on the same runner
+        if: matrix.task == 'starter'
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" "$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^)"
+          cp scripts/measure-builds.mjs "$RUNNER_TEMP/base/scripts/measure-builds.mjs"
+          for revision in "$RUNNER_TEMP/base" "$GITHUB_WORKSPACE"; do
+            cd "$revision"
+            cargo fetch --locked --manifest-path demo/Cargo.toml
+            node scripts/measure-builds.mjs
+            cat target/build-baselines/*/results.json
+          done
+      - uses: actions/upload-artifact@v4
+        if: matrix.task == 'starter'
+        with:
+          name: starter-timings
+          path: |
+            ${{ runner.temp }}/base/target/build-baselines/*/*.*
+            target/build-baselines/*/*.*
+      - if: matrix.task == 'dry-run'
+        run: rustup toolchain install 1.98.1 --profile minimal --target wasm32-unknown-unknown
+      - uses: ./.github/actions/setup-ci-tool
+        if: matrix.task == 'dry-run'
+        with:
+          tool: bun
+          version: 1.4.4
+      - uses: ./.github/actions/setup-ci-tool
+        if: matrix.task == 'dry-run'
+        with:
+          tool: wasm-pack
+          version: 0.15.1
+      - uses: ./.github/actions/setup-ci-tool
+        if: matrix.task == 'dry-run'
+        with:
+          tool: wasm-bindgen-cli
+          version: 0.2.130
+      - uses: ./.github/actions/setup-ci-tool
+        if: matrix.task == 'dry-run'
+        with:
+          tool: binaryen
+          version: 130.0.0
+      - name: Check workspace, real GPUI, documentation and all four packages
+        if: matrix.task == 'dry-run'
+        env:
+          CARGO_INCREMENTAL: 0
+          CARGO_PROFILE_DEV_DEBUG: 0
+          CARGO_PROFILE_TEST_DEBUG: 0
+        run: |
+          cargo fetch --manifest-path demo/Cargo.toml --locked
+          scripts/check.sh --release

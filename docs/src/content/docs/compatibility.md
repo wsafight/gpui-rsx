@@ -1,9 +1,9 @@
 ---
 title: Compatibility
-description: Verified GPUI Kit, gpui-pre, gpui-component, Rust toolchain, and custom alias compatibility details.
+description: Verified GPUI Kit, gpui, gpui-component, Rust toolchain, and custom alias compatibility details.
 ---
 
-GPUI-RSX's primary verified target is **GPUI Kit** and its exact `gpui-pre` snapshot (published by Longbridge with independent version numbers from the official `gpui` crate).
+The primary target is **GPUI Kit 1.0.0** with official `gpui 0.3.0`. Kit still calls its default feature `gpui-pre`; that feature name is not the engine package name.
 
 The macro and core crates have no GPUI runtime dependency. Aliasing `gpui-kit` as `gpui` keeps generated `gpui::` paths and GPUI derives aligned automatically.
 
@@ -12,20 +12,20 @@ The macro and core crates have no GPUI runtime dependency. Aliasing `gpui-kit` a
 
 | GPUI-RSX | GPUI Kit | GPUI snapshot | Component |
 | --- | --- | --- | --- |
-| `0.14.1` | `0.13.0` | `gpui-pre@0.3.16` | `gpui-component@0.13.0` |
+| `0.15.0` | `1.0.0` | `gpui@0.3.0` | `gpui-component@1.0.0` |
 
 This matrix comes from demo/Cargo.lock. Kit supplies GPUI, components and assets; the Cargo alias below preserves the gpui:: path used by RSX expansions. Commit the application lockfile.
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.13.0" }
-gpui-rsx = "0.14.1"
+gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui-rsx = "0.15.0"
 ```
 <!-- gpui-rsx:compat:end -->
 
 ### Rust Version for Applications
 
-GPUI Kit 0.13.0 requires **Rust 1.100 or newer**. Its `gpui-pre` 0.3.16 snapshot calls `str::trim_prefix`, which became stable in Rust 1.100. `gpui-pre` does not declare `rust-version`, so an older compiler fails inside `gpui-pre-macros` with `E0658` instead of reporting the minimum version. The `gpui-rsx` crate itself still supports Rust 1.88.
+The demo uses **Rust 1.100.1**. Kit retains `gpui-pre-macros 0.3.16` for derive re-exports; style templates come from the engine’s `gpui-macros 0.3.0`. Macro/core still support Rust 1.88 and tools/CLI support 1.98.
 
 ## Verification Scope
 
@@ -50,7 +50,7 @@ Prefer `gpui = { package = "gpui-kit", ... }`. If your crate already names the d
 
 ```toml title="Cargo.toml"
 [dependencies]
-engine = { package = "gpui-kit", version = "=0.13.0" }
+engine = { package = "gpui-kit", version = "=1.0.0" }
 ```
 
 ```rust title="src/main.rs"
@@ -94,7 +94,7 @@ cargo +1.100.1 test --manifest-path tests/fixtures/gpui-renamed/Cargo.toml --tar
 
 | Item | Value |
 | --- | --- |
-| Rendering backend | Kit's default `gpui-pre` from crates.io |
+| Rendering backend | Kit's default `gpui` from crates.io |
 | GPUI-RSX root crate MSRV | `1.88.0` |
 | Demo Rust toolchain | `1.100.1` |
 | Demo check command | `cargo +1.100.1 check --manifest-path demo/Cargo.toml --bins --locked` |
@@ -123,9 +123,9 @@ Verify your dependency tree has a single engine instance:
 
 ```bash
 cargo xtask check-gpui
-cargo tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
+cargo tree --manifest-path demo/Cargo.toml --locked -i gpui
 ```
 
 ## Keeping Versions in Sync
 
-Follow GPUI Kit's stable releases. The compatibility workflow tracks the latest non-yanked Kit release on crates.io, updates the demo pin, and regenerates the lockfile, API tables, snapshots, specification, and this matrix. GPUI Fast is optional; the verified matrix covers Kit's default `gpui-pre` backend.
+Follow GPUI Kit's stable releases. The compatibility workflow tracks the latest non-yanked Kit release on crates.io, updates the demo pin, and regenerates the lockfile, API tables, snapshots, specification, and this matrix. GPUI Fast is optional; the verified matrix covers Kit's default `gpui` backend.

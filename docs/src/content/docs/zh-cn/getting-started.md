@@ -16,11 +16,11 @@ description: 安装 GPUI-RSX，配置 GPUI Kit，并运行你的第一个原生 
 
 ```toml title="Cargo.toml"
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.13.0" }
-gpui-rsx = "0.14.1"
+gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui-rsx = "0.15.0"
 ```
 
-GPUI Kit 锁定了匹配的 `gpui-pre` 快照，并统一重导出引擎、`gpui-component` 控件与图标资源。建议将 `Cargo.lock` 提交到仓库，确保团队构建一致。
+GPUI Kit 锁定了匹配的 `gpui` 快照，并统一重导出引擎、`gpui-component` 控件与图标资源。建议将 `Cargo.lock` 提交到仓库，确保团队构建一致。
 
 > 如果你正在从 Zed Git 依赖或官方 `gpui = "0.2.2"` 迁移，请参阅[迁移指南](/gpui-rsx/zh-cn/guides/migration/)。
 

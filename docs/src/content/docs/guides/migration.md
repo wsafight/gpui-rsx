@@ -6,6 +6,14 @@ description: Upgrade GPUI-RSX, adopt RSX in existing views, and align GPUI depen
 
 Start with the section for your current version. Dependency migration from Zed Git and builder-to-RSX examples follow the version notes.
 
+## From 0.14.x to 0.15.0
+
+1. Keep the previous manifest and lockfile together. In an application using Kit, pin `gpui = { package = "gpui-kit", version = "=1.0.0" }`, set `gpui-rsx = "0.15.0"` and use matching 0.15.0 RSX tools. Refresh the lockfile and run `cargo rsx doctor --manifest-path Cargo.toml`. Expect one `gpui@0.3.0` identity. Do not add `gpui-pre` as a second engine.
+2. With both `gpui::*` and `gpui::prelude::*`, qualify `#[derive(gpui::IntoElement)]`. For aliases, retain `[options] gpui-path = "::engine"` in `rsx.toml`. For many dynamic classes, invoke `gpui_rsx::rsx_runtime!();` once at the crate root and set `dynamic-runtime = "rsx_runtime"` under `[options]`. Static classes and the default inline runtime need no changes.
+3. Run `cargo rsx lint --json` and `cargo rsx fmt --check`. `--write` validates input and output before replacing files individually. Review partial progress before retrying a migration: applying the same scale conversion twice changes sizes. To roll back, restore the manifest, lockfile, configuration and any migrated sources together; reinstall the matching 0.14.1 CLI and editor extension.
+
+**Compatibility contract.** No macro syntax changes or new required public AST fields. Existing struct literals remain valid. Public expressions still use `syn 2`; match non-exhaustive enums with `_`. Keep using the core root, `syntax`, `queries` and `analyze_semantics`; hidden codegen paths remain available but are experimental. Diagnostics retain their codes, levels and UTF-8 byte ranges. Lint JSON keeps `ok`, `diagnostics`, one-based character columns and optional `code`/`suggestion`. LSP uses zero-based UTF-16 positions. Hot patching, static preview fidelity and timing measurements remain experimental.
+
 ## From 0.13 to 0.14
 
 RSX syntax, generated code and MSRV floors (Rust 1.88 for macro/core; Rust 1.98 for CLI/tooling) are unchanged. This release moves the verified GPUI target.
@@ -150,11 +158,11 @@ dependencies with Kit, preserving the `gpui` crate name for generated code:
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.13.0" }
-gpui-rsx = "0.14.1"
+gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui-rsx = "0.15.0"
 ```
 
-Kit 0.13.0 pins `gpui-pre = 0.3.16`. Use `gpui::component` for styled controls and
+Kit 1.0.0 pins `gpui = 0.3.0`. Use `gpui::component` for styled controls and
 `gpui::base` for unstyled behavior. Replace `gpui_platform::application()` with
 `gpui::application()`, initialize Kit before opening a window, and mount its root:
 
@@ -424,7 +432,7 @@ For the historical Zed Git target, inspect the application dependency tree. The 
 
 ```bash
 cargo check --manifest-path demo/Cargo.toml --bins --locked
-cargo tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
+cargo tree --manifest-path demo/Cargo.toml --locked -i gpui
 cargo xtask check-gpui
 ```
 

@@ -199,7 +199,9 @@ fn default_unknown_handler(mode: ClassMode) -> TokenStream {
                 }
             });
             if let Ok(mut ignored) = __RSX_IGNORED.lock() {
-                ignored.insert(#class.to_owned());
+                if ignored.len() < 256 && #class.len() <= 256 && !ignored.contains(#class) {
+                    ignored.insert(#class.to_owned());
+                }
             }
         }
     } else {
@@ -208,7 +210,8 @@ fn default_unknown_handler(mode: ClassMode) -> TokenStream {
             static __RSX_WARNED: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> =
                 std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashSet::new()));
             if let Ok(mut warned) = __RSX_WARNED.lock() {
-                if warned.insert(#class.to_owned()) {
+                if warned.len() < 256 && #class.len() <= 256 && !warned.contains(#class) {
+                    warned.insert(#class.to_owned());
                     eprintln!(
                         "[gpui-rsx] warning: dynamic class {:?} ignored at {} (unsupported class)\n  \
                          hint: static literals such as class=\"{}\" are checked at compile time",

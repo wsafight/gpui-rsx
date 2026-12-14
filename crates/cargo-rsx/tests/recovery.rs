@@ -95,6 +95,61 @@ fn position(source: &str, offset: usize) -> Value {
 }
 
 #[test]
+fn macro_lint_and_lsp_share_playground_diagnostics_and_fixes() {
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("../../../tests/fixtures/diagnostics.json")).unwrap();
+    let project = Project::new();
+    let path = project.0.join("src/main.rs");
+    let uri = format!("file://{}", path.display());
+    for case in cases {
+        let body = case["body"].as_str().unwrap();
+        let target = case["target"].as_str().unwrap();
+        let replacement = case["suggestion"]
+            .as_str()
+            .or(case["replacement"].as_str())
+            .unwrap();
+        let fixed = body.replacen(target, replacement, 1);
+        for (body, expected) in [(body, 1), (fixed.as_str(), 0)] {
+            let report = gpui_rsx_tools::report_body(body, gpui_rsx_core::ClassMode::PERMISSIVE);
+            assert_eq!(report.diagnostics.len(), expected, "{body}");
+            let prefix = "fn main() {\r\n    rsx!{";
+            let source = format!("{prefix}{body}}};\r\n}}");
+            fs::write(&path, &source).unwrap();
+            let lint = project.run(&["lint", "src/main.rs", "--json"]);
+            let lint: Value = serde_json::from_slice(&lint.stdout).unwrap();
+            let responses = project.lsp(vec![
+                json!({"id":1,"method":"initialize","params":{}}),
+                json!({"method":"textDocument/didOpen","params":{"textDocument":{"uri":uri,"version":1,"text":source}}}),
+                json!({"id":2,"method":"shutdown"}),
+                json!({"method":"exit"}),
+            ]);
+            let published = &responses[1]["params"]["diagnostics"];
+            assert_eq!(lint["diagnostics"].as_array().unwrap().len(), expected);
+            assert_eq!(published.as_array().unwrap().len(), expected);
+            if let Some(mut diagnostic) = report.diagnostics.into_iter().next() {
+                assert_eq!(&body[diagnostic.start..diagnostic.end], target);
+                diagnostic.start += prefix.len();
+                diagnostic.end += prefix.len();
+                let actual = &lint["diagnostics"][0]["diagnostic"];
+                assert_eq!(actual, &json!(diagnostic));
+                for key in ["code", "severity", "suggestion"] {
+                    assert_eq!(actual[key], case[key]);
+                }
+                let item = &published[0];
+                assert_eq!(item["code"], case["code"]);
+                assert_eq!(item["data"]["suggestion"], case["suggestion"]);
+                assert_eq!(
+                    item["severity"],
+                    if case["severity"] == "error" { 1 } else { 2 }
+                );
+                assert_eq!(item["range"]["start"], position(&source, diagnostic.start));
+                assert_eq!(item["range"]["end"], position(&source, diagnostic.end));
+            }
+        }
+    }
+}
+
+#[test]
 fn batch_format_checks_and_migrations_reject_recoverable_lexical_damage_atomically() {
     for operation in [
         ["fmt", "--write"],
@@ -129,6 +184,22 @@ fn batch_format_checks_and_migrations_reject_recoverable_lexical_damage_atomical
                 broken
             );
         }
+    }
+}
+
+#[test]
+fn writes_reject_balanced_but_invalid_rsx_before_touching_any_file() {
+    for command in ["fmt", "migrate"] {
+        let project = Project::new();
+        let good = "fn main(){rsx!{<div class=\"gap-8\"/>};}";
+        let first = project.0.join("src/main.rs");
+        fs::write(&first, good).unwrap();
+        fs::write(project.0.join("src/z.rs"), "fn bad(){rsx!{<div></span>};}").unwrap();
+        assert_eq!(
+            project.run(&[command, "src", "--write"]).status.code(),
+            Some(2)
+        );
+        assert_eq!(fs::read_to_string(first).unwrap(), good);
     }
 }
 

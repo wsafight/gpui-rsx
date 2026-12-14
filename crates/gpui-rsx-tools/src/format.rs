@@ -1,6 +1,6 @@
 //! Formatting and explicit, behavior-preserving spacing migration.
 use crate::{byte_offset, class_literals, macro_calls, nested_macro_calls, walk_body};
-use gpui_rsx_core::codegen::tables::{split_length_class, supports_negative_length};
+use gpui_rsx_core::queries::{split_length_class, supports_negative_length};
 use gpui_rsx_core::syntax::{RsxAttribute, RsxBody, RsxElement, RsxNode};
 use quote::ToTokens;
 use syn::spanned::Spanned;
@@ -10,6 +10,15 @@ pub fn check_rust_tokens(source: &str) -> Result<(), String> {
         .parse::<proc_macro2::TokenStream>()
         .map(|_| ())
         .map_err(|error| error.to_string())
+}
+
+pub fn validate_rewrite(source: &str) -> Result<(), String> {
+    check_rust_tokens(source)?;
+    for call in nested_macro_calls(source)? {
+        syn::parse_str::<RsxBody>(&source[call.start..call.end])
+            .map_err(|error| format!("{}! at byte {}: {error}", call.name, call.start))?;
+    }
+    Ok(())
 }
 
 /// Copies an embedded Rust expression from the source instead of re-printing its tokens,
@@ -247,8 +256,10 @@ pub fn rust(source: &str) -> Result<String, String> {
     } else {
         "\n"
     };
-    let mut out = source.to_owned();
-    for call in macro_calls(source)?.into_iter().rev() {
+    let lines = crate::LineIndex::new(source);
+    let mut out = String::with_capacity(source.len());
+    let mut cursor = 0;
+    for call in macro_calls(source)? {
         let raw = &source[call.start..call.end];
         if !matches!(unformattable(raw), Ok(None)) {
             continue;
@@ -256,7 +267,7 @@ pub fn rust(source: &str) -> Result<String, String> {
         let Ok(formatted) = body(raw) else {
             continue;
         };
-        let line_start = source[..call.start].rfind('\n').map(|i| i + 1).unwrap_or(0);
+        let line_start = lines.line_start(call.start);
         let indent: String = source[line_start..call.start]
             .chars()
             .take_while(|c| c.is_whitespace())
@@ -272,11 +283,14 @@ pub fn rust(source: &str) -> Result<String, String> {
             })
             .collect::<Vec<_>>()
             .join(newline);
-        out.replace_range(
-            call.start..call.end,
-            &format!("{newline}{formatted}{newline}{indent}"),
-        );
+        out.push_str(&source[cursor..call.start]);
+        out.push_str(newline);
+        out.push_str(&formatted);
+        out.push_str(newline);
+        out.push_str(&indent);
+        cursor = call.end;
     }
+    out.push_str(&source[cursor..]);
     Ok(out)
 }
 
@@ -316,10 +330,18 @@ pub fn migrate_rust(source: &str) -> Result<String, String> {
         });
     }
     edits.sort_by_key(|e| e.0);
-    let mut out = source.to_owned();
-    for (start, end, replacement) in edits.into_iter().rev() {
-        out.replace_range(start..end, &replacement);
+    let mut out = String::with_capacity(source.len());
+    let mut cursor = 0;
+    for (start, end, replacement) in edits {
+        out.push_str(
+            source
+                .get(cursor..start)
+                .ok_or("overlapping migration ranges")?,
+        );
+        out.push_str(&replacement);
+        cursor = end;
     }
+    out.push_str(&source[cursor..]);
     Ok(out)
 }
 

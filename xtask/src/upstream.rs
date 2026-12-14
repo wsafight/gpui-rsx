@@ -36,8 +36,19 @@ fn revisions_from_lock(lock: &str) -> Result<Revisions, String> {
             .map(str::to_owned)
             .ok_or_else(|| format!("missing version for `{name}`"))
     };
+    let engines: Vec<_> = lock
+        .split("[[package]]")
+        .filter_map(|block| field(block, "name"))
+        .filter(|name| matches!(*name, "gpui" | "gpui-pre"))
+        .collect();
+    let [engine] = engines.as_slice() else {
+        return Err(format!(
+            "expected one GPUI engine in demo/Cargo.lock, found {}",
+            engines.len()
+        ));
+    };
     Ok(Revisions {
-        gpui: format!("gpui-pre@{}", version("gpui-pre")?),
+        gpui: format!("{engine}@{}", version(engine)?),
         component: format!("gpui-component@{}", version("gpui-component")?),
         kit_version: version("gpui-kit")?,
     })
@@ -95,21 +106,37 @@ pub fn validate_graph(metadata: &Value) -> Result<Value, String> {
         &["gpui-pre", "gpui", "gpui-fast"]
     };
     let engine = one(names)?;
-    if engine["name"] != "gpui-pre" {
-        return Err("the demo must use Kit's default gpui-pre backend".into());
-    }
+    let name = engine["name"].as_str().ok_or("missing GPUI package name")?;
     let version = engine["version"].as_str().ok_or("missing GPUI version")?;
     let source = engine["source"].as_str().ok_or("missing GPUI source")?;
-    if !source.starts_with("registry+") {
-        return Err("gpui-pre must use a published registry release".into());
+    if !source.starts_with("registry+")
+        || [kit, component, base]
+            .iter()
+            .any(|pkg| pkg["source"] != source)
+    {
+        return Err("Kit, base, component and GPUI must use the same registry".into());
     }
-    for names in [
-        &["gpui-pre-platform", "gpui_platform"][..],
-        &["gpui-pre-macros", "gpui_macros"][..],
-    ] {
-        let package = one(names)?;
+    let companions: &[(&Value, &str)] = if name == "gpui" {
+        &[
+            (engine, "gpui-macros"),
+            (kit, "gpui_platform"),
+            (kit, "gpui_platform_web"),
+        ]
+    } else {
+        &[(engine, "gpui-pre-macros"), (kit, "gpui-pre-platform")]
+    };
+    for &(parent, companion) in companions {
+        let package = one(&[companion])?;
         if package["version"] != version || package["source"] != source {
-            return Err(format!("{} must match gpui-pre@{version}", package["name"]));
+            return Err(format!("{companion} must match {name}@{version}"));
+        }
+        if !nodes
+            .iter()
+            .find(|node| node["id"] == parent["id"])
+            .and_then(|node| node["deps"].as_array())
+            .is_some_and(|deps| deps.iter().any(|dep| dep["pkg"] == package["id"]))
+        {
+            return Err(format!("{} does not resolve {companion}", parent["name"]));
         }
     }
     for package in [kit, component, base] {
@@ -117,11 +144,10 @@ pub fn validate_graph(metadata: &Value) -> Result<Value, String> {
             .iter()
             .find(|node| node["id"] == package["id"])
             .ok_or("missing package in resolved graph")?;
-        let dependency = node["deps"]
+        if !node["deps"]
             .as_array()
-            .and_then(|deps| deps.iter().find(|dep| dep["name"] == "gpui"))
-            .ok_or_else(|| format!("{} has no resolved gpui dependency", package["name"]))?;
-        if dependency["pkg"] != engine["id"] {
+            .is_some_and(|deps| deps.iter().any(|dep| dep["pkg"] == engine["id"]))
+        {
             return Err(format!(
                 "{} resolves a different GPUI instance",
                 package["name"]
@@ -129,7 +155,7 @@ pub fn validate_graph(metadata: &Value) -> Result<Value, String> {
         }
     }
     Ok(serde_json::json!({
-        "gpui": format!("gpui-pre@{version}"),
+        "gpui": format!("{name}@{version}"),
         "component": format!("gpui-component@{}", component["version"].as_str().unwrap()),
         "kit": format!("gpui-kit@{}", kit["version"].as_str().unwrap()),
     }))
@@ -149,7 +175,7 @@ mod tests {
             ("gpui-component", "0.8.0"),
             ("gpui-base", "0.8.0"),
         ];
-        let nodes: Vec<_> = ["gpui-kit", "gpui-component", "gpui-base"]
+        let mut nodes: Vec<_> = ["gpui-kit", "gpui-component", "gpui-base"]
             .iter()
             .map(|id| {
                 json!({
@@ -157,6 +183,11 @@ mod tests {
                 })
             })
             .collect();
+        nodes[0]["deps"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"pkg":"gpui-pre-platform"}));
+        nodes.push(json!({"id":"gpui-pre", "deps":[{"pkg":"gpui-pre-macros"}]}));
         json!({
             "packages": packages.iter().map(|(name, version)| json!({
                 "name": name, "id": name, "version": version,
@@ -164,6 +195,31 @@ mod tests {
             })).collect::<Vec<_>>(),
             "resolve": {"nodes": nodes},
         })
+    }
+
+    #[test]
+    fn official_engine_uses_its_own_macros_not_the_kit_reexport() {
+        let mut data = metadata();
+        for (index, name) in ["gpui", "gpui_platform", "gpui-macros"].iter().enumerate() {
+            data["packages"][index]["name"] = json!(name);
+        }
+        let mut web = data["packages"][1].clone();
+        web["name"] = json!("gpui_platform_web");
+        web["id"] = json!("web");
+        data["packages"]
+            .as_array_mut()
+            .unwrap()
+            .extend([web, json!({"name":"gpui-pre-macros","id":"legacy"})]);
+        data["resolve"]["nodes"][0]["deps"]
+            .as_array_mut()
+            .unwrap()
+            .extend([
+                json!({"pkg":"legacy"}),
+                json!({"name":"gpui_web","pkg":"web"}),
+            ]);
+        assert_eq!(validate_graph(&data).unwrap()["gpui"], "gpui@0.3.9");
+        data["resolve"]["nodes"][3]["deps"][0]["pkg"] = json!("legacy");
+        assert!(validate_graph(&data).unwrap_err().contains("gpui-macros"));
     }
 
     #[test]

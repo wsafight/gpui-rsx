@@ -1,6 +1,7 @@
 //! Request handlers: completion, hover, formatting, colors, semantic tokens and code actions.
 use super::document::{Document, class_at, mode_at};
-use super::protocol::{offset, range};
+#[cfg(test)]
+use super::protocol::offset;
 use gpui_rsx_core::{ClassMode, ClassOutcome, analyze_class, known_classes};
 use serde_json::{Value, json};
 use std::{collections::HashMap, sync::OnceLock};
@@ -71,12 +72,13 @@ pub(super) fn request(
     let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
     let document = docs.get(uri);
     let source = document.map_or("", |document| document.source.as_str());
-    let cursor = offset(source, &params["position"]);
+    let byte = |pos: &Value| document.map_or(0, |doc| doc.lines.offset(source, pos));
+    let cursor = byte(&params["position"]);
     match method {
         // Formatting is opt-in: advertising it makes editors offer this server as the Rust
         // formatter, and it only formats RSX bodies, never the surrounding Rust.
         "initialize" => Ok(json!({"capabilities":{
-            "positionEncoding":"utf-16", "textDocumentSync":{"openClose":true,"change":2},
+            "positionEncoding":"utf-16", "textDocumentSync":{"openClose":true,"change":2,"save":true},
             "completionProvider":{"triggerCharacters":["\"",":","-"," ","<"]},
             "hoverProvider":true,"colorProvider":true,"codeActionProvider":true,
             "documentFormattingProvider":params["initializationOptions"]["formatting"] == true,
@@ -152,7 +154,10 @@ pub(super) fn request(
             if result == source {
                 return Ok(json!([]));
             }
-            Ok(json!([{"range":range(source,0,source.len()),"newText":result}]))
+            let Some(doc) = document else {
+                return Ok(Value::Null);
+            };
+            Ok(json!([{"range":doc.range(0,source.len()),"newText":result}]))
         }
         "textDocument/documentColor" => {
             let mut colors = Vec::new();
@@ -173,8 +178,8 @@ pub(super) fn request(
             let c = &params["color"];
             let channel =
                 |name| (c[name].as_f64().unwrap_or(0.0).clamp(0.0, 1.0) * 255.0).round() as u8;
-            let start = offset(source, &params["range"]["start"]);
-            let end = offset(source, &params["range"]["end"]);
+            let start = byte(&params["range"]["start"]);
+            let end = byte(&params["range"]["end"]);
             let original = source.get(start..end).unwrap_or("bg-");
             let prefix = original
                 .rfind("bg-")
@@ -194,12 +199,9 @@ pub(super) fn request(
         }
         "textDocument/codeAction" => {
             // Only fixes touching the requested range; a missing range means the whole file.
-            let requested = params.get("range").map(|requested| {
-                (
-                    offset(source, &requested["start"]),
-                    offset(source, &requested["end"]),
-                )
-            });
+            let requested = params
+                .get("range")
+                .map(|requested| (byte(&requested["start"]), byte(&requested["end"])));
             let mut actions = Vec::new();
             let Some(document) = document else {
                 return Ok(json!(actions));
@@ -229,7 +231,7 @@ pub(super) fn request(
 }
 #[cfg(test)]
 fn color(value: &str) -> Option<(f64, f64, f64, f64)> {
-    gpui_rsx_core::codegen::class::color_rgba(value).map(rgba_channels)
+    gpui_rsx_core::queries::color_rgba(value).map(rgba_channels)
 }
 fn rgba_channels(rgba: u32) -> (f64, f64, f64, f64) {
     (

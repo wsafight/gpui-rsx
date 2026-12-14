@@ -65,8 +65,7 @@ pub fn render_body(body: &RsxBody, mode: ClassMode) -> Result<String, String> {
             .attributes
             .iter()
             .any(|attr| matches!(attr, RsxAttribute::Flag(name) if name == "styled"))
-            && let Some(classes) =
-                gpui_rsx_core::codegen::tables::lookup_tag_default(&el.name.to_string())
+            && let Some(classes) = gpui_rsx_core::queries::lookup_tag_default(&el.name.to_string())
         {
             for class in classes.split_ascii_whitespace() {
                 if let Some(style) = css(class, mode.clone()) {

@@ -31,10 +31,19 @@ const MULTI_DYNAMIC: &str =
     r#"<div class={outer}><div class={header}/><div class={body}/><div class={footer}/></div>"#;
 
 fn bench(c: &mut Criterion) {
+    let repeated = format!(
+        "<div>{}</div>",
+        r#"<div class="flex gap-4 active:opacity-75 hover:bg-blue-500"/>"#.repeat(32)
+    );
     let shared = ClassMode::PERMISSIVE
         .with_dynamic_runtime_path(syn::parse_str("crate::rsx_runtime").unwrap());
     for (name, source, mode) in [
         ("expand/static_dashboard", DASHBOARD, ClassMode::PERMISSIVE),
+        (
+            "expand/repeated_class",
+            repeated.as_str(),
+            ClassMode::PERMISSIVE,
+        ),
         ("expand/strict_dashboard", DASHBOARD, ClassMode::STRICT),
         ("expand/dynamic_class", DYNAMIC, ClassMode::PERMISSIVE),
         (

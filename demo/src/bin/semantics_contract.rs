@@ -7,7 +7,7 @@ use gpui_rsx::{component, rsx, rsx_strict, rsx_tw};
 gpui::actions!(rsx_contract, [Confirm]);
 
 #[component]
-#[derive(IntoElement)]
+#[derive(gpui::IntoElement)]
 struct Card {
     title: SharedString,
     #[prop(default)]

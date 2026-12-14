@@ -17,7 +17,7 @@ scripts/check.sh --proxy --release
 
 The script runs root crate formatting, tests, clippy, and the real GPUI demo check/clippy/tests against
 the pinned lockfile. In `--release` mode it also checks the benchmark target, confirms the demo uses
-a single `gpui-pre` instance, builds the docs site, and runs a cargo publish dry-run.
+a single `gpui` instance, builds the docs site, and runs a cargo publish dry-run.
 
 ## Package Contents
 
@@ -36,7 +36,7 @@ If the local environment cannot run docs or package validation, split those chec
 ```bash
 cargo bench --bench class_performance --no-run
 cargo xtask check-gpui
-cargo tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
+cargo tree --manifest-path demo/Cargo.toml --locked -i gpui
 cargo package --list --allow-dirty
 bun install --cwd docs --frozen-lockfile
 bun run --cwd docs check

@@ -16,11 +16,11 @@ Add **GPUI Kit** (aliased as `gpui` so macro-generated paths resolve cleanly) an
 
 ```toml title="Cargo.toml"
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.13.0" }
-gpui-rsx = "0.14.1"
+gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui-rsx = "0.15.0"
 ```
 
-GPUI Kit pins its matching `gpui-pre` snapshot and re-exports the engine, `gpui-component` controls, and icons. Commit `Cargo.lock` so builds stay reproducible across machines.
+GPUI Kit pins its matching `gpui` snapshot and re-exports the engine, `gpui-component` controls, and icons. Commit `Cargo.lock` so builds stay reproducible across machines.
 
 > Upgrading from Zed Git `gpui` or the official `gpui = "0.2.2"` crate? Follow the [Migration Guide](/gpui-rsx/guides/migration/).
 

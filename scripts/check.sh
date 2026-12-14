@@ -25,7 +25,7 @@ Runs the standard local validation suite:
 
 With --release, also runs:
   cargo bench --bench class_performance --no-run
-  cargo +1.100.1 tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
+  cargo +1.100.1 tree --manifest-path demo/Cargo.toml --locked -i <resolved engine>
   bun install --cwd docs --frozen-lockfile
   bun run --cwd docs check
   bun run --cwd docs build
@@ -111,7 +111,8 @@ if [[ "$release" -eq 1 ]]; then
     run cargo bench --bench class_performance --no-run
 
     if [[ "$skip_demo" -eq 0 ]]; then
-        run cargo +1.100.1 tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
+        engine=$(cargo xtask check-gpui | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).gpui')
+        run cargo +1.100.1 tree --manifest-path demo/Cargo.toml --locked -i "$engine"
     fi
 
     if [[ "$skip_docs" -eq 0 ]]; then

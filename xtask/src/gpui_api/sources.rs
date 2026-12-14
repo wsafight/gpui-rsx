@@ -69,14 +69,34 @@ pub fn metadata_package_root(
 pub(super) fn package_root(metadata: &serde_json::Value, package: &str) -> Result<PathBuf, String> {
     let names: &[&str] = match package {
         "gpui" => &["gpui-pre", "gpui"],
-        "gpui_macros" => &["gpui-pre-macros", "gpui_macros"],
+        "gpui_macros" => &["gpui-pre-macros", "gpui-macros", "gpui_macros"],
         _ => &[package],
+    };
+    let all = metadata["packages"].as_array().ok_or("missing packages")?;
+    let deps = if package == "gpui_macros" && metadata["resolve"].is_object() {
+        let mut engines = all
+            .iter()
+            .filter(|pkg| matches!(pkg["name"].as_str(), Some("gpui" | "gpui-pre")));
+        let engine = engines.next().ok_or("missing GPUI engine")?;
+        if engines.next().is_some() {
+            return Err("ambiguous GPUI engine".into());
+        }
+        Some(
+            metadata["resolve"]["nodes"]
+                .as_array()
+                .and_then(|nodes| nodes.iter().find(|node| node["id"] == engine["id"]))
+                .and_then(|node| node["deps"].as_array())
+                .ok_or("missing GPUI dependency edges")?,
+        )
+    } else {
+        None
     };
     let packages: Vec<_> = metadata["packages"]
         .as_array()
         .into_iter()
         .flatten()
         .filter(|p| names.iter().any(|name| p["name"] == *name))
+        .filter(|pkg| deps.is_none_or(|deps| deps.iter().any(|dep| dep["pkg"] == pkg["id"])))
         .collect();
     if packages.len() != 1 {
         return Err(format!(

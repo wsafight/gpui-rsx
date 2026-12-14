@@ -436,7 +436,7 @@ jobs:
             crate: gpui-rsx-tools
             bench: analysis
             threshold: '0.20'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
       CRITERION_HOME: ${{ github.workspace }}/target/criterion/${{ github.run_id }}-${{ github.run_attempt }}
@@ -445,7 +445,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
       - uses: Swatinem/rust-cache@v2
       - name: Measure the base revision on this runner
         id: baseline
@@ -474,6 +476,9 @@ jobs:
       - name: Record initial baseline
         if: steps.baseline.outputs.comparable != 'true'
         run: cargo bench --locked -p ${{ matrix.crate }} --bench ${{ matrix.bench }} -- --save-baseline initial --sample-size 30 --warm-up-time 1 --measurement-time 2
+      - name: Profile incremental analysis stages
+        if: matrix.bench == 'analysis'
+        run: cargo test --release --locked -p gpui-rsx-tools --lib edit_stages -- --ignored --nocapture
       - uses: actions/upload-artifact@v4
         if: always()
         with:

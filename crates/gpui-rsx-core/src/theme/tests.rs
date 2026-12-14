@@ -320,6 +320,38 @@ fn class_names_include_radius_tokens() {
 }
 
 #[test]
+fn source_cache_keeps_projects_and_repaired_configurations_independent() {
+    let root = std::env::temp_dir().join(format!("rsx-theme-projects-{}", std::process::id()));
+    let other = root.join("other");
+    std::fs::create_dir_all(&other).unwrap();
+    let source = "[colors]\nbrand = \"#123456\"\n";
+    let path = root.join(CONFIG_FILE);
+    std::fs::write(&path, source).unwrap();
+    std::fs::write(other.join(CONFIG_FILE), source).unwrap();
+    let load = |dir: &Path| Theme::load_from_dir(dir).unwrap().unwrap();
+    let first = load(&root);
+    let independent = load(&other);
+    assert_ne!(first.path, independent.path);
+    let expansion = |theme| {
+        crate::expand_str(
+            "<div class=\"bg-brand\"/>",
+            crate::ClassMode::PERMISSIVE.with_theme(Some(theme)),
+        )
+        .unwrap()
+        .to_string()
+    };
+    assert_eq!(expansion(first.clone()), expansion(load(&root)));
+    std::fs::write(&path, "[colors]\nbrand = bad").unwrap();
+    assert!(Theme::load_from_dir(&root).is_err());
+    let replacement = root.join("replacement");
+    std::fs::write(&replacement, source.replace("123456", "abcdef")).unwrap();
+    std::fs::rename(replacement, &path).unwrap();
+    assert_ne!(expansion(first), expansion(load(&root)));
+    assert!(Arc::ptr_eq(&independent, &load(&other)));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn load_from_dir_reads_once_and_tracks_the_path() {
     let root = std::env::temp_dir().join(format!("rsx-theme-load-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();

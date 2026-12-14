@@ -51,13 +51,13 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.13.0" }
-gpui-rsx = "0.14.1"
+gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui-rsx = "0.15.0"
 ```
 
 ### GPUI Version Target
 
-The demo uses GPUI Kit 0.13.0 and its exact `gpui-pre 0.3.16` snapshot. The Cargo
+The demo uses GPUI Kit 1.0.0 and its exact `gpui 0.3.0` snapshot. The Cargo
 alias `gpui` preserves the paths used by RSX expansions and GPUI derives. Kit
 re-exports the matching engine, platform entry point, components and assets.
 The macro and core crates have no GPUI runtime dependency.
@@ -77,14 +77,14 @@ application lockfile; update Kit and its matching snapshot together. See the
 
 | GPUI-RSX | GPUI Kit | GPUI snapshot | Component |
 | --- | --- | --- | --- |
-| `0.14.1` | `0.13.0` | `gpui-pre@0.3.16` | `gpui-component@0.13.0` |
+| `0.15.0` | `1.0.0` | `gpui@0.3.0` | `gpui-component@1.0.0` |
 
 This matrix comes from demo/Cargo.lock. Kit supplies GPUI, components and assets; the Cargo alias below preserves the gpui:: path used by RSX expansions. Commit the application lockfile.
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.13.0" }
-gpui-rsx = "0.14.1"
+gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui-rsx = "0.15.0"
 ```
 <!-- gpui-rsx:compat:end -->
 
@@ -1140,7 +1140,7 @@ Inspired by:
 
 ## Development tools
 
-Install `cargo-rsx` 0.14.1 (Rust 1.98+) for `dev`, `doctor`, `lint`, `fmt`, `migrate`, `convert`,
+Install `cargo-rsx` 0.15.0 (Rust 1.98+) for `dev`, `doctor`, `lint`, `fmt`, `migrate`, `convert`,
 `preview --watch`, and the `lsp` server. See the [tooling guide](https://wsafight.github.io/gpui-rsx/guides/tooling/)
 and [WASM Playground](https://wsafight.github.io/gpui-rsx/playground/). VS Code and Zed adapters
 live in `editors/`; release assets include an installable VSIX.

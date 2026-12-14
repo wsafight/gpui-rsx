@@ -11,8 +11,8 @@ description: 通过 GPUI Kit 在 GPUI-RSX 中无冲突地集成 gpui-component �
 
 ```toml title="Cargo.toml"
 [dependencies]
-gpui = { package = "gpui-kit", version = "=0.13.0" }
-gpui-rsx = "0.14.1"
+gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui-rsx = "0.15.0"
 ```
 
 GPUI Kit 通过 `gpui::component` 导出带样式的控件，通过 `gpui::base` 导出无样式基础行为，并通过 `gpui::assets` 提供图标资源。打开窗口前请调用 `gpui::init(cx)`，并使用 `gpui::open_window(...)` 挂载根视图。
@@ -70,12 +70,12 @@ use gpui::component::Sizable as _;
 
 ## 4. 校验单一引擎实例
 
-如果编译器报组件与应用之间的 GPUI 类型不匹配，优先排查是否存在多个 `gpui-pre` 实例：
+如果编译器报组件与应用之间的 GPUI 类型不匹配，优先排查是否存在多个 `gpui` 实例：
 
 ```bash
 cargo check --manifest-path demo/Cargo.toml --bins --locked
 cargo xtask check-gpui
-cargo tree --manifest-path demo/Cargo.toml --locked -i gpui-pre
+cargo tree --manifest-path demo/Cargo.toml --locked -i gpui
 ```
 
 请提交应用的 `Cargo.lock`，确保团队解析出完全一致的 Kit 依赖图。

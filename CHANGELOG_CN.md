@@ -9,6 +9,14 @@
 
 ## [未发布]
 
+## [0.15.0] - 2026-12-15
+
+- demo 和热更新样例使用 Kit/Component 1.0.0 与官方 GPUI 0.3.0。通配符导入冲突时，显式指定 `#[derive(gpui::IntoElement)]`。保留 GPUI 0.2.2 独立回归测试。
+- 新增 `gpui_rsx_core::analyze_semantics` 和 `queries`，可直接查询元素、ID、运行时、样式和诊断，无需完整展开。仅在单次宏调用内复用无诊断的重复静态 class。
+- LSP 按版本合并编辑，保存时刷新，关闭时取消排队任务。CLI 与编辑器共用行索引。调试模式每个调用点最多报告 256 个不同的未知名称，每个最多 256 字节。
+- `fmt --write` 和 `migrate --write` 拒绝写回无法解析的 RSX、链接、只读文件和检测到并发修改的文件。每个文件分别原子替换，失败时列出已完成与未完成项。
+- 可选转换器升级到 SWC common 28、AST/visit 31 和 parser 48。公开 AST 保留 syn 2。回退步骤见[迁移指南](docs/src/content/docs/zh-cn/guides/migration.md)。
+
 ## [0.14.1] - 2026-12-14
 
 ### 修复
@@ -966,7 +974,8 @@
 
 ---
 
-[未发布]: https://github.com/wsafight/gpui-rsx/compare/v0.14.1...HEAD
+[未发布]: https://github.com/wsafight/gpui-rsx/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/wsafight/gpui-rsx/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/wsafight/gpui-rsx/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/wsafight/gpui-rsx/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/wsafight/gpui-rsx/compare/v0.12.1...v0.13.0

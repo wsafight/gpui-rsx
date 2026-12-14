@@ -37,8 +37,9 @@ pub use codegen::class::{
     suggest_class,
 };
 pub use codegen::element::{
-    generate_body_expansion_preview, generate_body_with_diagnostics, generate_body_with_mode,
-    generate_body_without_runtime, generate_fragment_with_mode, generate_fragment_without_runtime,
+    BodySemantics, ElementSemantics, analyze_semantics, generate_body_expansion_preview,
+    generate_body_with_diagnostics, generate_body_with_mode, generate_body_without_runtime,
+    generate_fragment_with_mode, generate_fragment_without_runtime,
 };
 pub use codegen::runtime::{generate_runtime_module, generate_runtime_module_with_theme};
 pub use codegen::tables::{GPUI_COMPONENT_REV, GPUI_SOURCE_REV};
@@ -53,6 +54,14 @@ pub use update::expand_update_with_path;
 /// Parsed RSX syntax. Match enums with a fallback arm for future syntax additions.
 pub mod syntax {
     pub use crate::{RsxAttribute, RsxBody, RsxElement, RsxElementName, RsxNode};
+}
+
+pub mod queries {
+    pub use crate::codegen::attribute::static_class_literals;
+    pub use crate::codegen::class::color_rgba;
+    pub use crate::codegen::tables::{
+        GPUI_METHODS, HTML_TAGS, lookup_tag_default, split_length_class, supports_negative_length,
+    };
 }
 
 use proc_macro2::TokenStream;
