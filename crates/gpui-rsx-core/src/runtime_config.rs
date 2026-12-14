@@ -4,6 +4,9 @@ use std::path::Path;
 /// Resolve a bare module against the package's library when expanding another Cargo target.
 /// Explicit Rust paths are preserved, including `crate::...` for binary-only packages.
 pub(crate) fn runtime_path(configured: &str) -> syn::Path {
+    if configured.contains("::") {
+        return syn::parse_str(configured).expect("runtime path was validated by Theme");
+    }
     let dir = std::env::var_os("CARGO_MANIFEST_DIR");
     let manifest = dir
         .as_deref()
