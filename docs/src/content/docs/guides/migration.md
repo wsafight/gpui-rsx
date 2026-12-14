@@ -8,7 +8,7 @@ Start with the section for your current version. Dependency migration from Zed G
 
 ## From 0.14.x to 0.15.0
 
-1. Keep the previous manifest and lockfile together. In an application using Kit, pin `gpui = { package = "gpui-kit", version = "=1.0.0" }` and use matching 0.15.0 RSX tools. Before publication, use the local checkout with `gpui-rsx = { path = "../gpui-rsx" }`. Refresh the lockfile and run `cargo rsx doctor --manifest-path Cargo.toml`. Expect one `gpui@0.3.0` identity. Do not add `gpui-pre` as a second engine.
+1. Keep the previous manifest and lockfile together. In an application using Kit, pin `gpui = { package = "gpui-kit", version = "=1.0.0" }`, set `gpui-rsx = "0.15.0"` and use matching 0.15.0 RSX tools. Refresh the lockfile and run `cargo rsx doctor --manifest-path Cargo.toml`. Expect one `gpui@0.3.0` identity. Do not add `gpui-pre` as a second engine.
 2. With both `gpui::*` and `gpui::prelude::*`, qualify `#[derive(gpui::IntoElement)]`. For aliases, retain `[options] gpui-path = "::engine"` in `rsx.toml`. For many dynamic classes, invoke `gpui_rsx::rsx_runtime!();` once at the crate root and set `dynamic-runtime = "rsx_runtime"` under `[options]`. Static classes and the default inline runtime need no changes.
 3. Run `cargo rsx lint --json` and `cargo rsx fmt --check`. `--write` validates input and output before replacing files individually. Review partial progress before retrying a migration: applying the same scale conversion twice changes sizes. To roll back, restore the manifest, lockfile, configuration and any migrated sources together; reinstall the matching 0.14.1 CLI and editor extension.
 

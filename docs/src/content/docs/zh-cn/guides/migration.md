@@ -8,7 +8,7 @@ description: 从手写 GPUI builder 链迁移，升级工具 API，并对齐 GPU
 
 ## 从 0.14.x 升级到 0.15.0
 
-1. 同时保留原有清单和锁文件。Kit 应用固定 `gpui = { package = "gpui-kit", version = "=1.0.0" }`，工具统一为 0.15.0。发布前可用本地依赖 `gpui-rsx = { path = "../gpui-rsx" }`。刷新锁文件，运行 `cargo rsx doctor --manifest-path Cargo.toml`，应只看到一个 `gpui@0.3.0`，不要再添加 `gpui-pre` 引擎。
+1. 同时保留原有清单和锁文件。Kit 应用固定 `gpui = { package = "gpui-kit", version = "=1.0.0" }`，设置 `gpui-rsx = "0.15.0"`，工具统一为 0.15.0。刷新锁文件，运行 `cargo rsx doctor --manifest-path Cargo.toml`，应只看到一个 `gpui@0.3.0`，不要再添加 `gpui-pre` 引擎。
 2. 同时导入 `gpui::*` 和 `gpui::prelude::*` 时，显式写 `#[derive(gpui::IntoElement)]`。使用别名时保留 `rsx.toml` 的 `[options]` 下的 `gpui-path = "::engine"`。动态 class 较多时，在 crate 根调用一次 `gpui_rsx::rsx_runtime!();`，并在 `[options]` 下设置 `dynamic-runtime = "rsx_runtime"`。静态 class 和默认内联方式不需要修改。
 3. 运行 `cargo rsx lint --json` 和 `cargo rsx fmt --check`。`--write` 先校验输入和输出，再逐文件替换。迁移中断时先核对已完成路径，重复转换单位会改变尺寸。要回退，请一起恢复清单、锁文件、配置和已迁移源码，重新安装 0.14.1 的 CLI 和编辑器扩展。
 

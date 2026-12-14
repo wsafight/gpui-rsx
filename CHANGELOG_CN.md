@@ -9,7 +9,7 @@
 
 ## [未发布]
 
-### 0.15.0
+## [0.15.0] - 2026-12-15
 
 - demo 和热更新样例使用 Kit/Component 1.0.0 与官方 GPUI 0.3.0。通配符导入冲突时，显式指定 `#[derive(gpui::IntoElement)]`。保留 GPUI 0.2.2 独立回归测试。
 - 新增 `gpui_rsx_core::analyze_semantics` 和 `queries`，可直接查询元素、ID、运行时、样式和诊断，无需完整展开。仅在单次宏调用内复用无诊断的重复静态 class。
@@ -974,7 +974,8 @@
 
 ---
 
-[未发布]: https://github.com/wsafight/gpui-rsx/compare/v0.14.1...HEAD
+[未发布]: https://github.com/wsafight/gpui-rsx/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/wsafight/gpui-rsx/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/wsafight/gpui-rsx/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/wsafight/gpui-rsx/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/wsafight/gpui-rsx/compare/v0.12.1...v0.13.0
