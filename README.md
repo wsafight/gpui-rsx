@@ -8,7 +8,13 @@ English | [简体中文](./README_CN.md)
 [![Documentation](https://docs.rs/gpui-rsx/badge.svg)](https://docs.rs/gpui-rsx)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-Write native GPUI views with JSX-like markup and idiomatic Rust expressions. Static RSX compiles straight to GPUI builder calls at build time — zero virtual DOM, zero runtime template parsing, and full Rust type checking.
+Build native GPUI desktop views with RSX tags and Rust expressions. The macro turns tags into GPUI builder calls that Rust type-checks. Start with one view and keep your existing components and event handlers.
+
+[Get started](https://wsafight.github.io/gpui-rsx/getting-started/) · [Playground](https://wsafight.github.io/gpui-rsx/playground/) · [Documentation](https://wsafight.github.io/gpui-rsx/)
+
+[![Incident Console with filters, a virtual list of 100,000 sample incidents and service metrics](./docs/public/incident-console.webp)](https://wsafight.github.io/gpui-rsx/examples/incident-console/)
+
+This is the native [Incident Console](./demo/src/bin/incident_console/) window. For a smaller example, see how the [task list](./demo/src/bin/task_list.rs) uses `for` to render rows and `whenClass` to strike through completed tasks. [Compare both implementations](https://wsafight.github.io/gpui-rsx/#compare).
 
 ## ✨ Highlights
 
@@ -24,24 +30,18 @@ Write native GPUI views with JSX-like markup and idiomatic Rust expressions. Sta
 
 ## 📚 Documentation
 
-- **[Documentation Site](https://wsafight.github.io/gpui-rsx/)** - Bilingual Astro/Starlight documentation
-- **[Architecture Guide](./ARCHITECTURE.md)** - Detailed architecture documentation
-  - Module organization and data flow
-  - Code generation strategies
-  - Design patterns and testing approach
-  - Extension points and debugging guide
-- **[Getting Started](https://wsafight.github.io/gpui-rsx/getting-started/)** - Step-by-step tutorial
-- **[Syntax Reference](https://wsafight.github.io/gpui-rsx/usage/syntax/)** - Elements, attributes, children, and conditionals
-- **[API Reference](https://wsafight.github.io/gpui-rsx/reference/api/)** - Macro and mapping reference
-- **[Best Practices](https://wsafight.github.io/gpui-rsx/guides/best-practices/)** - Recommended patterns
-- **[Migration Guide](https://wsafight.github.io/gpui-rsx/guides/migration/)** - Upgrade instructions
-- **[Troubleshooting](https://wsafight.github.io/gpui-rsx/guides/troubleshooting/)** - Common issues and solutions
+- **First window:** Run the [counter](https://wsafight.github.io/gpui-rsx/examples/counter/) and follow its [events and state updates](https://wsafight.github.io/gpui-rsx/usage/events/).
+- **Building views:** Explore [tags](https://wsafight.github.io/gpui-rsx/usage/syntax/), [conditions and loops](https://wsafight.github.io/gpui-rsx/usage/control-flow/) and [components](https://wsafight.github.io/gpui-rsx/usage/components/).
+- **Existing apps:** Compare [GPUI builders and RSX](https://wsafight.github.io/gpui-rsx/migration/builder/) and [migrate one view at a time](https://wsafight.github.io/gpui-rsx/migration/incremental/).
+- **Development:** [Set up VS Code or Zed](https://wsafight.github.io/gpui-rsx/tooling/editors/), [troubleshoot common errors](https://wsafight.github.io/gpui-rsx/guides/troubleshooting/) or consult the [API reference](https://wsafight.github.io/gpui-rsx/reference/api/).
+- **Contributing:** The [architecture guide](./ARCHITECTURE.md) covers parsing, code generation and testing.
 
-Run the documentation site locally:
+For a fresh checkout, install the [Bun and WASM prerequisites](./docs/README.md) and run:
 
 ```bash
 cd docs
-bun install
+bun install --frozen-lockfile
+bun run build:wasm
 bun run dev
 ```
 
@@ -93,10 +93,10 @@ gpui-rsx = "0.15.0"
 From a checkout of this repository, run the same minimal app shown below:
 
 ```sh
-cargo run --manifest-path demo/Cargo.toml --bin starter --locked
+cargo +1.100.1 run --manifest-path demo/Cargo.toml --bin starter --locked
 ```
 
-The [starter source](./demo/src/bin/starter.rs) is compiled in CI. It uses Kit's native Button and the 0.11 listener helper. For a new app, use the dependency block in Installation and copy this file to `src/main.rs`. Install your platform's [native dependencies](./demo/README.md) first.
+The [starter source](./demo/src/bin/starter.rs) is compiled in CI. It uses Kit's native `Button` and `rsx_listener!` to handle clicks. For a new app, use the dependency block in Installation and copy this file to `src/main.rs`. Install your platform's [native dependencies](./demo/README.md) first.
 
 ```rust
 use gpui::component::{
@@ -830,7 +830,7 @@ let badge = rsx! { <Badge label="Inbox" highlighted /> };
 Struct components pair `#[derive(IntoElement)]` with `RenderOnce` and use the same prop rules,
 including `#[slot]` for named slots (`<div slot="header">`) and `#[style]` for `class` forwarding.
 `#[deprecated(note = "use NewBadge")]` warns at component call sites.
-See the [component syntax guide](https://wsafight.github.io/gpui-rsx/usage/syntax/) for complete examples.
+See [defining components](https://wsafight.github.io/gpui-rsx/usage/define-components/) and [named slots](https://wsafight.github.io/gpui-rsx/usage/slots/) for complete examples.
 
 ### Builder-backed Components
 
@@ -1053,7 +1053,7 @@ cargo expand --lib
 
 ### Q4: Which elements are supported?
 
-All GPUI-supported elements can be used, such as `div`, `button`, `input`, `span`, etc.
+Tags such as `div`, `span`, `button` and `input` create GPUI containers. Use [native controls](https://wsafight.github.io/gpui-rsx/guides/gpui-component/) for button or text input behavior.
 
 ### Q5: Can I use dynamic class values?
 

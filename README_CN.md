@@ -8,7 +8,13 @@
 [![Documentation](https://docs.rs/gpui-rsx/badge.svg)](https://docs.rs/gpui-rsx)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-用直观的 JSX-like 标签与原生 Rust 表达式编写 GPUI 桌面视图。静态 RSX 在编译期零开销展开为原生 GPUI builder 调用——无虚拟 DOM、无运行时模板解析，完整保留 Rust 类型检查。
+用 RSX 标签和 Rust 表达式编写原生 GPUI 桌面界面。宏在编译时把标签展开为 GPUI 方法调用，Rust 负责类型检查。可以从一个视图开始，保留现有组件和事件处理逻辑。
+
+[快速开始](https://wsafight.github.io/gpui-rsx/zh-cn/getting-started/) · [在线体验](https://wsafight.github.io/gpui-rsx/zh-cn/playground/) · [中文文档](https://wsafight.github.io/gpui-rsx/zh-cn/)
+
+[![事故响应控制台，展示 10 万条模拟记录的筛选、虚拟列表及服务指标](./docs/public/incident-console.webp)](https://wsafight.github.io/gpui-rsx/zh-cn/examples/incident-console/)
+
+上图是 [事故响应控制台](./demo/src/bin/incident_console/) 的原生窗口。也可以从[任务列表](./demo/src/bin/task_list.rs)入手，看 `for` 如何生成任务行、`whenClass` 如何为已完成的任务加上删除线。[对照两种写法](https://wsafight.github.io/gpui-rsx/zh-cn/#compare)
 
 ## ✨ 核心特性
 
@@ -24,24 +30,18 @@
 
 ## 📚 文档资源
 
-- **[文档站](https://wsafight.github.io/gpui-rsx/zh-cn/)** - Astro/Starlight 中英文文档
-- **[架构指南](./ARCHITECTURE_CN.md)** - 详细的架构文档
-  - 模块组织和数据流
-  - 代码生成策略（match 查找表、单次扫描、Vec 复用等）
-  - 设计模式和测试方法
-  - 扩展点和调试指南
-- **[快速开始](https://wsafight.github.io/gpui-rsx/zh-cn/getting-started/)** - 分步教程
-- **[语法参考](https://wsafight.github.io/gpui-rsx/zh-cn/usage/syntax/)** - 元素、属性、子节点和条件渲染
-- **[API 参考](https://wsafight.github.io/gpui-rsx/zh-cn/reference/api/)** - 宏和映射参考
-- **[最佳实践](https://wsafight.github.io/gpui-rsx/zh-cn/guides/best-practices/)** - 推荐模式
-- **[迁移指南](https://wsafight.github.io/gpui-rsx/zh-cn/guides/migration/)** - 升级说明
-- **[问题排查](https://wsafight.github.io/gpui-rsx/zh-cn/guides/troubleshooting/)** - 常见问题和解决方案
+- **第一个窗口**：运行[计数器](https://wsafight.github.io/gpui-rsx/zh-cn/examples/counter/)，了解[事件与状态更新](https://wsafight.github.io/gpui-rsx/zh-cn/usage/events/)。
+- **组织视图**：查阅[标签语法](https://wsafight.github.io/gpui-rsx/zh-cn/usage/syntax/)、[条件和循环](https://wsafight.github.io/gpui-rsx/zh-cn/usage/control-flow/)、[组件和控件](https://wsafight.github.io/gpui-rsx/zh-cn/usage/components/)。
+- **已有项目**：对照 [GPUI Builder 写法](https://wsafight.github.io/gpui-rsx/zh-cn/migration/builder/)，[逐步接入 RSX](https://wsafight.github.io/gpui-rsx/zh-cn/migration/incremental/)。
+- **开发与排错**：[配置 VS Code 或 Zed](https://wsafight.github.io/gpui-rsx/zh-cn/tooling/editors/)、[排查常见问题](https://wsafight.github.io/gpui-rsx/zh-cn/guides/troubleshooting/)、[查阅 API](https://wsafight.github.io/gpui-rsx/zh-cn/reference/api/)。
+- **参与开发**：[架构指南](./ARCHITECTURE_CN.md)介绍解析、代码生成和测试策略。
 
-本地运行文档站：
+首次在本地运行文档站，先按[文档站开发说明](./docs/README.md)安装 Bun 和 WASM 工具链：
 
 ```bash
 cd docs
-bun install
+bun install --frozen-lockfile
+bun run build:wasm
 bun run dev
 ```
 
@@ -90,10 +90,10 @@ gpui-rsx = "0.15.0"
 在仓库根目录运行下面的命令，启动的就是这段代码：
 
 ```sh
-cargo run --manifest-path demo/Cargo.toml --bin starter --locked
+cargo +1.100.1 run --manifest-path demo/Cargo.toml --bin starter --locked
 ```
 
-[示例源码](./demo/src/bin/starter.rs)会在 CI 中编译。它使用 Kit 原生 Button 和 0.11 的监听辅助宏。新建应用时，采用安装章节的依赖配置，再将此文件复制为 `src/main.rs`。构建前请先安装对应平台的[原生依赖](./demo/README.md)。
+[示例源码](./demo/src/bin/starter.rs)使用 Kit 的原生 `Button` 和 `rsx_listener!` 处理点击，CI 会编译这段代码。新建应用时，采用安装章节的依赖配置，再将此文件复制为 `src/main.rs`。构建前请先安装对应平台的[原生依赖](./demo/README.md)。
 
 ```rust
 use gpui::component::{
@@ -828,7 +828,7 @@ let badge = rsx! { <Badge label="Inbox" highlighted /> };
 
 结构体组件配合 `#[derive(IntoElement)]` 与 `RenderOnce`，使用相同的 prop 规则（包含 `#[slot]` 具名插槽与 `#[style]` 样式透传）。
 `#[deprecated(note = "use NewBadge")]` 会在组件使用处提示迁移。
-完整示例见[组件语法文档](https://wsafight.github.io/gpui-rsx/zh-cn/usage/syntax/)。
+完整示例见[定义组件](https://wsafight.github.io/gpui-rsx/zh-cn/usage/define-components/)和[具名插槽](https://wsafight.github.io/gpui-rsx/zh-cn/usage/slots/)。
 
 ### Builder 构造组件
 
@@ -1050,7 +1050,7 @@ cargo expand --lib
 
 ### Q4: 支持哪些元素？
 
-所有 GPUI 支持的元素都可以使用，如 `div`, `button`, `input`, `span` 等。
+`div`、`span`、`button` 和 `input` 等标签默认创建 GPUI 容器。需要按钮或文本输入行为时，请使用[原生组件](https://wsafight.github.io/gpui-rsx/zh-cn/guides/gpui-component/)。
 
 ### Q5: 可以使用动态 class 值吗？
 
