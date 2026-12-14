@@ -48,6 +48,16 @@ pub(crate) fn calls(source: &str, old: &str, previous: &RustAnalysis) -> Option<
         return None;
     }
     let (prefix, suffix) = common_edges(source, old);
+    reuse_boundaries(source, old, previous, prefix, suffix)
+}
+
+fn reuse_boundaries(
+    source: &str,
+    old: &str,
+    previous: &RustAnalysis,
+    prefix: usize,
+    suffix: usize,
+) -> Option<Vec<MacroCall>> {
     if prefix == source.len() && prefix == old.len() {
         return Some(previous.calls.clone());
     }
@@ -92,6 +102,9 @@ pub(crate) fn calls(source: &str, old: &str, previous: &RustAnalysis) -> Option<
     }
     Some(calls)
 }
+
+#[cfg(test)]
+mod stages;
 
 #[cfg(test)]
 mod tests {
