@@ -6,6 +6,8 @@
   ],
   "exclude": [
     "dist",
+    "playwright-report",
+    "test-results",
     "public/playground/pkg"
   ]
 }
