@@ -12,14 +12,14 @@ GPUI-RSX 当前的主要验证目标是 **GPUI Kit** 及其锁定的 `gpui-pre` 
 
 | GPUI-RSX | GPUI Kit | GPUI snapshot | Component |
 | --- | --- | --- | --- |
-| `0.14.1` | `1.0.0` | `gpui@0.3.0` | `gpui-component@1.0.0` |
+| `0.15.0` | `1.0.0` | `gpui@0.3.0` | `gpui-component@1.0.0` |
 
 此矩阵来自 demo/Cargo.lock。Kit 统一提供 GPUI、组件和资源；以下 Cargo 别名保留 RSX 展开所需的 gpui:: 路径。请提交应用的 lockfile。
 
 ```toml
 [dependencies]
 gpui = { package = "gpui-kit", version = "=1.0.0" }
-gpui-rsx = "0.14.1"
+gpui-rsx = "0.15.0"
 ```
 <!-- gpui-rsx:compat:end -->
 

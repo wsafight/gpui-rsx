@@ -151,7 +151,7 @@ dependencies with Kit, preserving the `gpui` crate name for generated code:
 ```toml
 [dependencies]
 gpui = { package = "gpui-kit", version = "=0.13.0" }
-gpui-rsx = "0.14.1"
+gpui-rsx = "0.15.0"
 ```
 
 Kit 0.13.0 pins `gpui-pre = 0.3.16`. Use `gpui::component` for styled controls and

@@ -2854,7 +2854,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-rsx"
-version = "0.14.1"
+version = "0.15.0"
 dependencies = [
  "gpui-rsx-core",
  "proc-macro2",
@@ -2864,7 +2864,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-rsx-core"
-version = "0.14.1"
+version = "0.15.0"
 dependencies = [
  "proc-macro2",
  "quote",
