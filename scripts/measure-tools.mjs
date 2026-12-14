@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const cli = path.join(root, 'target/release/cargo-rsx');
+const baseline = process.env.RSX_BASE_CLI && path.resolve(process.env.RSX_BASE_CLI);
 const cwd = mkdtempSync(path.join(root, 'target/measure-tools-'));
 const run = (cmd, args) => execFileSync(cmd, args, { cwd, maxBuffer: 64 * 1024 * 1024 });
 const save = (name, data) => writeFileSync(path.join(cwd, name), data);
@@ -16,6 +17,8 @@ const report = {
   revision: run('git', ['rev-parse', 'HEAD']).toString().trim(),
   rustc: run('rustc', ['-V']).toString().trim(),
   machine: [process.platform, process.arch, cpus()[0].model],
+  cli: run(cli, ['--version']).toString().trim(),
+  baseline: baseline && run(baseline, ['--version']).toString().trim(),
   samples: {},
 };
 console.log(cwd);
@@ -24,6 +27,26 @@ function snapshot(name, data, metrics) {
   report.samples[name] = { ...metrics, bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') };
   save('results.json', JSON.stringify(report, null, 2));
   console.log(name, metrics);
+}
+
+function compareCommand(args) {
+  const samples = { candidate: [], baseline: [] };
+  let output;
+  const binaries = [['candidate', cli]];
+  if (baseline) binaries.push(['baseline', baseline]);
+  for (let round = 0; round <= 5; round++) {
+    for (const [name, binary] of binaries) {
+      const start = performance.now();
+      const data = run(binary, args);
+      const elapsed = performance.now() - start;
+      output ??= data;
+      assert(output.equals(data), `${name} output differs for ${args.join(' ')}`);
+      if (round > 0) samples[name].push(elapsed);
+    }
+    binaries.reverse();
+  }
+  const median = times => [...times].sort((left, right) => left - right)[2];
+  return { output, metrics: { ms: median(samples.candidate), baseMs: median(samples.baseline), samples } };
 }
 
 async function replay(source, line) {
@@ -105,9 +128,8 @@ for (const size of [2, 12000]) {
   const file = `view${size}.rs`;
   save(file, source);
   for (const command of ['lint', 'fmt', 'migrate']) {
-    const start = performance.now();
-    const output = run(cli, [command, file, ...(command === 'lint' ? ['--json'] : [])]);
-    snapshot(`${command}-${size}`, output, { ms: performance.now() - start });
+    const { output, metrics } = compareCommand([command, file, ...(command === 'lint' ? ['--json'] : [])]);
+    snapshot(`${command}-${size}`, output, metrics);
   }
 }
 
