@@ -58,6 +58,22 @@ fn analysis(c: &mut Criterion) {
     let large_previous = analyze_rust_document(&large, ClassMode::PERMISSIVE);
     let large_edit = large.replacen("gap-4", "gap-8", 1);
     release_span_memory();
+    for (name, occurrence) in [("middle", 25), ("tail", 49)] {
+        let mut changed = large.clone();
+        let start = large.match_indices("gap-4").nth(occurrence).unwrap().0;
+        changed.replace_range(start..start + 5, "gap-8");
+        c.bench_function(&format!("analysis/edit_5000_lines_{name}"), |bencher| {
+            bencher.iter(|| {
+                black_box(update_rust_document(
+                    black_box(&changed),
+                    ClassMode::PERMISSIVE,
+                    &large,
+                    &large_previous,
+                ));
+                release_span_memory();
+            });
+        });
+    }
     for incremental in [false, true] {
         c.bench_function(
             if incremental {
