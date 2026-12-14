@@ -57,7 +57,7 @@ dynamic-class-report = []
 # Doctests compile against a GPUI stand-in so documentation examples are verified.
 gpui = { package = "gpui-rsx-gpui-stub", path = "crates/gpui-stub" }
 criterion = { version = "0.8.2", features = ["html_reports"] }
-trybuild = "1.0.122"
+trybuild = "1.0.127"
 
 [[bench]]
 name = "class_performance"
