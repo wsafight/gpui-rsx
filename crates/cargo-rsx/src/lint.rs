@@ -1,17 +1,19 @@
-use super::{Options, is_stdin, mode, mode_path, sources};
+use super::{Options, is_stdin, mode, mode_path, source_files};
 use gpui_rsx_tools::DiagnosticSeverity;
 use serde_json::json;
 
 pub(super) fn run(opt: &Options) -> Result<i32, String> {
     let mut reports = Vec::new();
     let mut failed = false;
-    for (path, source) in sources(opt)? {
+    for entry in source_files(opt)? {
+        let (path, source) = entry?;
         let mode = mode(opt, mode_path(&path))?;
         let diagnostics = if is_stdin(opt) && source.trim_start().starts_with('<') {
             gpui_rsx_tools::analyze_body(&source, mode)
         } else {
             gpui_rsx_tools::analyze_rust(&source, mode)
         };
+        gpui_rsx_tools::release_span_memory();
         let lines = std::cell::OnceCell::new();
         for diagnostic in diagnostics {
             failed |= match diagnostic.severity {

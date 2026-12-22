@@ -412,19 +412,22 @@ fn is_stdin(opt: &Options) -> bool {
     opt.path.as_deref() == Some(Path::new("-"))
 }
 
-/// Every input file with its contents; `-` reads a single document from stdin.
 fn sources(opt: &Options) -> Result<Vec<(PathBuf, String)>, String> {
-    if is_stdin(opt) {
-        return Ok(vec![(PathBuf::from("-"), input(None)?)]);
-    }
-    files(opt)?
-        .into_iter()
-        .map(|path| {
-            let source =
-                std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            Ok((path, source))
-        })
-        .collect()
+    source_files(opt)?.collect()
+}
+
+fn source_files(
+    opt: &Options,
+) -> Result<impl Iterator<Item = Result<(PathBuf, String), String>>, String> {
+    let paths = if is_stdin(opt) {
+        BTreeSet::from([PathBuf::from("-")])
+    } else {
+        files(opt)?
+    };
+    Ok(paths.into_iter().map(|path| {
+        let source = input(Some(&path))?;
+        Ok((path, source))
+    }))
 }
 
 /// The path to resolve `rsx.toml` from; stdin falls back to `--manifest-path`.
@@ -438,7 +441,8 @@ fn rewrite(opt: &Options, migrate: bool) -> Result<i32, String> {
     }
     // Rewrite everything in memory first so an error never leaves the tree half-written.
     let mut rewritten = Vec::new();
-    for (path, source) in sources(opt)? {
+    for entry in source_files(opt)? {
+        let (path, source) = entry?;
         if opt.write {
             gpui_rsx_tools::format::validate_rewrite(&source)
                 .map_err(|error| format!("{}: {error}", path.display()))?;
