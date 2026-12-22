@@ -47,7 +47,7 @@ impl Document {
         self.lines.position(&self.source, offset)
     }
 
-    pub(super) fn updated(&self, source: String) -> Self {
+    pub(super) fn updated(&self, source: String, lines: LineIndex) -> Self {
         let analysis = gpui_rsx_tools::update_rust_document(
             &source,
             self.mode.clone(),
@@ -56,7 +56,7 @@ impl Document {
         );
         Self {
             analysis,
-            lines: LineIndex::new(&source),
+            lines,
             source,
             mode: self.mode.clone(),
             config_error: self.config_error.clone(),

@@ -38,7 +38,16 @@ pub fn run() -> Result<(), String> {
     let mut shutdown = false;
     let mut watch_files = false;
     while let Ok(first) = receiver.recv() {
-        for message in queue::batch(first, &receiver, &docs) {
+        let (pending, next) = queue::batch(first, &receiver, &docs);
+        for edit in pending {
+            let document = match docs.get(&edit.uri) {
+                Some(previous) => previous.updated(edit.text, edit.lines),
+                None => Document::new(&edit.uri, &edit.text),
+            };
+            publish(&mut out, &mut docs, edit.uri, edit.version, document)?;
+            gpui_rsx_tools::release_span_memory();
+        }
+        if let Some(message) = next {
             let result = handle(
                 message?,
                 &mut out,
@@ -62,6 +71,22 @@ pub fn run() -> Result<(), String> {
 enum Flow {
     Continue,
     Exit(Result<(), String>),
+}
+
+fn publish(
+    out: &mut impl Write,
+    docs: &mut HashMap<String, Document>,
+    uri: String,
+    version: Option<i64>,
+    mut document: Document,
+) -> Result<(), String> {
+    document.version = version;
+    send(
+        out,
+        json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":uri,"version":version,"diagnostics":diagnostics(&document)}}),
+    )?;
+    docs.insert(uri, document);
+    Ok(())
 }
 
 fn handle(
@@ -133,16 +158,14 @@ fn handle(
             }
         };
         if let Some(text) = text {
-            let mut document = match docs.get(&uri) {
-                Some(previous) if method.ends_with("didChange") => previous.updated(text),
+            let document = match docs.get(&uri) {
+                Some(previous) if method.ends_with("didChange") => {
+                    let lines = protocol::LineIndex::new(&text);
+                    previous.updated(text, lines)
+                }
                 _ => Document::new(&uri, &text),
             };
-            document.version = version;
-            send(
-                out,
-                json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":uri,"version":doc["version"],"diagnostics":diagnostics(&document)}}),
-            )?;
-            docs.insert(uri, document);
+            publish(out, docs, uri, version, document)?;
         }
     } else if method == "workspace/didChangeWatchedFiles" {
         // A manifest may have toggled `tailwind-scale`; resolve features again.

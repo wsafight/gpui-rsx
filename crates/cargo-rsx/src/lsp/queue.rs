@@ -2,7 +2,7 @@ use super::{
     document::Document,
     protocol::{LineIndex, apply_edits},
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::{
     collections::HashMap,
     sync::mpsc::Receiver,
@@ -11,11 +11,11 @@ use std::{
 
 type Message = Result<Result<Value, String>, String>;
 
-struct Pending {
-    uri: String,
-    text: String,
-    lines: LineIndex,
-    version: Option<i64>,
+pub(super) struct Pending {
+    pub(super) uri: String,
+    pub(super) text: String,
+    pub(super) lines: LineIndex,
+    pub(super) version: Option<i64>,
 }
 
 impl Pending {
@@ -40,7 +40,7 @@ pub(super) fn batch(
     first: Message,
     receiver: &Receiver<Message>,
     docs: &HashMap<String, Document>,
-) -> Vec<Message> {
+) -> (Vec<Pending>, Option<Message>) {
     let deadline = Instant::now() + Duration::from_millis(60);
     let mut pending = Vec::<Pending>::new();
     let mut current = Some(first);
@@ -94,16 +94,13 @@ pub(super) fn batch(
         }
         current = receiver.recv_timeout(wait).ok();
     }
-    pending.into_iter().map(|item| {
-        let mut message = json!({"method":"textDocument/didChange","params":{"textDocument":{"uri":item.uri,"version":item.version},"contentChanges":[{}]}});
-        message["params"]["contentChanges"][0]["text"] = Value::String(item.text);
-        Ok(Ok(message))
-    }).chain(current).collect()
+    (pending, current)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn change(uri: &str, version: i64, start: usize, end: usize, text: &str) -> Message {
         Ok(Ok(
@@ -127,15 +124,23 @@ mod tests {
         ] {
             sender.send(next).unwrap();
         }
-        let messages = batch(change("a", 1, 0, 0, "😀"), &receiver, &HashMap::new());
-        assert_eq!(messages.len(), 3);
-        let first = messages[0].as_ref().unwrap().as_ref().unwrap();
-        assert_eq!(first["params"]["contentChanges"][0]["text"], "😀!");
-        assert_eq!(first["params"]["textDocument"]["version"], 2);
-        let messages = batch(change("a", 3, 0, 0, "x"), &receiver, &HashMap::new());
-        assert_eq!(messages.len(), 1);
+        let (pending, next) = batch(change("a", 1, 0, 0, "😀"), &receiver, &HashMap::new());
+        assert_eq!(pending.len(), 2);
+        let first = &pending[0];
+        assert_eq!(first.text, "😀!");
+        assert_eq!(first.version, Some(2));
         assert_eq!(
-            messages[0].as_ref().unwrap().as_ref().unwrap()["method"],
+            first.lines.position(&first.text, first.text.len()),
+            json!({"line":0,"character":3})
+        );
+        assert_eq!(
+            next.unwrap().unwrap().unwrap()["method"],
+            "textDocument/didSave"
+        );
+        let (pending, next) = batch(change("a", 3, 0, 0, "x"), &receiver, &HashMap::new());
+        assert!(pending.is_empty());
+        assert_eq!(
+            next.unwrap().unwrap().unwrap()["method"],
             "textDocument/didClose"
         );
     }
@@ -144,11 +149,12 @@ mod tests {
     fn invalid_edit_preserves_prior_valid_batch_and_error_notification() {
         let (sender, receiver) = std::sync::mpsc::channel();
         sender.send(change("a", 2, 1, 2, "bad")).unwrap();
-        let messages = batch(change("a", 1, 0, 0, "😀"), &receiver, &HashMap::new());
-        assert_eq!(messages.len(), 2);
+        let (pending, next) = batch(change("a", 1, 0, 0, "😀"), &receiver, &HashMap::new());
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].text, "😀");
         assert_eq!(
-            messages[0].as_ref().unwrap().as_ref().unwrap()["params"]["contentChanges"][0]["text"],
-            "😀"
+            next.unwrap().unwrap().unwrap()["params"]["textDocument"]["version"],
+            2
         );
     }
 }
