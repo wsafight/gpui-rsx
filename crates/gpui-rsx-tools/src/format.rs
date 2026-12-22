@@ -262,9 +262,6 @@ pub fn rust(source: &str) -> Result<String, String> {
     let mut cursor = 0;
     for call in macro_calls(source)? {
         let raw = &source[call.start..call.end];
-        if !matches!(unformattable(raw), Ok(None)) {
-            continue;
-        }
         let Ok(formatted) = body(raw) else {
             continue;
         };
