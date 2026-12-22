@@ -111,9 +111,12 @@
 
 #rsx-reading-progress-fill {
   height: 100%;
-  width: 0;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
   background: var(--sl-color-accent);
-  transition: width 75ms linear;
+  transition: transform 75ms linear;
 }
 
 /* Base & Accessibility */

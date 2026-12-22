@@ -15,6 +15,8 @@ const demos = [
       : 'Filter by severity and select an incident to inspect its metrics and timeline. The virtual list builds only the rows in view.',
     file: 'incident_console/view.rs',
     image: 'incident-console.webp',
+    width: 2640,
+    height: 1706,
     alt: zh ? '事故响应控制台的筛选栏、告警队列和详情面板' : 'Incident Console with filters, incident queue and selected service metrics',
     guide: 'examples/incident-console/',
   },
@@ -26,6 +28,8 @@ const demos = [
       : 'Filter tasks or switch to a compact layout. Completing a task updates the list, progress bar and detail pane together.',
     file: 'project_dashboard.rs',
     image: 'project-dashboard.webp',
+    width: 2360,
+    height: 1586,
     alt: zh ? '项目看板中的完成进度、工作队列和任务负责人' : 'Project dashboard showing completion, work queue and task owner',
   },
   {
@@ -36,6 +40,8 @@ const demos = [
       : 'Each button updates a task by ID. Finishing one strikes through its title and changes the count at the top.',
     file: 'task_list.rs',
     image: 'task-list.webp',
+    width: 1600,
+    height: 1186,
     alt: zh ? '三条任务中的前两条已完成，右侧显示重新打开按钮' : 'Three tasks with Reopen buttons for the first two completed items',
   },
   {
@@ -46,6 +52,8 @@ const demos = [
       : 'Define status badges as function components and use them alongside GPUI Kit inputs, buttons and a popover.',
     file: 'component.rs',
     image: 'component.webp',
+    width: 1600,
+    height: 1426,
     alt: zh ? '状态标签、输入框和多种 GPUI Kit 按钮' : 'Status badges, a text field and GPUI Kit button variants',
   },
 ];
@@ -54,11 +62,18 @@ const demos = [
 <section class="showcase" aria-labelledby="native-apps">
   <h2 id="native-apps">{zh ? '用 GPUI-RSX 构建的原生应用' : 'Native apps built with GPUI-RSX'}</h2>
   <Tabs>
-    {demos.map(demo => (
+    {demos.map((demo, index) => (
       <TabItem label={demo.tab}>
         <figure>
           <div class="window">
-            <img src={`${assets}/${demo.image}`} alt={demo.alt} loading="lazy" decoding="async" />
+            <img
+              src={`${assets}/${demo.image}`}
+              alt={demo.alt}
+              width={demo.width}
+              height={demo.height}
+              loading={index === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+            />
           </div>
           <figcaption>
             <h3>{demo.title}</h3>

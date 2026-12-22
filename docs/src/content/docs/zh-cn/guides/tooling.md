@@ -11,13 +11,18 @@ description: 安装 cargo-rsx，执行诊断、格式化、JSX 转换、展开�
 | --- | --- |
 | `cargo rsx doctor` | 检查 GPUI 依赖图、别名一致性与热更新就绪状态 |
 | `cargo rsx dev` | 执行热更新预检并启动 `dx serve --hot-patch` |
-| `cargo rsx lint` | 扫描工作区内的 RSX 宏（支持 `--deny-warnings`、`--json`） |
-| `cargo rsx fmt` | 仅格式化 RSX 宏体，不改动周围 Rust 代码（`--check`、`--write`） |
-| `cargo rsx theme check/list/explain` | 校验 `rsx.toml` 令牌并追踪单个 class 的展开结果 |
+| `cargo rsx lint` | 扫描工作区内的 RSX 宏（支持 `--deny-warnings`、`--fix`、`--dry-run`、`--a11y`、`--json`） |
+| `cargo rsx fmt` | 仅格式化 RSX 宏体，不改动周围 Rust 代码（`--check`、`--write`、`--diff`） |
+| `cargo rsx inspect` | 解释元素对应的 GPUI 调用、静态样式覆盖顺序、自动 ID 触发原因与 class 路径 |
+| `cargo rsx perf` | 统计动态 class 调用点与嵌套循环，并支持 `--check` / `--baseline` CI 预算回归检查 |
+| `cargo rsx refactor` | 查找组件引用，并安全重命名组件、属性或主题 Token（默认 diff 预览，`--write` 写回） |
+| `cargo rsx stories` | 启动原生 GPUI 组件工作台（支持 `--check`、`--theme`、`--state`、`--width`） |
+| `cargo rsx visual` | 对比组件截图基线并生成 PNG 差异图（`compare`、`approve`） |
+| `cargo rsx theme` | 校验、列出、解释、审计 `rsx.toml` 令牌并查找引用或未使用项 |
 | `cargo rsx expand` | 打印独立 RSX 宏体的完整 Rust 展开代码 |
 | `cargo rsx convert` | 将 JSX / TSX 转换为 RSX，并附带人工审阅提示 |
 | `cargo rsx preview` | 在 `http://127.0.0.1:9230` 启动本地静态布局实时预览 |
-| `cargo rsx migrate` | 迁移至 Tailwind 4px 刻度时将数值类批量除以 4 |
+| `cargo rsx migrate` | 迁移至 Tailwind 4px 刻度时将数值类批量除以 4（`--check`、`--write`、`--diff`） |
 | `cargo rsx lsp` | 驱动 VS Code 与 Zed 扩展的语言服务器 |
 
 ## 1. 安装与环境诊断

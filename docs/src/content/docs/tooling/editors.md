@@ -13,9 +13,10 @@ Install `cargo-rsx` and confirm that `cargo rsx lsp` is available to the editor.
 | **Zed** | Install `editors/zed` from this repository as a development extension. If you customize Rust language servers, add `"gpui-rsx"` alongside `"rust-analyzer"`. |
 
 Both extensions run `cargo rsx lsp` alongside `rust-analyzer` and provide:
-- Static class, tag, GPUI method, and local `#[component]` prop completions.
-- Expansion hover previews, semantic highlighting, and `rsx.toml` color swatches.
-- Diagnostics with quick fixes (bare text, mismatched closing tags, missing required props, missing loop keys).
+- Static class, tag, GPUI method, and cross-file `#[component]` prop completions.
+- Expansion & static inspector hover previews, component/prop hover docs, incremental semantic highlighting (`semanticTokens/full/delta`), and `rsx.toml` color swatches.
+- Go to definition (`textDocument/definition`) for cross-file components and `rsx.toml` theme tokens, plus workspace references (`textDocument/references`) and safe rename (`textDocument/rename`) for components, props, and theme tokens.
+- Diagnostics with quick fixes (bare text, mismatched closing tags, missing required props, missing loop keys, and unambiguous component auto-imports).
 - Live file watching on `rsx.toml` and `Cargo.toml`.
 
 :::tip[Enabling RSX formatting in your editor]

@@ -5,7 +5,7 @@ description: Architecture walkthrough of a modular, multi-pane GPUI-RSX desktop 
 
 The **Incident Console** is a complete native GPUI operations dashboard built with GPUI-RSX. It models a real-world incident queue—complete with severity filters, owner assignment, lifecycle transitions, 100k-row virtualization, and an event timeline—running entirely on deterministic local sample data.
 
-![Incident Console showing the incident queue, operational metrics, and selected incident details](/gpui-rsx/incident-console.png)
+![Incident Console showing the incident queue, operational metrics, and selected incident details](/gpui-rsx/incident-console.webp)
 
 ## Run It Locally
 
