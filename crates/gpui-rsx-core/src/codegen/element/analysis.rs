@@ -4,6 +4,19 @@ use super::{
 };
 use crate::codegen::{attribute::static_class_literals, key::static_key_suffix};
 
+fn assign_once<'ast>(
+    target: &mut Option<&'ast syn::Expr>,
+    name: &syn::Ident,
+    value: &'ast syn::Expr,
+    field: &str,
+) -> Result<(), SemanticDiagnostic> {
+    if target.is_some() {
+        return Err(SemanticDiagnostic::conflicting_attribute(name, field));
+    }
+    *target = Some(value);
+    Ok(())
+}
+
 pub(super) struct Plan<'ast> {
     pub tag_str: String,
     pub user_id: Option<&'ast syn::Expr>,
@@ -28,6 +41,9 @@ pub(super) fn prepare<'ast>(
     let mut user_id = None;
     let mut user_key = None;
     let mut base_expr = None;
+    let mut handler = None;
+    let mut slot = None;
+    let mut constructor = None;
     let mut inputs = TagInputs {
         args: element.args.as_deref(),
         ..Default::default()
@@ -36,35 +52,56 @@ pub(super) fn prepare<'ast>(
     let mut needs_id = is_uniform_list;
     for attr in &element.attributes {
         match attr {
-            RsxAttribute::Value { name, .. } if skip_slot_attr && name == "slot" => {}
+            RsxAttribute::Value { name, value } if name == "slot" => {
+                assign_once(&mut slot, name, value, "slot")?;
+                if !skip_slot_attr {
+                    visit(
+                        attr,
+                        Some(analyze_attr(attr, mode.clone(), cache.as_deref_mut())),
+                    );
+                }
+            }
             RsxAttribute::Value { name, value } if name == "id" => {
-                user_id = Some(value);
+                assign_once(&mut user_id, name, value, "id")?;
             }
             RsxAttribute::Value { name, value } if name == "key" => {
-                user_key = Some(value);
+                assign_once(&mut user_key, name, value, "key")?;
             }
             RsxAttribute::Value { name, value } if name == "base" => {
-                base_expr = Some(value);
+                if let Some(previous) = constructor {
+                    return Err(SemanticDiagnostic::conflicting_attribute(name, previous));
+                }
+                assign_once(&mut base_expr, name, value, "base")?;
             }
             RsxAttribute::Value { name, value }
                 if tag_str == "img" && (name == "src" || name == "source") =>
             {
-                inputs.img_source = Some(value);
+                constructor = Some("src/source");
+                assign_once(&mut inputs.img_source, name, value, "src/source")?;
             }
             RsxAttribute::Value { name, value } if tag_str == "canvas" && name == "prepaint" => {
-                inputs.canvas_prepaint = Some(value);
+                constructor = Some("prepaint");
+                assign_once(&mut inputs.canvas_prepaint, name, value, "prepaint")?;
             }
             RsxAttribute::Value { name, value } if tag_str == "canvas" && name == "paint" => {
-                inputs.canvas_paint = Some(value);
+                constructor = Some("paint");
+                assign_once(&mut inputs.canvas_paint, name, value, "paint")?;
             }
             RsxAttribute::Value { name, value }
                 if is_uniform_list
                     && (name == "count" || name == "itemCount" || name == "item_count") =>
             {
-                inputs.list_count = Some(value);
+                constructor = Some("count/itemCount/item_count");
+                assign_once(
+                    &mut inputs.list_count,
+                    name,
+                    value,
+                    "count/itemCount/item_count",
+                )?;
             }
             RsxAttribute::Value { name, value } if is_uniform_list && name == "render" => {
-                inputs.list_render = Some(value);
+                constructor = Some("render");
+                assign_once(&mut inputs.list_render, name, value, "render")?;
             }
             RsxAttribute::Value { name, .. } if tag_str == "svg" && name == "src" => {
                 visit(attr, None);
@@ -72,7 +109,9 @@ pub(super) fn prepare<'ast>(
             RsxAttribute::Flag(name) if name == "styled" => {
                 has_styled = true;
             }
-            RsxAttribute::Value { name, .. } if name == "onUnknownClass" => {}
+            RsxAttribute::Value { name, value } if name == "onUnknownClass" => {
+                assign_once(&mut handler, name, value, "onUnknownClass")?;
+            }
             _ => {
                 let analysis = analyze_attr(attr, mode.clone(), cache.as_deref_mut());
                 if !needs_id && analysis.needs_id {
@@ -80,6 +119,12 @@ pub(super) fn prepare<'ast>(
                 }
                 visit(attr, Some(analysis));
             }
+        }
+        if base_expr.is_some()
+            && constructor.is_some()
+            && let RsxAttribute::Value { name, .. } = attr
+        {
+            return Err(SemanticDiagnostic::conflicting_attribute(name, "base"));
         }
     }
 
