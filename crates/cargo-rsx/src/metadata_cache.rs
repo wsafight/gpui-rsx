@@ -185,10 +185,9 @@ mod tests {
             .insert(key(&manifest, false, true, Some("alpha")), payload.clone());
         // Different features and no features both miss.
         assert!(
-            query_in(&cache, Some(&manifest), false, true, Some("beta"))
+            !query_in(&cache, Some(&manifest), false, true, Some("beta"))
                 .unwrap_err()
-                .len()
-                > 0
+                .is_empty()
         );
         assert!(query_in(&cache, Some(&manifest), false, true, None).is_err());
         assert_eq!(
