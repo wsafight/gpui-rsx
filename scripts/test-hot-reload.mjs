@@ -89,7 +89,9 @@ export async function probe({
       .replace('bg-emerald-600', 'bg-teal-600'));
     const after = await waitFor(frame => frame.revision === 'revision-b', patchTimeout);
     preserved(before, after);
-    const verification = { before, after, fixture: 'gpui-kit 1.0.0 / gpui 0.3.0',
+    const kitVersion = manifest.match(/^gpui-kit\s*=.*version\s*=\s*"=([^"]+)"/m)[1];
+    const gpuiVersion = manifest.match(/^gpui\s*=.*version\s*=\s*"=([^"]+)"/m)[1];
+    const verification = { before, after, fixture: `gpui-kit ${kitVersion} / gpui ${gpuiVersion}`,
       saveToRenderObservationMs: performance.now() - patchStarted,
       observationPollMs: pollInterval,
       latencyScope: 'Source write through a native render log observation, not GPU presentation or display latency' };

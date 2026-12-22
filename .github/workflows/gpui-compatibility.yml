@@ -159,6 +159,8 @@ jobs:
           add-paths: |
             demo/Cargo.toml
             demo/Cargo.lock
+            tests/fixtures/gpui-renamed/Cargo.toml
+            tests/fixtures/hot-reload/Cargo.toml
             demo/src/bin/generated_api_contract.rs
             crates/gpui-rsx-core/src/codegen/tables_generated.rs
             crates/gpui-stub/src/generated.rs
