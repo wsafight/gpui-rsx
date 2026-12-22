@@ -302,6 +302,7 @@ const presets = [
   const strict = document.querySelector<HTMLInputElement>('#rsx-strict')!;
   const tailwind = document.querySelector<HTMLInputElement>('#rsx-tailwind')!;
   const status = document.querySelector<HTMLElement>('#rsx-status')!;
+  const expansionPanel = document.querySelector<HTMLDetailsElement>('.expansion-panel')!;
   const expansion = document.querySelector<HTMLElement>('#rsx-expansion')!;
   const diagnostics = document.querySelector<HTMLUListElement>('#rsx-diagnostics')!;
   const preview = document.querySelector<HTMLIFrameElement>('#rsx-preview')!;
@@ -438,8 +439,13 @@ const presets = [
       strict: strict.checked,
       tailwind: tailwind.checked,
       theme: theme.value,
+      includeExpansion: expansionPanel.open,
     });
   };
+
+  expansionPanel.addEventListener('toggle', () => {
+    if (expansionPanel.open) request('analyze');
+  });
 
   const showDiagnostics = (items: Diagnostic[]) => {
     diagnostics.replaceChildren();
@@ -496,7 +502,9 @@ const presets = [
       return;
     }
     const result = data.result;
-    expansion.textContent = result.expansion.Ok ?? result.expansion.Err;
+    if (result.expansion) {
+      expansion.textContent = result.expansion.Ok ?? result.expansion.Err;
+    }
     const html = result.preview.Ok ?? `<pre>${String(result.preview.Err).replace(/[&<>]/g, (c: string) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!))}</pre>`;
     const template = document.createElement('template');
     template.innerHTML = html;

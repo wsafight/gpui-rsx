@@ -105,7 +105,7 @@ fn render_row(
 ) -> impl IntoElement + use<> {
     rsx! {
         <button
-            id={SharedString::from(format!("incident-{}", incident.id))}
+            id={("incident", incident.id as usize)}
             test_support
             key={incident.id}
             role={Role::Button}
@@ -132,7 +132,7 @@ fn render_row(
                     {incident.title.clone()}
                 </span>
                 <span class="text-xs text-demo-muted">
-                    {format!("#{}  {}  {}", incident.id, incident.service, incident.region)}
+                    {incident.subtitle.clone()}
                 </span>
             </div>
             <div class="w-[92px] flex flex-col items-end gap-4">

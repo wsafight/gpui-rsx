@@ -1,5 +1,6 @@
 use crate::{BodyAnalysis, MacroCall, RustAnalysis};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 #[derive(Default)]
 struct CallRanges {
@@ -16,6 +17,19 @@ pub(crate) struct ReuseIndex<'a> {
 
 impl<'a> ReuseIndex<'a> {
     pub(crate) fn new(source: &'a str, previous: &'a RustAnalysis) -> Self {
+        let mut bodies = HashMap::with_capacity(previous.calls.len());
+        for (index, call) in previous.calls.iter().enumerate() {
+            if let Some(body) = source.get(call.start..call.end) {
+                bodies.entry((call.name.as_str(), body)).or_insert(index);
+            }
+        }
+        if previous.body_analyses.len() == previous.calls.len() {
+            return Self {
+                previous,
+                bodies,
+                ranges: Vec::new(),
+            };
+        }
         let mut order: Vec<_> = (0..previous.calls.len()).collect();
         order.sort_by_key(|&index| {
             let call = &previous.calls[index];
@@ -64,12 +78,6 @@ impl<'a> ReuseIndex<'a> {
                 ranges[call].class_tokens.push(index);
             }
         }
-        let mut bodies = HashMap::new();
-        for (index, call) in previous.calls.iter().enumerate() {
-            if let Some(body) = source.get(call.start..call.end) {
-                bodies.entry((call.name.as_str(), body)).or_insert(index);
-            }
-        }
         Self {
             previous,
             bodies,
@@ -77,18 +85,20 @@ impl<'a> ReuseIndex<'a> {
         }
     }
 
-    pub(crate) fn get(&self, call: &MacroCall, body: &str) -> Option<BodyAnalysis> {
+    pub(crate) fn get_relative(&self, call: &MacroCall, body: &str) -> Option<Arc<BodyAnalysis>> {
         let &index = self.bodies.get(&(call.name.as_str(), body))?;
+        if let Some(cached) = self.previous.body_analyses.get(index) {
+            return Some(Arc::clone(cached));
+        }
         let previous_start = self.previous.calls[index].start;
-        let offset = |position| call.start + (position - previous_start);
         let ranges = &self.ranges[index];
-        Some(BodyAnalysis {
+        Some(Arc::new(BodyAnalysis {
             literals: ranges
                 .literals
                 .iter()
                 .map(|&index| {
                     let (start, end) = self.previous.literals[index];
-                    (offset(start), offset(end))
+                    (start - previous_start, end - previous_start)
                 })
                 .collect(),
             diagnostics: ranges
@@ -96,8 +106,8 @@ impl<'a> ReuseIndex<'a> {
                 .iter()
                 .map(|&index| {
                     let mut diagnostic = self.previous.diagnostics[index].clone();
-                    diagnostic.start = offset(diagnostic.start);
-                    diagnostic.end = offset(diagnostic.end);
+                    diagnostic.start -= previous_start;
+                    diagnostic.end -= previous_start;
                     diagnostic
                 })
                 .collect(),
@@ -106,12 +116,12 @@ impl<'a> ReuseIndex<'a> {
                 .iter()
                 .map(|&index| {
                     let mut token = self.previous.class_tokens[index].clone();
-                    token.start = offset(token.start);
-                    token.end = offset(token.end);
+                    token.start -= previous_start;
+                    token.end -= previous_start;
                     token
                 })
                 .collect(),
-        })
+        }))
     }
 }
 

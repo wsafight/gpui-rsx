@@ -1,4 +1,32 @@
+use std::cell::RefCell;
+use std::sync::Arc;
 use wasm_bindgen::prelude::*;
+
+thread_local! {
+    static CACHED_THEME: RefCell<Option<(String, Result<Arc<gpui_rsx_core::Theme>, String>)>> =
+        const { RefCell::new(None) };
+}
+
+fn parse_cached_theme(theme_source: &str) -> (Option<Arc<gpui_rsx_core::Theme>>, Vec<String>) {
+    CACHED_THEME.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if let Some((source, parsed)) = slot.as_ref()
+            && source == theme_source
+        {
+            return match parsed {
+                Ok(theme) => (Some(Arc::clone(theme)), Vec::new()),
+                Err(error) => (None, vec![error.clone()]),
+            };
+        }
+        let parsed = gpui_rsx_core::Theme::parse(theme_source).map(Arc::new);
+        let result = match &parsed {
+            Ok(theme) => (Some(Arc::clone(theme)), Vec::new()),
+            Err(error) => (None, vec![error.clone()]),
+        };
+        *slot = Some((theme_source.to_owned(), parsed));
+        result
+    })
+}
 
 /// All operations use the same parser and code generator as the Rust macros.
 #[wasm_bindgen]
@@ -14,10 +42,20 @@ pub fn analyze_with_theme(
     tailwind: bool,
     theme_source: &str,
 ) -> String {
-    let (theme, theme_diagnostics) = match gpui_rsx_core::Theme::parse(theme_source) {
-        Ok(theme) => (Some(std::sync::Arc::new(theme)), Vec::<String>::new()),
-        Err(error) => (None, vec![error]),
-    };
+    analyze_with_theme_options(source, strict, tailwind, theme_source, true)
+}
+
+/// Like [`analyze_with_theme`], but allows skipping pretty-printed expansion when the
+/// expansion panel is collapsed in the playground.
+#[wasm_bindgen]
+pub fn analyze_with_theme_options(
+    source: &str,
+    strict: bool,
+    tailwind: bool,
+    theme_source: &str,
+    include_expansion: bool,
+) -> String {
+    let (theme, theme_diagnostics) = parse_cached_theme(theme_source);
     let scale = theme
         .as_ref()
         .and_then(|t| t.scale())
@@ -31,15 +69,28 @@ pub fn analyze_with_theme(
         .scale(scale)
         .theme(theme)
         .build();
-    let report = gpui_rsx_tools::report_body(source, mode);
-    let result = serde_json::json!({
-        "diagnostics": report.diagnostics,
-        "theme_diagnostics": theme_diagnostics,
-        "tailwind": scale == gpui_rsx_core::SpacingScale::Tailwind,
-        "expansion": report.expansion,
-        "preview": report.preview,
-    })
-    .to_string();
+    let result = if include_expansion {
+        let report = gpui_rsx_tools::report_body(source, mode);
+        serde_json::json!({
+            "diagnostics": report.diagnostics,
+            "theme_diagnostics": theme_diagnostics,
+            "tailwind": scale == gpui_rsx_core::SpacingScale::Tailwind,
+            "expansion": report.expansion,
+            "preview": report.preview,
+        })
+        .to_string()
+    } else {
+        let diagnostics = gpui_rsx_tools::analyze_body(source, mode.clone());
+        let preview = gpui_rsx_tools::preview::render(source, mode);
+        serde_json::json!({
+            "diagnostics": diagnostics,
+            "theme_diagnostics": theme_diagnostics,
+            "tailwind": scale == gpui_rsx_core::SpacingScale::Tailwind,
+            "expansion": null,
+            "preview": preview,
+        })
+        .to_string()
+    };
     // The playground calls this on every keystroke; span bookkeeping would otherwise grow forever.
     gpui_rsx_tools::release_span_memory();
     result

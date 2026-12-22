@@ -45,6 +45,7 @@ fn profile(output: PathBuf) -> Profile {
         baseline: None,
         rows: Vec::new(),
         intervals: Vec::new(),
+        first_frame_ms: None,
         previous_frame: Instant::now(),
         started: Instant::now(),
     }

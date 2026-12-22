@@ -91,3 +91,22 @@ fn adding_and_removing_shadowing_restores_import_modes_and_diagnostics() {
         source.replace("rsx_strict", "rsx_tw"),
     ]);
 }
+
+#[test]
+fn unrelated_aliases_and_foreign_macros_match_full_analysis_through_edits_and_undo() {
+    let base = concat!(
+        "use std::fmt::Result as FmtResult;\n",
+        "use gpui_rsx::{rsx as view, rsx_strict as strict_view};\n",
+        "use other_crate::rsx;\n",
+        "fn render() {\n",
+        "    rsx!{<div class=\"not-a-class\"/>};\n",
+        "    view!{<div title=\"中文😀\" class=\"gap-4\">{strict_view!{<span class=\"flex-colum\"/>}}</div>};\n",
+        "}\n",
+    );
+    let edit1 = base.replace("gap-4", "gap-8");
+    let edit2 = edit1.replace("flex-colum", "flex-col");
+    let broken = edit2.replace("</div>", "<div");
+    let undo = edit2.clone();
+    let back_to_base = base.to_owned();
+    check_sequence([base.to_owned(), edit1, edit2, broken, undo, back_to_base]);
+}

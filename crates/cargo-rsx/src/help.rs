@@ -2,11 +2,20 @@
 pub(super) fn print(command: &str, operation: Option<&str>) -> Result<(), String> {
     if command == "theme" {
         let operation = operation
-            .filter(|s| matches!(*s, "check" | "list" | "explain"))
-            .unwrap_or("<check|list|explain>");
+            .filter(|s| {
+                matches!(
+                    *s,
+                    "check" | "list" | "explain" | "references" | "unused" | "audit"
+                )
+            })
+            .unwrap_or("<check|list|explain|references|unused|audit>");
         println!(
             "cargo rsx theme {operation} {}[--manifest-path PATH] [--json] [--offline]\nInspect rsx.toml tokens without compiling GPUI.",
-            if operation == "explain" { "CLASS " } else { "" }
+            if matches!(operation, "explain" | "references") {
+                "TARGET "
+            } else {
+                ""
+            }
         );
         return Ok(());
     }
@@ -34,6 +43,10 @@ pub(super) fn print(command: &str, operation: Option<&str>) -> Result<(), String
             "--check" if command == "dev" => "Run hot-reload preflight without launching dx",
             "--check" => "Fail if formatting or migration would change files",
             "--write" => "Apply formatting or migration to files",
+            "--diff" => "Show a unified diff without writing files",
+            "--fix" => "Apply safe automatic fixes for unambiguous diagnostics",
+            "--dry-run" => "Preview safe fixes as a unified diff without writing files",
+            "--a11y" => "Enable optional accessibility and static contrast checks",
             "--watch" => "Refresh the preview when source files change",
             "--port" => "N  Preview HTTP port (default: 9230)",
             "--index" => "N  Select the macro to preview (default: 0)",

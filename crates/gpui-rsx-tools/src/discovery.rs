@@ -2,11 +2,12 @@ use crate::{Diagnostic, DiagnosticSeverity, MACROS, MacroCall, byte_offset};
 use proc_macro2::{TokenStream, TokenTree};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 type Aliases = HashMap<String, &'static str>;
 
-#[derive(Clone, Default)]
-struct Bindings {
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Bindings {
     aliases: Aliases,
     shadowed: HashSet<String>,
     foreign_imports: HashSet<String>,
@@ -102,9 +103,10 @@ fn scan_scope(
     tokens: TokenStream,
     source: &str,
     nested: bool,
-    mut bindings: Bindings,
+    mut bindings: Arc<Bindings>,
     spelled: bool,
     calls: &mut Vec<MacroCall>,
+    mut scopes: Option<&mut Vec<Arc<Bindings>>>,
 ) {
     let tokens: Vec<_> = tokens.into_iter().collect();
     for (index, token) in tokens.iter().enumerate() {
@@ -115,7 +117,7 @@ fn scan_scope(
         {
             let item: TokenStream = tokens[index..=index + end].iter().cloned().collect();
             if let Ok(item) = syn::parse2::<syn::ItemUse>(item) {
-                imports(&item.tree, &mut Vec::new(), &mut bindings);
+                imports(&item.tree, &mut Vec::new(), Arc::make_mut(&mut bindings));
             }
         }
     }
@@ -128,7 +130,9 @@ fn scan_scope(
                 && let Some(TokenTree::Ident(local)) = tokens.get(index + 2)
                 && let Some(TokenTree::Group(_)) = tokens.get(index + 3)
             {
-                bindings.shadowed.insert(identifier(local));
+                Arc::make_mut(&mut bindings)
+                    .shadowed
+                    .insert(identifier(local));
             }
             if let Some(TokenTree::Punct(bang)) = tokens.get(index + 1)
                 && bang.as_char() == '!'
@@ -174,14 +178,18 @@ fn scan_scope(
                         start: byte_offset(source, group.span_open(), true),
                         end: byte_offset(source, group.span_close(), false),
                     });
+                    if let Some(scopes) = scopes.as_deref_mut() {
+                        scopes.push(Arc::clone(&bindings));
+                    }
                     if nested {
                         scan_scope(
                             group.stream(),
                             source,
                             nested,
-                            bindings.clone(),
+                            Arc::clone(&bindings),
                             spelled,
                             calls,
+                            scopes.as_deref_mut(),
                         );
                     }
                     index += 3;
@@ -192,72 +200,55 @@ fn scan_scope(
         if let TokenTree::Group(group) = &tokens[index] {
             let module =
                 index >= 2 && matches!(&tokens[index - 2], TokenTree::Ident(name) if name == "mod");
-            let inherited = if module {
-                Bindings {
+            let inherited = if module
+                && (!bindings.aliases.is_empty() || !bindings.foreign_imports.is_empty())
+            {
+                Arc::new(Bindings {
                     aliases: Aliases::new(),
                     shadowed: bindings.shadowed.clone(),
                     foreign_imports: HashSet::new(),
-                }
+                })
             } else {
-                bindings.clone()
+                Arc::clone(&bindings)
             };
-            scan_scope(group.stream(), source, nested, inherited, spelled, calls);
+            scan_scope(
+                group.stream(),
+                source,
+                nested,
+                inherited,
+                spelled,
+                calls,
+                scopes.as_deref_mut(),
+            );
         }
         index += 1;
     }
 }
 
-fn nondefault_import(tree: &syn::UseTree, prefix: &mut Vec<String>) -> bool {
-    match tree {
-        syn::UseTree::Path(path) => {
-            prefix.push(identifier(&path.ident));
-            let nondefault = nondefault_import(&path.tree, prefix);
-            prefix.pop();
-            nondefault
-        }
-        syn::UseTree::Group(group) => group
-            .items
-            .iter()
-            .any(|item| nondefault_import(item, prefix)),
-        syn::UseTree::Name(name) => {
-            canonical(&identifier(&name.ident)).is_some() && prefix.as_slice() != ["gpui_rsx"]
-        }
-        // A body-only rescan cannot reproduce either a positive or negative renamed binding.
-        syn::UseTree::Rename(_) => true,
-        syn::UseTree::Glob(_) => false,
-    }
+pub(crate) fn scan_with_scopes(
+    source: &str,
+    nested: bool,
+) -> (Vec<MacroCall>, Vec<Arc<Bindings>>, Option<Diagnostic>) {
+    scan_source_with_scopes(source, nested, false, true)
 }
 
-/// Body-only incremental rescans start with empty bindings. Imports that change bare macro
-/// resolution therefore require a full scan; plain canonical GPUI-RSX imports do not.
-pub(crate) fn imports_require_full_scan(source: &str) -> bool {
-    if !source.contains("use") {
-        return false;
-    }
-    fn scan(tokens: TokenStream) -> bool {
-        let tokens: Vec<_> = tokens.into_iter().collect();
-        for (index, token) in tokens.iter().enumerate() {
-            if matches!(token, TokenTree::Ident(name) if name == "use")
-                && let Some(end) = tokens[index..].iter().position(
-                    |token| matches!(token, TokenTree::Punct(punct) if punct.as_char() == ';'),
-                )
-            {
-                let item: TokenStream = tokens[index..=index + end].iter().cloned().collect();
-                if syn::parse2::<syn::ItemUse>(item)
-                    .is_ok_and(|item| nondefault_import(&item.tree, &mut Vec::new()))
-                {
-                    return true;
-                }
-            }
-            if let TokenTree::Group(group) = token
-                && scan(group.stream())
-            {
-                return true;
-            }
-        }
-        false
-    }
-    source.parse::<TokenStream>().map_or(true, scan)
+pub(crate) fn scan_body_with_bindings(
+    body: &str,
+    bindings: Arc<Bindings>,
+) -> Option<(Vec<MacroCall>, Vec<Arc<Bindings>>)> {
+    let tokens: TokenStream = body.parse().ok()?;
+    let mut calls = Vec::new();
+    let mut scopes = Vec::new();
+    scan_scope(
+        tokens,
+        body,
+        true,
+        bindings,
+        false,
+        &mut calls,
+        Some(&mut scopes),
+    );
+    Some((calls, scopes))
 }
 
 pub(crate) fn scan(source: &str, nested: bool) -> (Vec<MacroCall>, Option<Diagnostic>) {
@@ -265,21 +256,33 @@ pub(crate) fn scan(source: &str, nested: bool) -> (Vec<MacroCall>, Option<Diagno
 }
 
 fn scan_source(source: &str, nested: bool, spelled: bool) -> (Vec<MacroCall>, Option<Diagnostic>) {
+    let (calls, _, diagnostic) = scan_source_with_scopes(source, nested, spelled, false);
+    (calls, diagnostic)
+}
+
+fn scan_source_with_scopes(
+    source: &str,
+    nested: bool,
+    spelled: bool,
+    collect_scopes: bool,
+) -> (Vec<MacroCall>, Vec<Arc<Bindings>>, Option<Diagnostic>) {
     let mut repaired = Cow::Borrowed(source);
     let mut diagnostic = None;
     for _attempt in 0..32 {
         match repaired.parse::<TokenStream>() {
             Ok(tokens) => {
                 let mut calls = Vec::new();
+                let mut scopes = Vec::new();
                 scan_scope(
                     tokens,
                     source,
                     nested,
-                    Bindings::default(),
+                    Arc::new(Bindings::default()),
                     spelled,
                     &mut calls,
+                    collect_scopes.then_some(&mut scopes),
                 );
-                return (calls, diagnostic);
+                return (calls, scopes, diagnostic);
             }
             Err(error) => {
                 let offset = byte_offset(&repaired, error.span(), false);
@@ -301,7 +304,7 @@ fn scan_source(source: &str, nested: bool, spelled: bool) -> (Vec<MacroCall>, Op
             }
         }
     }
-    (Vec::new(), diagnostic)
+    (Vec::new(), Vec::new(), diagnostic)
 }
 
 pub(crate) fn calls(source: &str, nested: bool) -> Result<Vec<MacroCall>, String> {

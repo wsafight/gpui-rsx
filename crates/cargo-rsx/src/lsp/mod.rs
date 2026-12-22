@@ -6,7 +6,8 @@ mod protocol;
 mod queue;
 
 use document::{Document, diagnostics};
-use protocol::{apply_content_changes, read, send};
+use gpui_rsx_tools::components::ComponentIndex;
+use protocol::{apply_content_changes, read, send, uri_path};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -34,17 +35,24 @@ pub fn run() -> Result<(), String> {
     });
     let mut out = io::stdout().lock();
     let mut docs: HashMap<String, Document> = HashMap::new();
+    let mut index = ComponentIndex::new();
     let mut initialized = false;
     let mut shutdown = false;
     let mut watch_files = false;
     while let Ok(first) = receiver.recv() {
         let (pending, next) = queue::batch(first, &receiver, &docs);
         for edit in pending {
+            let changed_defs = update_index_for_uri(&mut index, &edit.uri, &edit.text);
+            let external = visible_external(&index, &edit.uri, &edit.text);
             let document = match docs.get(&edit.uri) {
-                Some(previous) => previous.updated(edit.text, edit.lines),
-                None => Document::new(&edit.uri, &edit.text),
+                Some(previous) => previous.updated_with_external(edit.text, edit.lines, &external),
+                None => Document::new_with_external(&edit.uri, &edit.text, &external),
             };
+            let changed_uri = edit.uri.clone();
             publish(&mut out, &mut docs, edit.uri, edit.version, document)?;
+            if changed_defs {
+                refresh_dependents(&mut out, &mut docs, &index, &changed_uri)?;
+            }
             gpui_rsx_tools::release_span_memory();
         }
         if let Some(message) = next {
@@ -52,6 +60,7 @@ pub fn run() -> Result<(), String> {
                 message?,
                 &mut out,
                 &mut docs,
+                &mut index,
                 &mut initialized,
                 &mut shutdown,
                 &mut watch_files,
@@ -89,10 +98,62 @@ fn publish(
     Ok(())
 }
 
+fn visible_external(
+    index: &ComponentIndex,
+    uri: &str,
+    source: &str,
+) -> Vec<gpui_rsx_tools::components::Component> {
+    let path = uri_path(uri);
+    index
+        .visible_components(path.as_deref(), source)
+        .into_iter()
+        .map(|(_, _, comp)| comp)
+        .collect()
+}
+
+fn update_index_for_uri(index: &mut ComponentIndex, uri: &str, source: &str) -> bool {
+    let Some(path) = uri_path(uri) else {
+        return false;
+    };
+    let before = index.visible_components(Some(&path), "");
+    index.update_file(path.clone(), source);
+    let after = index.visible_components(Some(&path), "");
+    before != after
+}
+
+fn refresh_dependents(
+    out: &mut impl Write,
+    docs: &mut HashMap<String, Document>,
+    index: &ComponentIndex,
+    changed_uri: &str,
+) -> Result<(), String> {
+    let uris: Vec<_> = docs
+        .keys()
+        .filter(|uri| uri.as_str() != changed_uri)
+        .cloned()
+        .collect();
+    for uri in uris {
+        if let Some(document) = docs.get(&uri) {
+            let external = visible_external(index, &uri, &document.source);
+            let lines = document.lines.clone();
+            let refreshed = document.updated_with_external(document.source.clone(), lines, &external);
+            let diags = diagnostics(&refreshed);
+            let version = refreshed.version;
+            docs.insert(uri.clone(), refreshed);
+            send(
+                out,
+                json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":uri,"version":version,"diagnostics":diags}}),
+            )?;
+        }
+    }
+    Ok(())
+}
+
 fn handle(
     message: Result<Value, String>,
     out: &mut impl Write,
     docs: &mut HashMap<String, Document>,
+    index: &mut ComponentIndex,
     initialized: &mut bool,
     shutdown: &mut bool,
     watch_files: &mut bool,
@@ -158,14 +219,20 @@ fn handle(
             }
         };
         if let Some(text) = text {
+            let changed_defs = update_index_for_uri(index, &uri, &text);
+            let external = visible_external(index, &uri, &text);
             let document = match docs.get(&uri) {
                 Some(previous) if method.ends_with("didChange") => {
                     let lines = protocol::LineIndex::new(&text);
-                    previous.updated(text, lines)
+                    previous.updated_with_external(text, lines, &external)
                 }
-                _ => Document::new(&uri, &text),
+                _ => Document::new_with_external(&uri, &text, &external),
             };
+            let changed_uri = uri.clone();
             publish(out, docs, uri, version, document)?;
+            if changed_defs {
+                refresh_dependents(out, docs, index, &changed_uri)?;
+            }
         }
     } else if method == "workspace/didChangeWatchedFiles" {
         // A manifest may have toggled `tailwind-scale`; resolve features again.
@@ -201,11 +268,26 @@ fn handle(
                     *initialized = true;
                     *watch_files = params["capabilities"]["workspace"]["didChangeWatchedFiles"]["dynamicRegistration"]
                         == true;
+                    if let Some(folders) = params["workspaceFolders"].as_array() {
+                        for folder in folders {
+                            if let Some(uri) = folder["uri"].as_str()
+                                && let Some(path) = uri_path(uri)
+                            {
+                                index.scan_directory(&path);
+                            }
+                        }
+                    } else if let Some(root_uri) = params["rootUri"].as_str()
+                        && let Some(path) = uri_path(root_uri)
+                    {
+                        index.scan_directory(&path);
+                    } else if let Some(root_path) = params["rootPath"].as_str() {
+                        index.scan_directory(std::path::Path::new(root_path));
+                    }
                 }
                 "shutdown" => *shutdown = true,
                 _ => {}
             }
-            match features::request(method, params, docs) {
+            match features::request_with_index(method, params, docs, Some(index)) {
                 Ok(result) => json!({"jsonrpc":"2.0","id":id,"result":result}),
                 Err(features::Unsupported) => {
                     json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":format!("unsupported method {method}")}})
@@ -244,6 +326,7 @@ mod tests {
     struct Server {
         out: Vec<u8>,
         docs: HashMap<String, Document>,
+        index: ComponentIndex,
         initialized: bool,
         shutdown: bool,
         watch_files: bool,
@@ -254,6 +337,7 @@ mod tests {
             Self {
                 out: Vec::new(),
                 docs: HashMap::new(),
+                index: ComponentIndex::new(),
                 initialized: false,
                 shutdown: false,
                 watch_files: false,
@@ -269,6 +353,7 @@ mod tests {
                 message,
                 &mut self.out,
                 &mut self.docs,
+                &mut self.index,
                 &mut self.initialized,
                 &mut self.shutdown,
                 &mut self.watch_files,
@@ -293,6 +378,91 @@ mod tests {
         server.run(json!({"id":"gpui-rsx/watch-config","result":null}));
         server.run(json!({"method":"initialized","params":{}}));
         assert_eq!(server.out.len(), len);
+    }
+
+    #[test]
+    fn cross_file_component_index_supports_diagnostics_hover_definition_and_live_refresh() {
+        let dir = tempfile::tempdir().unwrap();
+        let comp_path = dir.path().join("components/user_card.rs");
+        let view_path = dir.path().join("view.rs");
+        std::fs::create_dir_all(comp_path.parent().unwrap()).unwrap();
+        let card_v1 = r#"
+            /// Displays a user profile.
+            #[component]
+            pub struct UserCard {
+                name: String,
+                avatar: String,
+            }
+        "#;
+        let view_src = r#"
+            use crate::components::user_card::UserCard as ProfileCard;
+            fn render() { rsx! { <ProfileCard name={"Ada"} /> }; }
+        "#;
+        std::fs::write(&comp_path, card_v1).unwrap();
+        std::fs::write(&view_path, view_src).unwrap();
+        let comp_uri = protocol::path_uri(&comp_path);
+        let view_uri = protocol::path_uri(&view_path);
+
+        let mut server = Server::new();
+        server.run(json!({
+            "id": 1,
+            "method": "initialize",
+            "params": { "rootUri": protocol::path_uri(dir.path()) }
+        }));
+        server.run(json!({
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": view_uri, "version": 1, "text": view_src } }
+        }));
+        // Missing required `avatar` prop should be diagnosed.
+        assert!(server.docs[&view_uri]
+            .analysis
+            .diagnostics
+            .iter()
+            .any(|d| d.code.as_deref() == Some("rsx/missing-component-prop") && d.message.contains("avatar")));
+
+        // Go to definition on `<ProfileCard` jumps to `user_card.rs`.
+        let tag_offset = view_src.find("<ProfileCard").unwrap() + 2;
+        let def = features::request_with_index(
+            "textDocument/definition",
+            &json!({
+                "textDocument": { "uri": view_uri },
+                "position": server.docs[&view_uri].position(tag_offset)
+            }),
+            &server.docs,
+            Some(&server.index),
+        )
+        .unwrap();
+        assert_eq!(def["uri"], comp_uri);
+
+        // Making `avatar` optional in `user_card.rs` clears the diagnostic in `view.rs`.
+        let card_v2 = card_v1.replace("avatar: String,", "#[prop(default)] avatar: String,");
+        server.run(json!({
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": comp_uri, "version": 1, "text": card_v2 } }
+        }));
+        assert!(server.docs[&view_uri]
+            .analysis
+            .diagnostics
+            .iter()
+            .all(|d| d.code.as_deref() != Some("rsx/missing-component-prop")));
+
+        // Semantic tokens delta returns minimal edits when previousResultId matches.
+        let full = features::request_with_index(
+            "textDocument/semanticTokens/full",
+            &json!({ "textDocument": { "uri": view_uri } }),
+            &server.docs,
+            Some(&server.index),
+        )
+        .unwrap();
+        let result_id = full["resultId"].as_str().unwrap().to_owned();
+        let delta = features::request_with_index(
+            "textDocument/semanticTokens/full/delta",
+            &json!({ "textDocument": { "uri": view_uri }, "previousResultId": result_id }),
+            &server.docs,
+            Some(&server.index),
+        )
+        .unwrap();
+        assert_eq!(delta["edits"].as_array().unwrap().len(), 0);
     }
 
     #[test]

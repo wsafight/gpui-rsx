@@ -14,6 +14,7 @@ pub(crate) struct Profile {
     baseline: Option<FrameDurationSnapshot>,
     rows: Vec<usize>,
     intervals: Vec<f64>,
+    first_frame_ms: Option<f64>,
     previous_frame: Instant,
     started: Instant,
 }
@@ -27,6 +28,7 @@ impl Profile {
             baseline: None,
             rows: Vec::new(),
             intervals: Vec::new(),
+            first_frame_ms: None,
             previous_frame: Instant::now(),
             started: Instant::now(),
         })
@@ -71,6 +73,7 @@ impl Profile {
             "warmup_frames": 10,
             "sample_frames": self.rows.len(),
             "max_rendered_rows": self.rows.iter().max().copied().unwrap_or(0),
+            "first_frame_ms": self.first_frame_ms,
             "elapsed_seconds": self.started.elapsed().as_secs_f64(),
             "frame_callback_interval_ms": {"count": intervals.len(), "p50": interval(0.5), "p95": interval(0.95)},
             "draw_ms": {"count": draw.len(), "p50": draw.value_at_quantile(0.5) as f64 / 1e6, "p95": draw.value_at_quantile(0.95) as f64 / 1e6, "p99": draw.value_at_quantile(0.99) as f64 / 1e6},
@@ -110,6 +113,9 @@ pub(crate) fn schedule(
             profile.previous_frame = now;
             profile.pending = false;
             profile.frames += 1;
+            if profile.frames == 1 {
+                profile.first_frame_ms = Some(profile.started.elapsed().as_secs_f64() * 1000.0);
+            }
             if profile.frames == 10 {
                 profile.baseline = Some(window.frame_duration_snapshot());
             } else if profile.frames > 10 {

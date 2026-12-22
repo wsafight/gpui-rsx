@@ -3,6 +3,7 @@ use super::protocol::{LineIndex, uri_path};
 use gpui_rsx_core::ClassMode;
 use gpui_rsx_tools::DiagnosticSeverity;
 use serde_json::{Value, json};
+use std::cell::RefCell;
 
 pub(super) struct Document {
     pub(super) source: String,
@@ -12,30 +13,61 @@ pub(super) struct Document {
     pub(super) lines: LineIndex,
     pub(super) config_error: Option<String>,
     pub(super) version: Option<i64>,
+    pub(super) cached_theme_classes: Option<Vec<String>>,
+    pub(super) last_semantic_tokens: RefCell<Option<(String, Vec<usize>)>>,
 }
 
 impl Document {
     pub(super) fn new(uri: &str, source: &str) -> Self {
+        Self::new_with_external(uri, source, &[])
+    }
+
+    pub(super) fn new_with_external(
+        uri: &str,
+        source: &str,
+        external: &[gpui_rsx_tools::components::Component],
+    ) -> Self {
         let path = uri_path(uri);
         match crate::config::mode(Default::default(), path.as_deref()) {
-            Ok(mode) => Self::with_mode(source, mode),
-            Err(error) => Self::with_mode_and_error(source, ClassMode::PERMISSIVE, Some(error)),
+            Ok(mode) => Self::with_mode_and_external(source, mode, None, external),
+            Err(error) => {
+                Self::with_mode_and_external(source, ClassMode::PERMISSIVE, Some(error), external)
+            }
         }
     }
 
     /// Reuses an already resolved mode; resolving it walks the filesystem.
+    #[cfg(test)]
     pub(super) fn with_mode(source: &str, mode: ClassMode) -> Self {
-        Self::with_mode_and_error(source, mode, None)
+        Self::with_mode_and_external(source, mode, None, &[])
     }
 
-    fn with_mode_and_error(source: &str, mode: ClassMode, config_error: Option<String>) -> Self {
+    fn with_mode_and_external(
+        source: &str,
+        mode: ClassMode,
+        config_error: Option<String>,
+        external: &[gpui_rsx_tools::components::Component],
+    ) -> Self {
+        let cached_theme_classes = mode.theme().map(|t| {
+            let mut classes = t.class_names();
+            classes.sort();
+            classes.dedup();
+            classes
+        });
+        let analysis = if external.is_empty() {
+            gpui_rsx_tools::analyze_rust_document(source, mode.clone())
+        } else {
+            gpui_rsx_tools::analyze_rust_document_with_components(source, mode.clone(), external)
+        };
         Self {
-            analysis: gpui_rsx_tools::analyze_rust_document(source, mode.clone()),
+            analysis,
             lines: LineIndex::new(source),
             source: source.to_owned(),
             mode,
             config_error,
             version: None,
+            cached_theme_classes,
+            last_semantic_tokens: RefCell::new(None),
         }
     }
 
@@ -47,13 +79,28 @@ impl Document {
         self.lines.position(&self.source, offset)
     }
 
-    pub(super) fn updated(&self, source: String, lines: LineIndex) -> Self {
-        let analysis = gpui_rsx_tools::update_rust_document(
-            &source,
-            self.mode.clone(),
-            &self.source,
-            &self.analysis,
-        );
+    pub(super) fn updated_with_external(
+        &self,
+        source: String,
+        lines: LineIndex,
+        external: &[gpui_rsx_tools::components::Component],
+    ) -> Self {
+        let analysis = if external.is_empty() {
+            gpui_rsx_tools::update_rust_document(
+                &source,
+                self.mode.clone(),
+                &self.source,
+                &self.analysis,
+            )
+        } else {
+            gpui_rsx_tools::update_rust_document_with_components(
+                &source,
+                self.mode.clone(),
+                &self.source,
+                &self.analysis,
+                external,
+            )
+        };
         Self {
             analysis,
             lines,
@@ -61,6 +108,8 @@ impl Document {
             mode: self.mode.clone(),
             config_error: self.config_error.clone(),
             version: self.version,
+            cached_theme_classes: self.cached_theme_classes.clone(),
+            last_semantic_tokens: RefCell::new(self.last_semantic_tokens.borrow().clone()),
         }
     }
 }

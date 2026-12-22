@@ -119,6 +119,15 @@ pub(super) fn uri_path(uri: &str) -> Option<PathBuf> {
     Some(path.into())
 }
 
+pub(super) fn path_uri(path: &std::path::Path) -> String {
+    let text = path.to_string_lossy().replace('\\', "/");
+    if text.starts_with('/') {
+        format!("file://{text}")
+    } else {
+        format!("file:///{text}")
+    }
+}
+
 pub(super) fn apply_content_changes(source: &str, changes: &[Value]) -> Result<String, String> {
     if let [single] = changes
         && single.get("range").is_none()
