@@ -5,7 +5,6 @@ use serde_json::Value;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    process::Command,
     sync::{Arc, Mutex},
 };
 
@@ -83,6 +82,7 @@ static FEATURE_CACHE: Mutex<Option<HashMap<PathBuf, SpacingScale>>> = Mutex::new
 /// Forgets resolved features, for example after a manifest changed.
 pub(crate) fn clear_feature_cache() {
     *FEATURE_CACHE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    crate::metadata_cache::clear();
 }
 
 /// The scale implied by `gpui-rsx/tailwind-scale` for the package in `dir`.
@@ -119,26 +119,10 @@ fn workspace_root(dir: &Path) -> PathBuf {
 }
 
 fn metadata_enables_tailwind(dir: &Path, offline: bool) -> Result<bool, String> {
-    let mut command = Command::new("cargo");
-    command
-        .args(["metadata", "--format-version", "1", "--manifest-path"])
-        .arg(dir.join("Cargo.toml"));
-    if offline {
-        command.arg("--offline");
-    }
     let context = || format!("cannot determine spacing scale for {}", dir.display());
-    let output = command
-        .output()
-        .map_err(|error| format!("{}: cannot run cargo metadata: {error}", context()))?;
-    if !output.status.success() {
-        return Err(format!(
-            "{}: cargo metadata failed:\n{}",
-            context(),
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
-    }
-    let metadata: Value = serde_json::from_slice(&output.stdout)
-        .map_err(|error| format!("{}: invalid cargo metadata: {error}", context()))?;
+    let manifest = dir.join("Cargo.toml");
+    let metadata = crate::metadata_cache::query(Some(&manifest), false, offline, None)
+        .map_err(|error| format!("{}: cargo metadata failed:\n{}", context(), error.trim()))?;
     Ok(resolves_tailwind_feature(&metadata))
 }
 

@@ -30,7 +30,7 @@ description: 安装 cargo-rsx，执行诊断、格式化、JSX 转换、展开�
 在应用的 `Cargo.toml` 所在目录执行：
 
 ```sh
-cargo install cargo-rsx --version 0.17.0 --locked
+cargo install cargo-rsx --version 0.18.0 --locked
 cargo rsx doctor --manifest-path Cargo.toml
 ```
 

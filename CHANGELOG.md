@@ -7,6 +7,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.0] - 2026-12-22
+
+- **Responsive Layout Verification:** Added native GPUI window tests (`demo/tests/responsive_layout.rs`) verifying compact/wide breakpoint switches across continuous window resizes while preserving input focus, Unicode text, scroll position, and list selection.
+- **Keyboard & Focus Verification:** Added native GPUI tests (`demo/tests/keyboard_focus.rs`) covering tab order (`focus_next` / `focus_prev`), Enter/Space keyboard activation, and assistive-technology metadata (`role`, `ariaLabel`, `ariaSelected`), explicitly contrasting plain `<button>` tags with accessible interactive controls.
+- **Runtime Inspector:** Added `gpui_rsx_tools::runtime_inspect`, `cargo rsx inspect --runtime PATH [--json]`, and native element snapshot capture (`demo/tests/runtime_inspector.rs`) to correlate live window bounds, state, and computed styles with static RSX source definitions while keeping `runtime-observed` and `static-inferred` provenance explicit.
+- **State-Preserving Hot Reload & Fallback:** Added `gpui_rsx_tools::hot_reload::check_state_compatibility`, `cargo rsx dev --baseline BEFORE AFTER [--json]`, and native state-retention tests (`demo/tests/hot_reload_state.rs`) verifying that style/layout patches preserve input, focus, selection, and scroll state while incompatible state schema changes emit explicit reasons and fall back to a clean restart.
+- **CLI Performance:** Added a process-local `cargo metadata` cache (`metadata_cache`) reusing full metadata for `--no-deps` queries, and switched `fmt --write` / `migrate --write` to sibling temp-file staging (`StagedBatch`) with fingerprint verification to lower peak memory on large workspaces.
+
 ## [0.17.0] - 2026-12-22
 
 - **Native Component Workbench:** Added `cargo rsx stories` (with `--check`, `--theme`, `--state`, `--width`, and `--json`) and a native GPUI `stories` workbench binary in `demo/src/bin/stories.rs` to inspect components across light/dark themes, width presets, and default/loading/disabled/error states.
