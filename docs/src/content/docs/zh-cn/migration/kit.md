@@ -12,11 +12,11 @@ description: 通过同一个 GPUI 依赖引入引擎、控件和平台支持。
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui = { package = "gpui-kit", version = "=1.1.0" }
 gpui-rsx = "0.15.0"
 ```
 
-Kit 1.0.0 固定 `gpui = 0.3.0`。从 `gpui::component` 导入带样式控件，
+Kit 1.1.0 固定 `gpui = 0.3.0`。从 `gpui::component` 导入带样式控件，
 从 `gpui::base` 导入基础行为。将 `gpui_platform::application()` 改为
 `gpui::application()`；打开窗口前初始化 Kit，并挂载其根视图：
 

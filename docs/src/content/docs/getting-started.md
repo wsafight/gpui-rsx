@@ -19,7 +19,7 @@ cd rsx-counter
 Add these two entries under the existing `[dependencies]` heading in `Cargo.toml`:
 
 ```toml title="Cargo.toml"
-gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui = { package = "gpui-kit", version = "=1.1.0" }
 gpui-rsx = "0.15.0"
 ```
 

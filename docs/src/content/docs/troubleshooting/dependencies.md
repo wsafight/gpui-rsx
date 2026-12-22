@@ -31,4 +31,4 @@ If `--locked` fails because the lockfile needs changes, decide whether the GPUI 
 error[E0658]: use of unstable library feature `trim_prefix_suffix`
 ```
 
-Kit 1.0.0 still re-exports `gpui-pre-macros`. Use the demo’s pinned Rust 1.100.1. If glob imports make the derive ambiguous, use `#[derive(gpui::IntoElement)]`.
+Kit 1.1.0 still re-exports `gpui-pre-macros`. Use the demo’s pinned Rust 1.100.1. If glob imports make the derive ambiguous, use `#[derive(gpui::IntoElement)]`.

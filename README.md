@@ -41,13 +41,13 @@ Add these dependencies to `Cargo.toml`. Already using GPUI? [Migrate one view at
 
 | GPUI-RSX | GPUI Kit | GPUI snapshot | Component |
 | --- | --- | --- | --- |
-| `0.15.0` | `1.0.0` | `gpui@0.3.0` | `gpui-component@1.0.0` |
+| `0.15.0` | `1.1.0` | `gpui@0.3.0` | `gpui-component@1.1.0` |
 
 This matrix comes from demo/Cargo.lock. Kit supplies GPUI, components and assets; the Cargo alias below preserves the gpui:: path used by RSX expansions. Commit the application lockfile.
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui = { package = "gpui-kit", version = "=1.1.0" }
 gpui-rsx = "0.15.0"
 ```
 <!-- gpui-rsx:compat:end -->

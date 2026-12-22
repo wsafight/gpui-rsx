@@ -19,7 +19,7 @@ cd rsx-counter
 在 `Cargo.toml` 已有的 `[dependencies]` 下添加两行：
 
 ```toml title="Cargo.toml"
-gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui = { package = "gpui-kit", version = "=1.1.0" }
 gpui-rsx = "0.15.0"
 ```
 

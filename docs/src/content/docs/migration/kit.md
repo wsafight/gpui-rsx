@@ -12,11 +12,11 @@ dependencies with Kit, preserving the `gpui` crate name for generated code:
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui = { package = "gpui-kit", version = "=1.1.0" }
 gpui-rsx = "0.15.0"
 ```
 
-Kit 1.0.0 pins `gpui = 0.3.0`. Use `gpui::component` for styled controls and
+Kit 1.1.0 pins `gpui = 0.3.0`. Use `gpui::component` for styled controls and
 `gpui::base` for unstyled behavior. Replace `gpui_platform::application()` with
 `gpui::application()`, initialize Kit before opening a window, and mount its root:
 

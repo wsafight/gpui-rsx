@@ -17,7 +17,7 @@ description: 从手写 GPUI builder 链迁移，升级工具 API，并对齐 GPU
 
 ### 更新应用
 
-先备份清单、锁文件、配置和源码，再按[兼容性矩阵](/gpui-rsx/zh-cn/compatibility/)更新依赖，同步升级 [CLI 和编辑器扩展](/gpui-rsx/zh-cn/guides/tooling/)。Kit 1.0.0 使用官方 `gpui 0.3.0`，不要再添加 `gpui-pre` 引擎。
+先备份清单、锁文件、配置和源码，再按[兼容性矩阵](/gpui-rsx/zh-cn/compatibility/)更新依赖，同步升级 [CLI 和编辑器扩展](/gpui-rsx/zh-cn/guides/tooling/)。Kit 1.1.0 使用官方 `gpui 0.3.0`，不要再添加 `gpui-pre` 引擎。
 
 - 同时导入 `gpui::*` 和 `gpui::prelude::*` 导致派生宏冲突时，显式写 `#[derive(gpui::IntoElement)]`。
 - 如果把 `gpui` 改名为 `engine`，请在 `rsx.toml` 的 `[options]` 下保留 `gpui-path = "::engine"`。

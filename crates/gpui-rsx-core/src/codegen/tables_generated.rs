@@ -6,7 +6,7 @@
 /// Published GPUI snapshot these tables were generated from.
 pub const GPUI_SOURCE_REV: &str = "gpui@0.3.0";
 /// Published gpui-component release verified together with [`GPUI_SOURCE_REV`].
-pub const GPUI_COMPONENT_REV: &str = "gpui-component@1.0.0";
+pub const GPUI_COMPONENT_REV: &str = "gpui-component@1.1.0";
 
 pub const T_STYLED: u8 = 1;
 pub const T_INTERACTIVE: u8 = 2;
@@ -6589,7 +6589,7 @@ pub const COLOR_SHADES: &[&str] = &[
     "50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950",
 ];
 
-/// `ThemeColor` fields of gpui-component@1.0.0, used by the `gpui-component` theme preset.
+/// `ThemeColor` fields of gpui-component@1.1.0, used by the `gpui-component` theme preset.
 pub const GPUI_COMPONENT_THEME_COLORS: &[&str] = &[
     "accent",
     "accent_foreground",

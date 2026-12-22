@@ -17,7 +17,7 @@ Upgrading an existing project? Start with your installed version below. For a ne
 
 ### Update the application
 
-Save the current manifest, lockfile, configuration and sources together. Use the [verified dependency pair](/gpui-rsx/compatibility/) and matching [CLI and editor versions](/gpui-rsx/guides/tooling/). Kit 1.0.0 uses official `gpui 0.3.0`. Do not add `gpui-pre` as a second engine.
+Save the current manifest, lockfile, configuration and sources together. Use the [verified dependency pair](/gpui-rsx/compatibility/) and matching [CLI and editor versions](/gpui-rsx/guides/tooling/). Kit 1.1.0 uses official `gpui 0.3.0`. Do not add `gpui-pre` as a second engine.
 
 - If `gpui::*` and `gpui::prelude::*` make a derive ambiguous, write `#[derive(gpui::IntoElement)]`.
 - If you renamed `gpui` to `engine`, keep `gpui-path = "::engine"` under `[options]` in `rsx.toml`.
