@@ -9,7 +9,10 @@ mod lint;
 mod lsp;
 mod perf;
 mod preview;
+mod refactor;
+mod stories;
 mod theme;
+mod visual;
 mod writeback;
 
 use gpui_rsx_core::{ClassMode, SpacingScale};
@@ -42,6 +45,10 @@ struct Options {
     offline: bool,
     hot_reload: bool,
     features: Option<String>,
+    baseline: Option<PathBuf>,
+    story_theme: Option<String>,
+    story_state: Option<String>,
+    story_width: Option<u32>,
     index: usize,
     port: u16,
 }
@@ -79,23 +86,27 @@ fn run() -> Result<i32, String> {
         .to_owned();
     if matches!(command.as_str(), "help" | "--help" | "-h") {
         println!(
-            "cargo rsx <dev|doctor|lint|fmt|migrate|inspect|perf|convert|expand|preview|theme|lsp> [path] [options]\n\
+            "cargo rsx <dev|doctor|lint|fmt|migrate|inspect|perf|refactor|stories|visual|convert|expand|preview|theme|lsp> [path] [options]\n\
   dev          Run hot-reload preflight checks and launch `dx serve --hot-patch`\n\
   doctor       Check resolved GPUI identities and Kit/component compatibility\n\
   lint         Diagnose RSX macros throughout the Cargo workspace\n\
   fmt          Format RSX macros; prints a file unless --write, --check or --diff\n\
   migrate      Convert px numeric classes to Tailwind units (dry run by default)\n\
   inspect      Explain GPUI calls, style overrides, auto-ID and class paths\n\
-  perf         Report static dynamic class call sites and nested loop collections\n\
+  perf         Report static dynamic class call sites, nested loops and budget checks\n\
+  refactor     Find component references and safely rename components, props or tokens\n\
+  stories      Launch a native GPUI component workbench with theme, state and width presets\n\
+  visual       Compare component screenshots against baselines and approve updates\n\
   convert      Convert JSX/TSX to RSX; unsupported behavior gets placeholders\n\
   expand       Expand a standalone RSX body to Rust\n\
   preview      Preview static layout (file or Cargo project; --index selects macro)\n\
   theme        Check, list, explain, audit or find references for rsx.toml tokens\n\
   lsp          Run the language server over stdio\n\n\
 Options: --manifest-path PATH --json --strict --tailwind --deny-warnings\n\
-         --check --write --diff --fix --dry-run --a11y --output PATH\n\
+         --check --write --diff --fix --dry-run --a11y --baseline PATH --output PATH\n\
          --watch --port N --index N --offline\n\
          lint: --min-severity error|warning|information --quiet --fix --dry-run --a11y\n\
+         stories: --theme light|dark --state default|loading|disabled|error --width N\n\
          doctor: --hot-reload --features FEATURES\n\
 Migration: enable tailwind-scale or set spacing-scale=\"tailwind\" after migrating.\n\
 Formatting preserves surrounding Rust and leaves commented macro bodies unchanged."
@@ -112,6 +123,12 @@ Formatting preserves surrounding Rust and leaves commented macro bodies unchange
     }
     if command == "theme" {
         return theme::run(&args[1..]);
+    }
+    if command == "refactor" {
+        return refactor::run(&args[1..]);
+    }
+    if command == "visual" {
+        return visual::run(&args[1..]);
     }
     if command == "lsp" {
         if args.len() > 1 {
@@ -168,6 +185,10 @@ Formatting preserves surrounding Rust and leaves commented macro bodies unchange
             "--offline" => opt.offline = true,
             "--hot-reload" => opt.hot_reload = true,
             "--features" => opt.features = Some(value()?),
+            "--baseline" => opt.baseline = Some(value()?.into()),
+            "--theme" => opt.story_theme = Some(value()?),
+            "--state" => opt.story_state = Some(value()?),
+            "--width" => opt.story_width = Some(value()?.parse().map_err(|_| "invalid --width")?),
             "-" => opt.path = Some(PathBuf::from("-")),
             flag if flag.starts_with('-') => return Err(format!("unknown option {flag}")),
             _ if opt.path.is_none() => opt.path = Some(arg.into()),
@@ -261,6 +282,7 @@ Formatting preserves surrounding Rust and leaves commented macro bodies unchange
         "fmt" | "migrate" => rewrite(&opt, command == "migrate"),
         "inspect" => inspect::run(&opt),
         "perf" => perf::run(&opt),
+        "stories" => stories::run(&opt),
         "expand" | "convert" => {
             let source = input(opt.path.as_deref())?;
             let result = if command == "expand" {
@@ -345,6 +367,18 @@ fn allowed_options(command: &str) -> Option<&'static [&'static str]> {
             "--json",
             "--strict",
             "--tailwind",
+            "--check",
+            "--baseline",
+            "--offline",
+        ],
+        "stories" => &[
+            "--manifest-path",
+            "--json",
+            "--check",
+            "--features",
+            "--theme",
+            "--state",
+            "--width",
             "--offline",
         ],
         "expand" => &[

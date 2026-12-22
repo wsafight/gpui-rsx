@@ -95,6 +95,77 @@ pub fn summarize(files: Vec<FilePerfMetrics>) -> PerfReport {
     }
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PerfBudget {
+    #[serde(default)]
+    pub max_dynamic_class_sites: Option<usize>,
+    #[serde(default)]
+    pub max_inline_runtime_helpers: Option<usize>,
+    #[serde(default)]
+    pub max_nested_loop_collections: Option<usize>,
+    #[serde(default)]
+    pub max_macro_calls: Option<usize>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PerfCheckResult {
+    pub ok: bool,
+    pub violations: Vec<String>,
+}
+
+impl PerfReport {
+    /// Evaluates the report against an explicit static performance budget.
+    pub fn check_budget(&self, budget: &PerfBudget) -> PerfCheckResult {
+        let mut violations = Vec::new();
+        if let Some(max) = budget.max_dynamic_class_sites
+            && self.total_dynamic_class_sites > max
+        {
+            violations.push(format!(
+                "dynamic class sites {} exceeds budget {}",
+                self.total_dynamic_class_sites, max
+            ));
+        }
+        if let Some(max) = budget.max_inline_runtime_helpers
+            && self.total_inline_runtime_helpers > max
+        {
+            violations.push(format!(
+                "inline runtime helpers {} exceeds budget {}",
+                self.total_inline_runtime_helpers, max
+            ));
+        }
+        if let Some(max) = budget.max_nested_loop_collections
+            && self.total_nested_loop_collections > max
+        {
+            violations.push(format!(
+                "nested loop collections {} exceeds budget {}",
+                self.total_nested_loop_collections, max
+            ));
+        }
+        if let Some(max) = budget.max_macro_calls
+            && self.total_macro_calls > max
+        {
+            violations.push(format!(
+                "macro calls {} exceeds budget {}",
+                self.total_macro_calls, max
+            ));
+        }
+        PerfCheckResult {
+            ok: violations.is_empty(),
+            violations,
+        }
+    }
+
+    /// Compares this report against a saved baseline report, flagging regressions.
+    pub fn compare_baseline(&self, baseline: &PerfReport) -> PerfCheckResult {
+        self.check_budget(&PerfBudget {
+            max_dynamic_class_sites: Some(baseline.total_dynamic_class_sites),
+            max_inline_runtime_helpers: Some(baseline.total_inline_runtime_helpers),
+            max_nested_loop_collections: Some(baseline.total_nested_loop_collections),
+            max_macro_calls: None,
+        })
+    }
+}
+
 fn count_loops(body: &RsxBody) -> (usize, usize) {
     fn walk_nodes(nodes: &[RsxNode], depth: usize, loops: &mut usize, nested: &mut usize) {
         for node in nodes {
@@ -227,5 +298,24 @@ mod tests {
         // Exactly one recommendation: duplicated inline helpers, no nested loops.
         assert_eq!(report.recommendations.len(), 1);
         assert!(report.recommendations[0].contains("rsx_runtime"));
+    }
+
+    #[test]
+    fn budget_and_baseline_checks_flag_regressions() {
+        let clean = summarize(vec![analyze_file(
+            "a.rs",
+            r#"fn a() { rsx! { <div class="flex" /> }; }"#,
+            ClassMode::PERMISSIVE,
+        )]);
+        let regressed = summarize(vec![analyze_file(
+            "a.rs",
+            r#"fn a(c: &str) { rsx! { <div class={c}>{for x in xs { <div>{for y in ys { <span/> }}</div> }}</div> }; }"#,
+            ClassMode::PERMISSIVE,
+        )]);
+        assert!(clean.compare_baseline(&clean).ok);
+        let diff = regressed.compare_baseline(&clean);
+        assert!(!diff.ok);
+        assert!(diff.violations.iter().any(|v| v.contains("dynamic class")));
+        assert!(diff.violations.iter().any(|v| v.contains("nested loop")));
     }
 }

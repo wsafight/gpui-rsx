@@ -4,6 +4,7 @@ mod features;
 mod markup;
 mod protocol;
 mod queue;
+mod refactor;
 
 use document::{Document, diagnostics};
 use gpui_rsx_tools::components::ComponentIndex;
@@ -472,6 +473,176 @@ mod tests {
     }
 
     #[test]
+    fn lsp_refactor_references_rename_auto_import_and_didchange_delta_end_to_end() {
+        let dir = tempfile::tempdir().unwrap();
+        let toml_path = dir.path().join("rsx.toml");
+        let comp_path = dir.path().join("src/components/badge.rs");
+        let view_path = dir.path().join("src/view.rs");
+        let unimported_path = dir.path().join("src/other.rs");
+        std::fs::create_dir_all(comp_path.parent().unwrap()).unwrap();
+        std::fs::write(
+            dir.path().join("Cargo.toml"),
+            "[package]\nname = \"lsp-v017\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+        )
+        .unwrap();
+        std::fs::write(&toml_path, "[colors]\nbrand = \"#123456\"\n").unwrap();
+        let badge_src = "#[component]\npub struct Badge { pub badge_text: String }\n";
+        let view_src = concat!(
+            "use crate::components::badge::Badge;\n",
+            "fn view() { rsx! { <Badge badgeText={\"hi\"} class=\"bg-brand flex\" /> }; }\n",
+        );
+        let other_src =
+            "use gpui_rsx::rsx;\nfn other() { rsx! { <Badge badgeText={\"x\"} /> }; }\n";
+        std::fs::write(&comp_path, badge_src).unwrap();
+        std::fs::write(&view_path, view_src).unwrap();
+        std::fs::write(&unimported_path, other_src).unwrap();
+        std::fs::write(dir.path().join("src/lib.rs"), "pub mod components;\n").unwrap();
+
+        let toml_uri = protocol::path_uri(&std::fs::canonicalize(&toml_path).unwrap_or(toml_path));
+        let comp_uri = protocol::path_uri(&comp_path);
+        let view_uri = protocol::path_uri(&view_path);
+        let other_uri = protocol::path_uri(&unimported_path);
+
+        let mut server = Server::new();
+        server.run(json!({
+            "id": 1,
+            "method": "initialize",
+            "params": { "rootUri": protocol::path_uri(dir.path()) }
+        }));
+        server.run(json!({
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": view_uri, "version": 1, "text": view_src } }
+        }));
+        server.run(json!({
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": other_uri, "version": 1, "text": other_src } }
+        }));
+
+        // 1. textDocument/references on `<Badge` finds definition, import, and usage.
+        let tag_pos = server.docs[&view_uri].position(view_src.find("<Badge").unwrap() + 2);
+        let refs = features::request_with_index(
+            "textDocument/references",
+            &json!({ "textDocument": { "uri": view_uri }, "position": tag_pos }),
+            &server.docs,
+            Some(&server.index),
+        )
+        .unwrap();
+        assert!(refs.as_array().unwrap().len() >= 3, "{refs}");
+
+        // 2. textDocument/rename on `<Badge` produces edits across both files.
+        let rename_comp = features::request_with_index(
+            "textDocument/rename",
+            &json!({
+                "textDocument": { "uri": view_uri },
+                "position": tag_pos,
+                "newName": "Pill"
+            }),
+            &server.docs,
+            Some(&server.index),
+        )
+        .unwrap();
+        assert!(
+            rename_comp["changes"][&comp_uri].is_array(),
+            "{rename_comp}"
+        );
+        assert!(
+            rename_comp["changes"][&view_uri].is_array(),
+            "{rename_comp}"
+        );
+
+        // 3. textDocument/rename on prop `badgeText` updates definition and camelCase usage.
+        let prop_pos = server.docs[&view_uri].position(view_src.find("badgeText").unwrap() + 2);
+        let rename_prop = features::request_with_index(
+            "textDocument/rename",
+            &json!({
+                "textDocument": { "uri": view_uri },
+                "position": prop_pos,
+                "newName": "label_text"
+            }),
+            &server.docs,
+            Some(&server.index),
+        )
+        .unwrap();
+        assert_eq!(
+            rename_prop["changes"][&comp_uri][0]["newText"],
+            "label_text"
+        );
+        assert_eq!(rename_prop["changes"][&view_uri][0]["newText"], "labelText");
+
+        // 4. textDocument/rename on theme class `bg-brand` updates rsx.toml and view.rs.
+        let class_pos = server.docs[&view_uri].position(view_src.find("bg-brand").unwrap() + 4);
+        let rename_tok = features::request_with_index(
+            "textDocument/rename",
+            &json!({
+                "textDocument": { "uri": view_uri },
+                "position": class_pos,
+                "newName": "accent"
+            }),
+            &server.docs,
+            Some(&server.index),
+        )
+        .unwrap();
+        assert_eq!(
+            rename_tok["changes"][&toml_uri][0]["newText"], "accent",
+            "rename_tok={rename_tok}, toml_uri={toml_uri}"
+        );
+        assert_eq!(rename_tok["changes"][&view_uri][0]["newText"], "bg-accent");
+
+        // 5. textDocument/codeAction on unimported `<Badge` offers auto-import.
+        let other_tag = other_src.find("<Badge").unwrap() + 2;
+        let actions = features::request_with_index(
+            "textDocument/codeAction",
+            &json!({
+                "textDocument": { "uri": other_uri },
+                "range": server.docs[&other_uri].range(other_tag, other_tag + 1)
+            }),
+            &server.docs,
+            Some(&server.index),
+        )
+        .unwrap();
+        assert!(
+            actions.as_array().unwrap().iter().any(|a| a["title"]
+                .as_str()
+                .unwrap_or("")
+                .contains("Import `crate::components::badge::Badge`")),
+            "{actions}"
+        );
+
+        // 6. End-to-end didChange preserves semanticTokens delta cache through `handle`.
+        let full = features::request_with_index(
+            "textDocument/semanticTokens/full",
+            &json!({ "textDocument": { "uri": view_uri } }),
+            &server.docs,
+            Some(&server.index),
+        )
+        .unwrap();
+        let rid = full["resultId"].as_str().unwrap().to_owned();
+        let flex_start = view_src.find(" flex").unwrap();
+        server.run(json!({
+            "method": "textDocument/didChange",
+            "params": {
+                "textDocument": { "uri": view_uri, "version": 2 },
+                "contentChanges": [{
+                    "range": server.docs[&view_uri].range(flex_start, flex_start + 5),
+                    "text": ""
+                }]
+            }
+        }));
+        let delta = features::request_with_index(
+            "textDocument/semanticTokens/full/delta",
+            &json!({ "textDocument": { "uri": view_uri }, "previousResultId": rid }),
+            &server.docs,
+            Some(&server.index),
+        )
+        .unwrap();
+        assert!(
+            delta["edits"].is_array(),
+            "expected delta edits, got {delta}"
+        );
+        assert!(!delta["edits"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
     fn handle_tracks_lifecycle_and_reports_framing_errors() {
         let mut server = Server::new();
 
@@ -568,7 +739,7 @@ mod tests {
         assert!(!response.contains("-32603"), "{response}");
 
         server.run(
-            json!({"id":3,"method":"textDocument/rename","params":{"textDocument":{"uri":uri}}}),
+            json!({"id":3,"method":"textDocument/foldingRange","params":{"textDocument":{"uri":uri}}}),
         );
         assert!(server.output().contains("-32601"), "{}", server.output());
     }

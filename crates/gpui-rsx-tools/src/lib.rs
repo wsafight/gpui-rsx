@@ -16,7 +16,9 @@ pub mod inspect;
 mod lines;
 pub use lines::LineIndex;
 pub mod perf;
+pub mod refactor;
 mod reuse;
+pub mod visual;
 pub use class_tokens::{ClassToken, ClassTokenKind};
 pub mod preview;
 

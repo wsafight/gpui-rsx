@@ -7,6 +7,13 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 项目遵循 [语义化版本](https://semver.org/lang/zh-CN/spec/v2.0.0.html)。
 
+## [0.17.0] - 2026-12-22
+
+- **原生组件工作台：** 新增 `cargo rsx stories`（支持 `--check`、`--theme`、`--state`、`--width` 与 `--json`）及 `demo/src/bin/stories.rs` 原生 GPUI 窗口工作台，可在真实窗口中切换组件属性、明暗主题、宽度预设及默认/加载/禁用/错误状态。
+- **视觉回归：** 新增零额外依赖的像素比对与 PNG 差异图生成（`gpui_rsx_tools::visual`）以及 `cargo rsx visual compare` / `approve`，支持在固定平台、字体、缩放与窗口规格下生成差异图并人工确认基准更新。
+- **工程级重构：** 新增 `gpui_rsx_tools::refactor`、`cargo rsx refactor`（`references`、`rename-component`、`rename-prop`、`rename-token`）及 LSP `textDocument/references`、`textDocument/rename` 与自动导入 CodeAction；保留显式别名、同步更新重导出与 `rsx.toml`，遇到歧义符号时安全停止写回。
+- **性能对照与 CI 预算：** 新增手写 GPUI 与 RSX 同数据/同布局对照示例 `demo/src/bin/perf_compare.rs`，并扩展 `cargo rsx perf --check [--baseline PATH]` 支持静态 `PerfBudget` 与基线回归检查。
+
 ## [0.16.0] - 2026-12-22
 
 - **不兼容变更：** 宏、CLI 和语言服务器现在会报告 `rsx/conflicting-attribute`。请删除重复的单值属性，构造参数的别名只保留一个（如 `src` 和 `source` 二选一），使用 `base` 时不要再传原生构造参数。仍可重复使用 `whenClass`。

@@ -137,7 +137,7 @@ pub(super) fn request_with_index(
         "initialize" => Ok(json!({"capabilities":{
             "positionEncoding":"utf-16", "textDocumentSync":{"openClose":true,"change":2,"save":true},
             "completionProvider":{"triggerCharacters":["\"",":","-"," ","<"]},
-            "hoverProvider":true,"definitionProvider":true,"colorProvider":true,"codeActionProvider":true,
+            "hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"renameProvider":true,"colorProvider":true,"codeActionProvider":true,
             "documentFormattingProvider":params["initializationOptions"]["formatting"] == true,
             "semanticTokensProvider":{"legend":{"tokenTypes":["rsxClass","rsxThemeToken","rsxInvalidClass"],"tokenModifiers":[]},"full":{"delta":true}}
         },"serverInfo":{"name":"gpui-rsx","version":env!("CARGO_PKG_VERSION")}})),
@@ -415,7 +415,27 @@ pub(super) fn request_with_index(
                     }));
                 }
             }
+            actions.extend(super::refactor::auto_import_actions(
+                uri, document, requested, index,
+            ));
             Ok(json!(actions))
+        }
+        "textDocument/references" => {
+            let Some(document) = document else {
+                return Ok(json!([]));
+            };
+            Ok(super::refactor::references(
+                uri, document, cursor, docs, index,
+            ))
+        }
+        "textDocument/rename" => {
+            let Some(document) = document else {
+                return Ok(Value::Null);
+            };
+            let new_name = params["newName"].as_str().unwrap_or("");
+            Ok(super::refactor::rename(
+                uri, document, cursor, new_name, docs, index,
+            ))
         }
         _ => Err(Unsupported),
     }
@@ -1106,7 +1126,7 @@ mod tests {
         );
 
         // Unsupported methods are reported so `handle` can map them to -32601.
-        assert!(request("textDocument/rename", &params, &docs).is_err());
+        assert!(request("textDocument/foldingRange", &params, &docs).is_err());
     }
 
     #[test]

@@ -25,7 +25,7 @@ description: Install cargo-rsx, run diagnostics and formatting, convert JSX, ins
 Run from the directory containing your application's `Cargo.toml`:
 
 ```sh
-cargo install cargo-rsx --version 0.16.0 --locked
+cargo install cargo-rsx --version 0.17.0 --locked
 cargo rsx doctor --manifest-path Cargo.toml
 ```
 
