@@ -82,6 +82,10 @@ fn invocation_path(tokens: &[TokenTree], index: usize) -> (bool, Vec<String>) {
     while double_colon_before(tokens, start) {
         if start >= 3
             && let TokenTree::Ident(segment) = &tokens[start - 3]
+            && !matches!(
+                segment.to_string().as_str(),
+                "return" | "break" | "yield" | "if" | "else" | "while" | "match" | "in"
+            )
         {
             segments.push(identifier(segment));
             start -= 3;
@@ -132,6 +136,15 @@ fn scan_scope(
             {
                 let local = identifier(name);
                 let (absolute, segments) = invocation_path(&tokens, index);
+                if local == "stringify"
+                    && ((segments.len() == 1
+                        && !bindings.shadowed.contains(&local)
+                        && !bindings.aliases.contains_key(&local))
+                        || (segments.len() == 2 && matches!(segments[0].as_str(), "std" | "core")))
+                {
+                    index += 3;
+                    continue;
+                }
                 let canonical = if absolute || segments.len() > 1 {
                     // Qualified calls are GPUI-RSX only at exactly `gpui_rsx::<macro>` or
                     // `::gpui_rsx::<macro>`, never merely because their last segment matches.

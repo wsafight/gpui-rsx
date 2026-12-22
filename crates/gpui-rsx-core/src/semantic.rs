@@ -27,6 +27,7 @@ pub struct BodyExpansion {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SemanticDiagnosticCode {
+    ConflictingAttribute,
     MissingLoopKey,
     ConstantLoopKey,
     MissingRequiredAttribute,
@@ -36,6 +37,7 @@ pub enum SemanticDiagnosticCode {
 impl SemanticDiagnosticCode {
     pub const fn as_str(self) -> &'static str {
         match self {
+            Self::ConflictingAttribute => "rsx/conflicting-attribute",
             Self::MissingLoopKey => "rsx/missing-loop-key",
             Self::ConstantLoopKey => "rsx/constant-loop-key",
             Self::MissingRequiredAttribute => "rsx/missing-required-attribute",
@@ -46,7 +48,8 @@ impl SemanticDiagnosticCode {
     pub const fn severity(self) -> crate::Severity {
         match self {
             Self::ConstantLoopKey => crate::Severity::Warning,
-            Self::MissingLoopKey
+            Self::ConflictingAttribute
+            | Self::MissingLoopKey
             | Self::MissingRequiredAttribute
             | Self::UnsupportedNativeConstructorArgs => crate::Severity::Error,
         }
@@ -64,6 +67,17 @@ pub struct SemanticDiagnostic {
 }
 
 impl SemanticDiagnostic {
+    pub(crate) fn conflicting_attribute(name: &syn::Ident, previous: &str) -> Self {
+        Self {
+            code: SemanticDiagnosticCode::ConflictingAttribute,
+            span: name.span(),
+            message: format!(
+                "`{name}` conflicts with `{previous}` on the same element; supply only one value."
+            ),
+            suggestion: None,
+        }
+    }
+
     pub(crate) fn constant_loop_key(key: &syn::Expr) -> Self {
         Self {
             code: SemanticDiagnosticCode::ConstantLoopKey,

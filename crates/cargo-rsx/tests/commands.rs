@@ -445,7 +445,7 @@ fn stdin_is_a_filter_for_lint_fmt_and_migrate() {
     assert_eq!(stdout, formatted);
 
     // --write has no file to write.
-    let (code, _, stderr) = run(&["rsx", "fmt", "-", "--write"], source);
+    let (code, _, stderr) = run(&["rsx", "fmt", "-", "--write"], "");
     assert_eq!(code, Some(2));
     assert!(
         stderr.contains("--write cannot be used with stdin"),

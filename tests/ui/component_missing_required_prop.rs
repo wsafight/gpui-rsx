@@ -17,9 +17,7 @@ impl RenderOnce for Card {
     }
 }
 
-fn require_element(_: impl IntoElement) {}
-
 fn main() {
-    require_element(rsx! { <Card elevated /> });
+    let _ = rsx! { <Card elevated /> }.into_element();
     let _card = Card().elevated().build();
 }

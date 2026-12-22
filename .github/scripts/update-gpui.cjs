@@ -21,7 +21,7 @@ function latestRelease(index, current) {
   return latest;
 }
 
-const dependency = /^(gpui\s*=\s*\{\s*package\s*=\s*"gpui-kit",\s*version\s*=\s*")=([^"\n]+)("[^\n]*)$/gm;
+const dependency = /^((?:(?:gpui|engine)\s*=\s*\{\s*package\s*=\s*"gpui-kit",|gpui-kit\s*=\s*\{)\s*version\s*=\s*")=([^"\n]+)("[^\n]*)$/gm;
 
 function manifestVersion(source) {
   const matches = [...source.matchAll(dependency)];
@@ -32,7 +32,7 @@ function manifestVersion(source) {
     sections.add(section);
   }
   if (!matches.length || new Set(matches.map(match => match[2])).size !== 1) {
-    throw new Error('Expected one exact shared gpui-kit version aliased as gpui');
+    throw new Error('Expected one exact shared gpui-kit version');
   }
   parts(matches[0][2]);
   return matches[0][2];
@@ -50,7 +50,9 @@ async function main() {
   const response = await fetch('https://index.crates.io/gp/ui/gpui-kit', { signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error(`Kit registry request failed: ${response.status}`);
   const version = latestRelease(await response.text(), manifestVersion(source));
-  fs.writeFileSync(path, updateManifest(source, version));
+  const fixtures = ['gpui-renamed', 'hot-reload'].map(name => `tests/fixtures/${name}/Cargo.toml`);
+  const updates = [path, ...fixtures].map(file => [file, updateManifest(fs.readFileSync(file, 'utf8'), version)]);
+  for (const [file, contents] of updates) fs.writeFileSync(file, contents);
   console.log(`Resolve GPUI Kit ${version} and its matching snapshot`);
   const result = spawnSync('cargo', ['update', '--manifest-path', path,
     '-p', 'gpui-kit', '-p', 'gpui-component', '-p', 'gpui-base', '-p', 'gpui-kit-assets'], { stdio: 'inherit' });

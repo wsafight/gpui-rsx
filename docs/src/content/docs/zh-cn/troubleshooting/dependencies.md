@@ -31,4 +31,4 @@ cargo check --manifest-path demo/Cargo.toml --bins --locked
 error[E0658]: use of unstable library feature `trim_prefix_suffix`
 ```
 
-Kit 1.0.0 仍重导出 `gpui-pre-macros`。请使用 demo 固定的 Rust 1.100.1；如果两个通配符导入使派生宏冲突，写作 `#[derive(gpui::IntoElement)]`。
+Kit 1.1.0 仍重导出 `gpui-pre-macros`。请使用 demo 固定的 Rust 1.100.1；如果两个通配符导入使派生宏冲突，写作 `#[derive(gpui::IntoElement)]`。

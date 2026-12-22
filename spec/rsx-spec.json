@@ -17960,7 +17960,7 @@
     "<div class=\"w-[280px] h-1/2 gap-[14px]\" />",
     "<div><><span>{\"One\"}</span><span>{\"Two\"}</span></></div>"
   ],
-  "gpui_component_revision": "gpui-component@1.0.0",
+  "gpui_component_revision": "gpui-component@1.1.0",
   "gpui_revision": "gpui@0.3.0",
   "listener_macro": {
     "forms": [

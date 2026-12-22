@@ -30,6 +30,15 @@ fractions, arbitrary values, colors, opacity and GPUI presets (`rounded-md`, `bo
 are unchanged. Prefer crate-local `rsx.toml` in libraries because Cargo features unify
 across the dependency graph.
 
+If your theme uses numeric spacing keys, review the preview before using `--write`.
+The 0.15.0 CLI can rewrite a token as a number or turn a number into a token reference.
+
+**Unreleased:** `cargo rsx migrate` reads the theme for each file before changing the scale.
+For example, with `4 = "30px"` in `[spacing]`, `p-4` and `hover:p-4` keep their
+theme reference, while `gap-16` becomes `gap-[16px]` to avoid resolving to 30px.
+Review the preview, rerun with `--write`, then switch the scale. Tools embedding
+the migrator can pass the resolved `ClassMode` to `format::migrate_rust_with_mode`.
+
 Static class literals now accept `hover:`, `focus:`, `focus-visible:`, `active:`,
 `group-hover:` and `group-active:` (including named groups). Stateful variants inject
 IDs; supply stable keys or explicit unique IDs in loops. Responsive and `dark:` variants emit warnings in

@@ -28,3 +28,16 @@ The macro notifies after an early return too, even when no field changed. It doe
 intercept ordinary assignments, own application state, detect equality, roll back on
 panic, or notify when an asynchronous task finishes. Let GPUI manage the entity and
 use another explicit update when an asynchronous result is ready.
+
+An async closure cannot borrow the view across the end of a synchronous update:
+
+```compile_fail
+use gpui::Context;
+use gpui_rsx::rsx_update;
+
+fn update_counter(view: &mut usize, cx: &mut Context<'_, usize>) {
+    rsx_update!(view, cx, async |view, _| {
+        *view += 1;
+    });
+}
+```

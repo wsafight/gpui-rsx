@@ -5,6 +5,26 @@ use gpui_rsx_tools::{
 };
 
 #[test]
+fn absolute_paths_after_return_and_stringified_examples_are_distinguished() {
+    let source = r#"fn render(){return ::gpui_rsx::rsx!{<div class="p-8"/>};}
+fn text(){stringify!(rsx!{<div class="p-8"/>}); ::core::stringify!(rsx!{<img/>});}
+fn real(){wrap!(rsx!{<span/>});}"#;
+    assert_eq!(nested_macro_calls(source).unwrap().len(), 2);
+    let migrated = format::migrate_rust(source).unwrap();
+    assert_eq!(migrated, source.replacen("p-8", "p-2", 1));
+    let formatted = format::rust(source).unwrap();
+    assert!(formatted.contains(r#"stringify!(rsx!{<div class="p-8"/>})"#));
+    assert!(formatted.contains(r#"<div class="p-8" />"#));
+    let broken = source.replace("p-8", "flex-colum");
+    let analysis = analyze_rust_document(&broken, ClassMode::STRICT);
+    assert_eq!(analysis.diagnostics.len(), 1);
+    assert_eq!(
+        analysis.diagnostics[0].start,
+        broken.find("flex-colum").unwrap()
+    );
+}
+
+#[test]
 fn aliases_keep_the_original_macro_modes_across_tools() {
     let source = r#"use gpui_rsx::{rsx_strict as view, rsx_tw as tw};
 fn render(){view!{<div class="flex-colum"/>};tw!{<div class="gap-4"/>};}"#;

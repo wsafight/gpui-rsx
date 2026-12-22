@@ -40,7 +40,7 @@ that fails to update the window. These are separate stages.
 The standalone fixture in `tests/fixtures/hot-reload/` pins GPUI 0.3.0 and
 Dioxus 0.7.10. Its README provides parser tests and native builder, original macro
 and alias comparisons. It is separate from the demo's verified dependency set.
-Its `kit` feature checks Kit 1.0.0 initialization and root-window mounting. From
+Its `kit` feature checks Kit 1.1.0 initialization and root-window mounting. From
 the repository root, `node scripts/test-hot-reload.mjs` uses Dioxus CLI 0.7.10 to
 edit a temporary copy and check revision, PID and timer state in native render
 callbacks. It does not click controls or compare pixels. The development CLI's

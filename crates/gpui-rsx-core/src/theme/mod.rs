@@ -238,6 +238,9 @@ impl Theme {
         // Every length prefix `expand_class` accepts (`pt-`, `min-w-`, ...), not a subset.
         for name in self.spacing.keys() {
             for spec in LENGTH_CLASS_SPECS {
+                if spec.prefix == "leading-" && self.line_height.contains_key(name) {
+                    continue;
+                }
                 out.push(format!("{}{name}", spec.prefix));
             }
         }
@@ -309,6 +312,24 @@ impl Theme {
         })
     }
 
+    pub(crate) fn has_static_tokens(&self) -> bool {
+        [
+            &self.colors,
+            &self.radius,
+            &self.spacing,
+            &self.text_size,
+            &self.line_height,
+            &self.opacity,
+            &self.shadow,
+        ]
+        .into_iter()
+        .any(|section| {
+            section
+                .values()
+                .any(|value| !matches!(value, TokenValue::Expr(_)))
+        })
+    }
+
     /// Static token classes (`[colors]` hex, `[radius]`, `[spacing]`, `[text-size]`,
     /// `[line-height]`, `[opacity]`) that do not depend on a render-time `cx` expression.
     pub(crate) fn static_class_expansions(&self) -> Vec<(String, TokenStream)> {
@@ -345,11 +366,6 @@ impl Theme {
         {
             return Some((ThemeTokenKind::Radius, name, value, "rounded"));
         }
-        if let Some((method, name, _)) = split_length_class(class)
-            && let Some((name, value)) = self.spacing.get_key_value(name)
-        {
-            return Some((ThemeTokenKind::Spacing, name, value, method));
-        }
         for (prefix, values, kind, method) in [
             (
                 "text-size-",
@@ -376,6 +392,11 @@ impl Theme {
             {
                 return Some((kind, name, value, method));
             }
+        }
+        if let Some((method, name, _)) = split_length_class(class)
+            && let Some((name, value)) = self.spacing.get_key_value(name)
+        {
+            return Some((ThemeTokenKind::Spacing, name, value, method));
         }
         None
     }

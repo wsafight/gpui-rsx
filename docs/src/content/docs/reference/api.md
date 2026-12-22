@@ -63,6 +63,8 @@ use gpui_rsx::{
 
 `id`, `key`, and `base` are macro-level attributes: `id` emits `.id(...)`, while `key` and `base` are consumed by the macro.
 
+**Unreleased:** `rsx/conflicting-attribute` points to the second conflicting attribute. Supply `id`, `key`, `base`, `slot`, and `onUnknownClass` at most once each. Use either `base` or native constructor inputs, not both. For example, choose `<img base={image()} />` or `<img src={load()} />`. `src`/`source` and `count`/`itemCount`/`item_count` each name one argument. You can still repeat `whenClass`.
+
 ## CamelCase Attribute Aliases
 
 | RSX attribute | GPUI method |

@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Breaking:** The macro, CLI and language server report `rsx/conflicting-attribute` instead of silently discarding expressions. Remove duplicate single-value attributes, choose one constructor alias (e.g. `src` or `source`), and use `base` without native constructor inputs. Repeated `whenClass` remains valid.
+- `cargo rsx migrate` preserves numeric theme keys and emits explicit pixels when a converted value would collide with a token. Library callers can use `format::migrate_rust_with_mode`. `leading-*` now prefers `[line-height]` over `[spacing]` when both define the same key.
+- Formatting, linting and migration recognize absolute macro paths after `return` and skip `stringify!` examples. JSX string expressions such as `className={"p-4"}` follow the same conversion as quoted attributes.
+- Lint streams files, the language server reuses line indexes across batched edits, and formatting and dynamic class expansion avoid duplicate scans and code generation.
+- The demo and integration fixtures use GPUI Kit and Component 1.1.0 with official GPUI 0.3.0. The legacy 0.2.2 regression test remains. Updated Rust and Bun lockfiles address `heapless`, `parse5` and `semver` advisories.
+
 ## [0.15.0] - 2026-12-15
 
 - The demo and hot-reload fixture use Kit/Component 1.0.0 and official GPUI 0.3.0. Use `#[derive(gpui::IntoElement)]` when glob imports conflict. The separate GPUI 0.2.2 regression target remains.
@@ -406,8 +412,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and unknown-class callback. Local expansion benchmarks reduced a four-attribute example
   from about 1.99 ms to 0.495 ms. Reusing 79 of 80 macro bodies reduced analysis from about
   1.00 ms to 223 µs. These measurements do not establish whole-project cold build gains.
-- Migration notes and benchmark commands are in the bilingual docs; the completed scope and
-  validation scope is tracked in `todo/ROADMAP_0.9.0.md`.
+- Migration notes and benchmark commands are in the bilingual docs.
 
 ## [0.8.3] - 2026-10-27
 

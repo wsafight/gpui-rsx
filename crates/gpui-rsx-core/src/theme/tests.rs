@@ -2,6 +2,35 @@ use super::cache::{MAX_THEME_CACHE_ENTRIES, ThemeCache};
 use super::*;
 
 #[test]
+fn dedicated_line_height_wins_over_spacing_and_is_listed_once() {
+    let theme =
+        Theme::parse("[spacing]\nbody = \"12px\"\nsmall = \"8px\"\n[line-height]\nbody = \"24px\"")
+            .unwrap();
+    let explanation = theme.explain_class("leading-body").unwrap();
+    assert_eq!(explanation.token.kind, ThemeTokenKind::LineHeight);
+    assert_eq!(
+        explanation.expansion,
+        quote!(.line_height(px(24.0))).to_string()
+    );
+    assert_eq!(
+        theme.explain_class("p-body").unwrap().token.kind,
+        ThemeTokenKind::Spacing
+    );
+    assert_eq!(
+        theme.explain_class("leading-small").unwrap().token.kind,
+        ThemeTokenKind::Spacing
+    );
+    assert_eq!(
+        theme
+            .class_names()
+            .iter()
+            .filter(|name| *name == "leading-body")
+            .count(),
+        1
+    );
+}
+
+#[test]
 fn parses_tokens_and_options() {
     let theme = Theme::parse(
         r##"

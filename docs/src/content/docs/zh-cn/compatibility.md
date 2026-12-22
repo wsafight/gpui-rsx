@@ -3,7 +3,7 @@ title: 兼容性
 description: GPUI Kit、gpui、gpui-component、Rust 工具链与自定义依赖别名的兼容性说明。
 ---
 
-主要验证目标为 **GPUI Kit 1.0.0** 和官方 `gpui 0.3.0`。Kit 的默认 feature 仍叫 `gpui-pre`；它不代表实际引擎的包名。
+主要验证目标为 **GPUI Kit 1.1.0** 和官方 `gpui 0.3.0`。Kit 的默认 feature 仍叫 `gpui-pre`；它不代表实际引擎的包名。
 
 宏与 core crate 本身不依赖 GPUI 运行时。将 `gpui-kit` 重命名为 `gpui` 可以让 RSX 展开代码与 GPUI derive 宏自然对齐。
 
@@ -12,13 +12,13 @@ description: GPUI Kit、gpui、gpui-component、Rust 工具链与自定义依赖
 
 | GPUI-RSX | GPUI Kit | GPUI snapshot | Component |
 | --- | --- | --- | --- |
-| `0.15.0` | `1.0.0` | `gpui@0.3.0` | `gpui-component@1.0.0` |
+| `0.15.0` | `1.1.0` | `gpui@0.3.0` | `gpui-component@1.1.0` |
 
 此矩阵来自 demo/Cargo.lock。Kit 统一提供 GPUI、组件和资源；以下 Cargo 别名保留 RSX 展开所需的 gpui:: 路径。请提交应用的 lockfile。
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui = { package = "gpui-kit", version = "=1.1.0" }
 gpui-rsx = "0.15.0"
 ```
 <!-- gpui-rsx:compat:end -->
@@ -50,7 +50,7 @@ demo 使用 **Rust 1.100.1**。Kit 仍通过 `gpui-pre-macros 0.3.16` 兼容重�
 
 ```toml title="Cargo.toml"
 [dependencies]
-engine = { package = "gpui-kit", version = "=1.0.0" }
+engine = { package = "gpui-kit", version = "=1.1.0" }
 ```
 
 ```rust title="src/main.rs"

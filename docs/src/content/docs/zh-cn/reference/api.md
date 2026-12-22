@@ -63,6 +63,8 @@ use gpui_rsx::{
 
 `id`、`key` 与 `base` 属于宏级属性：`id` 会生成 `.id(...)`，`key` 和 `base` 仅由宏消费。
 
+**未发布：** `rsx/conflicting-attribute` 指向第二个冲突属性。`id`、`key`、`base`、`slot` 和 `onUnknownClass` 各自只能写一次。`base` 与原生构造参数不能混用，例如 `<img base={image()} />` 和 `<img src={load()} />` 二选一。`src` 与 `source` 是同一参数的别名，`count`、`itemCount` 与 `item_count` 也是如此。`whenClass` 仍可重复使用。
+
 ## 驼峰属性别名映射
 
 | RSX 属性 | GPUI 方法 |

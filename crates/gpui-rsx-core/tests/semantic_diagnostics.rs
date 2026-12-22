@@ -1,6 +1,57 @@
 use gpui_rsx_core::{ClassMode, RsxBody, SemanticDiagnosticCode, generate_body_with_diagnostics};
 
 #[test]
+fn constructor_conflicts_and_duplicate_attributes_point_to_the_second_name() {
+    for (source, offending) in [
+        ("<img base={image()} src={load()}/>", "src"),
+        ("<img src={first()} source={second()}/>", "source"),
+        ("<div id={first()} id={second()}/>", "id"),
+        ("<div key={one} key={two}/>", "key"),
+        ("<div base={one} base={two}/>", "base"),
+        (
+            "<canvas prepaint={before} paint={after} base={made()}/>",
+            "base",
+        ),
+        (
+            "<uniform_list base={list()} count={len} render={row}/>",
+            "count",
+        ),
+        (
+            "<uniform_list itemCount={a} item_count={b} render={row}/>",
+            "item_count",
+        ),
+        (
+            "<div onUnknownClass={a} onUnknownClass={b}/>",
+            "onUnknownClass",
+        ),
+    ] {
+        let body: RsxBody = syn::parse_str(source).unwrap();
+        let expansion = generate_body_with_diagnostics(&body, ClassMode::PERMISSIVE);
+        assert!(
+            expansion.tokens.to_string().contains("compile_error"),
+            "{source}"
+        );
+        let diagnostic = &expansion.diagnostics[0];
+        assert_eq!(
+            diagnostic.code,
+            SemanticDiagnosticCode::ConflictingAttribute
+        );
+        assert_eq!(
+            diagnostic.span.byte_range().start,
+            source.rfind(offending).unwrap()
+        );
+    }
+    let body =
+        syn::parse_str(r#"<div base={view} whenClass={(a,"flex")} whenClass={(b,"hidden")}/>"#)
+            .unwrap();
+    assert!(
+        generate_body_with_diagnostics(&body, ClassMode::PERMISSIVE)
+            .diagnostics
+            .is_empty()
+    );
+}
+
+#[test]
 fn custom_constructor_paths_and_base_expressions_bypass_native_requirements() {
     let source =
         "<><ui::img/><img base={make_image()}/><canvas prepaint={prepaint} paint={paint}/></>";

@@ -31,7 +31,7 @@ static TAILWIND_HELPER_STR: OnceLock<String> = OnceLock::new();
 pub(crate) fn get_cached_dynamic_class_helper(mode: ClassMode) -> TokenStream {
     if mode
         .theme()
-        .is_some_and(|theme| !theme.static_class_expansions().is_empty())
+        .is_some_and(crate::theme::Theme::has_static_tokens)
     {
         return generate_dynamic_class_helper(mode);
     }

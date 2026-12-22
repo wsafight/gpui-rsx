@@ -3,7 +3,7 @@ title: Compatibility
 description: Verified GPUI Kit, gpui, gpui-component, Rust toolchain, and custom alias compatibility details.
 ---
 
-The primary target is **GPUI Kit 1.0.0** with official `gpui 0.3.0`. Kit still calls its default feature `gpui-pre`; that feature name is not the engine package name.
+The primary target is **GPUI Kit 1.1.0** with official `gpui 0.3.0`. Kit still calls its default feature `gpui-pre`; that feature name is not the engine package name.
 
 The macro and core crates have no GPUI runtime dependency. Aliasing `gpui-kit` as `gpui` keeps generated `gpui::` paths and GPUI derives aligned automatically.
 
@@ -12,13 +12,13 @@ The macro and core crates have no GPUI runtime dependency. Aliasing `gpui-kit` a
 
 | GPUI-RSX | GPUI Kit | GPUI snapshot | Component |
 | --- | --- | --- | --- |
-| `0.15.0` | `1.0.0` | `gpui@0.3.0` | `gpui-component@1.0.0` |
+| `0.15.0` | `1.1.0` | `gpui@0.3.0` | `gpui-component@1.1.0` |
 
 This matrix comes from demo/Cargo.lock. Kit supplies GPUI, components and assets; the Cargo alias below preserves the gpui:: path used by RSX expansions. Commit the application lockfile.
 
 ```toml
 [dependencies]
-gpui = { package = "gpui-kit", version = "=1.0.0" }
+gpui = { package = "gpui-kit", version = "=1.1.0" }
 gpui-rsx = "0.15.0"
 ```
 <!-- gpui-rsx:compat:end -->
@@ -50,7 +50,7 @@ Prefer `gpui = { package = "gpui-kit", ... }`. If your crate already names the d
 
 ```toml title="Cargo.toml"
 [dependencies]
-engine = { package = "gpui-kit", version = "=1.0.0" }
+engine = { package = "gpui-kit", version = "=1.1.0" }
 ```
 
 ```rust title="src/main.rs"

@@ -36,7 +36,7 @@ fn content() -> impl gpui::IntoElement {
 独立夹具 `tests/fixtures/hot-reload/` 固定使用 GPUI 0.3.0 和
 Dioxus 0.7.10，其 README 提供解析器测试以及原生 builder、原始宏和别名
 的对照步骤。它与 demo 的已验证依赖组合分开维护。
-夹具的 `kit` feature 单独验证 Kit 1.0.0 的初始化和根窗口路径。仓库根目录的
+夹具的 `kit` feature 单独验证 Kit 1.1.0 的初始化和根窗口路径。仓库根目录的
 `node scripts/test-hot-reload.mjs` 会用 Dioxus CLI 0.7.10 自动修改临时副本，检查
 原生 render 回调中的版本、PID 和计时状态。它不会点击控件或比较屏幕像素。
 开发版 `cargo rsx dev --check` 或 `doctor --hot-reload --features hotreload,kit` 可先检查环境；通过检查不表示补丁已经生效。

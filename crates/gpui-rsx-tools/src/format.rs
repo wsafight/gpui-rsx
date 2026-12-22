@@ -2,6 +2,7 @@
 use crate::{byte_offset, class_literals, macro_calls, nested_macro_calls, walk_body};
 use gpui_rsx_core::queries::{split_length_class, supports_negative_length};
 use gpui_rsx_core::syntax::{RsxAttribute, RsxBody, RsxElement, RsxNode};
+use gpui_rsx_core::{ClassMode, SpacingScale};
 use quote::ToTokens;
 use syn::spanned::Spanned;
 
@@ -261,9 +262,6 @@ pub fn rust(source: &str) -> Result<String, String> {
     let mut cursor = 0;
     for call in macro_calls(source)? {
         let raw = &source[call.start..call.end];
-        if !matches!(unformattable(raw), Ok(None)) {
-            continue;
-        }
         let Ok(formatted) = body(raw) else {
             continue;
         };
@@ -297,6 +295,13 @@ pub fn rust(source: &str) -> Result<String, String> {
 /// Convert numeric px classes to Tailwind units while retaining the same pixel values.
 /// Explicit px/rem values, fractions, theme tokens and dynamic expressions are untouched.
 pub fn migrate_rust(source: &str) -> Result<String, String> {
+    migrate_rust_with_mode(source, &ClassMode::PERMISSIVE)
+}
+
+pub fn migrate_rust_with_mode(source: &str, mode: &ClassMode) -> Result<String, String> {
+    if mode.scale() == SpacingScale::Tailwind {
+        return Ok(source.into());
+    }
     let mut edits = Vec::<(usize, usize, String)>::new();
     // Nested bodies are opaque to their parent's parse, so every literal is edited once.
     for call in nested_macro_calls(source)? {
@@ -311,7 +316,7 @@ pub fn migrate_rust(source: &str) -> Result<String, String> {
                     let value = lit.value();
                     let converted = value
                         .split_ascii_whitespace()
-                        .map(|class| rescale_length(class, 0.25))
+                        .map(|class| migrate_length(class, mode))
                         .collect::<Vec<_>>()
                         .join(" ");
                     if converted != value {
@@ -343,6 +348,25 @@ pub fn migrate_rust(source: &str) -> Result<String, String> {
     }
     out.push_str(&source[cursor..]);
     Ok(out)
+}
+
+fn migrate_length(class: &str, mode: &ClassMode) -> String {
+    let converted = rescale_length(class, 0.25);
+    let Some(theme) = mode.theme().filter(|_| converted != class) else {
+        return converted;
+    };
+    let base = class.rsplit(':').next().unwrap_or(class);
+    if theme.style_class(base).is_some() {
+        return class.into();
+    }
+    let target = converted.rsplit(':').next().unwrap_or(&converted);
+    if theme.style_class(target).is_some()
+        && let Some((_, value, _)) = split_length_class(base)
+    {
+        let prefix = &class[..class.len() - value.len()];
+        return format!("{prefix}[{value}px]");
+    }
+    converted
 }
 
 pub(crate) fn rescale_length(class: &str, factor: f32) -> String {
