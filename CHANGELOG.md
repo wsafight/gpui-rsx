@@ -414,8 +414,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and unknown-class callback. Local expansion benchmarks reduced a four-attribute example
   from about 1.99 ms to 0.495 ms. Reusing 79 of 80 macro bodies reduced analysis from about
   1.00 ms to 223 µs. These measurements do not establish whole-project cold build gains.
-- Migration notes and benchmark commands are in the bilingual docs; the completed scope and
-  validation scope is tracked in `todo/ROADMAP_0.9.0.md`.
+- Migration notes and benchmark commands are in the bilingual docs.
 
 ## [0.8.3] - 2026-10-27
 

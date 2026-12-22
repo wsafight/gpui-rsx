@@ -2,6 +2,8 @@
 
 The English and 简体中文 documentation uses Astro and Starlight. Use **Bun 1.4.5** (pinned in `.bun-version`, `package.json`, and CI). Keep TypeScript on 6.x until `@astrojs/check` supports 7.x.
 
+See the [project roadmap (简体中文)](roadmap.md) for planned features, performance baselines, and acceptance criteria.
+
 ## Local development
 
 Run from `docs/`:
