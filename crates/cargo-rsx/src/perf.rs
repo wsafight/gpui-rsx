@@ -7,7 +7,8 @@ pub(super) fn run(opt: &Options) -> Result<i32, String> {
     for entry in source_files(opt)? {
         let (path, source) = entry?;
         let mode = mode(opt, mode_path(&path))?;
-        let metrics = gpui_rsx_tools::perf::analyze_file(&path.display().to_string(), &source, mode);
+        let metrics =
+            gpui_rsx_tools::perf::analyze_file(&path.display().to_string(), &source, mode);
         gpui_rsx_tools::release_span_memory();
         if metrics.macro_calls > 0 {
             files.push(metrics);
@@ -18,7 +19,10 @@ pub(super) fn run(opt: &Options) -> Result<i32, String> {
         let out = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
         println!("{out}");
     } else {
-        println!("GPUI-RSX static performance report ({})", report.measurement_kind);
+        println!(
+            "GPUI-RSX static performance report ({})",
+            report.measurement_kind
+        );
         println!(
             "Files with RSX: {} | Macro calls: {} | Dynamic class sites: {} | Inline helpers: {} | Loops: {} (nested: {})",
             report.total_files,

@@ -357,9 +357,11 @@ fn materialize_body_analyses(analysis: &mut RustAnalysis) {
                 kind: t.kind,
                 rgba: t.rgba,
             }));
-        analysis
-            .literals
-            .extend(body.literals.iter().map(|&(start, end)| (base + start, base + end)));
+        analysis.literals.extend(
+            body.literals
+                .iter()
+                .map(|&(start, end)| (base + start, base + end)),
+        );
         analysis
             .diagnostics
             .extend(body.diagnostics.iter().map(|d| Diagnostic {
@@ -399,7 +401,8 @@ pub fn report_body(source: &str, mode: ClassMode) -> BodyReport {
     match syn::parse_str::<RsxBody>(source) {
         Ok(body) => {
             let expanded = gpui_rsx_core::generate_body_with_diagnostics(&body, mode.clone());
-            let analysis = analyze_parsed_body(source, &body, mode.clone(), expanded.diagnostics, false);
+            let analysis =
+                analyze_parsed_body(source, &body, mode.clone(), expanded.diagnostics, false);
             BodyReport {
                 diagnostics: analysis.diagnostics,
                 expansion: pretty_expansion(expanded.tokens)
@@ -470,7 +473,13 @@ fn analyze_parsed_body(
                 RsxAttribute::Value { name, value } if name == "class" => {
                     if let Some(literals) = class_literals(attr) {
                         for lit in literals {
-                            lint_literal(source, lit, &mut classes, &mut analysis, collect_editor_tokens);
+                            lint_literal(
+                                source,
+                                lit,
+                                &mut classes,
+                                &mut analysis,
+                                collect_editor_tokens,
+                            );
                         }
                     } else {
                         let mut message = "Dynamic class expression: values are checked at runtime; variants and theme tokens require static strings.".to_owned();
@@ -489,7 +498,13 @@ fn analyze_parsed_body(
                 }
                 RsxAttribute::WhenClass { .. } | RsxAttribute::StateClass { .. } => {
                     for lit in class_literals(attr).into_iter().flatten() {
-                        lint_literal(source, lit, &mut classes, &mut analysis, collect_editor_tokens);
+                        lint_literal(
+                            source,
+                            lit,
+                            &mut classes,
+                            &mut analysis,
+                            collect_editor_tokens,
+                        );
                     }
                 }
                 _ => {}

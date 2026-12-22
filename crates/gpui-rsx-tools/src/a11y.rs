@@ -1,6 +1,8 @@
 //! Optional static accessibility (a11y) checks for RSX.
 //! Never blocks existing projects by default; enabled explicitly via `--a11y`.
-use crate::{Diagnostic, DiagnosticSeverity, byte_offset, class_literals, discovery, mode_for, walk_body};
+use crate::{
+    Diagnostic, DiagnosticSeverity, byte_offset, class_literals, discovery, mode_for, walk_body,
+};
 use gpui_rsx_core::syntax::{RsxAttribute, RsxBody, RsxElement, RsxNode};
 use gpui_rsx_core::{ClassMode, StyleValue, resolve_style};
 
@@ -48,7 +50,12 @@ fn check_element(source: &str, el: &RsxElement, mode: &ClassMode, out: &mut Vec<
                 let attr_name = name.to_string();
                 if matches!(
                     attr_name.as_str(),
-                    "ariaLabel" | "aria_label" | "ariaLabelledby" | "aria_labelledby" | "title" | "tooltip"
+                    "ariaLabel"
+                        | "aria_label"
+                        | "ariaLabelledby"
+                        | "aria_labelledby"
+                        | "title"
+                        | "tooltip"
                 ) {
                     has_label = true;
                 }
@@ -183,8 +190,15 @@ mod tests {
 
     #[test]
     fn flags_icon_button_without_accessible_name() {
-        let diags = check_body("<button><svg src=\"icon.svg\"/></button>", ClassMode::PERMISSIVE);
-        assert!(diags.iter().any(|d| d.code.as_deref() == Some("rsx/a11y-button-name")));
+        let diags = check_body(
+            "<button><svg src=\"icon.svg\"/></button>",
+            ClassMode::PERMISSIVE,
+        );
+        assert!(
+            diags
+                .iter()
+                .any(|d| d.code.as_deref() == Some("rsx/a11y-button-name"))
+        );
         let ok = check_body(
             "<button ariaLabel=\"Close\"><svg src=\"icon.svg\"/></button>",
             ClassMode::PERMISSIVE,
@@ -198,7 +212,10 @@ mod tests {
             "<div class=\"bg-white text-zinc-200\">{\"hi\"}</div>",
             ClassMode::PERMISSIVE,
         );
-        assert!(low.iter().any(|d| d.code.as_deref() == Some("rsx/a11y-contrast")));
+        assert!(
+            low.iter()
+                .any(|d| d.code.as_deref() == Some("rsx/a11y-contrast"))
+        );
         let high = check_body(
             "<div class=\"bg-white text-zinc-900\">{\"hi\"}</div>",
             ClassMode::PERMISSIVE,
@@ -209,7 +226,10 @@ mod tests {
     #[test]
     fn flags_aria_checked_without_checkable_role() {
         let bad = check_body("<div ariaChecked={true} />", ClassMode::PERMISSIVE);
-        assert!(bad.iter().any(|d| d.code.as_deref() == Some("rsx/a11y-role-attribute")));
+        assert!(
+            bad.iter()
+                .any(|d| d.code.as_deref() == Some("rsx/a11y-role-attribute"))
+        );
         let ok = check_body(
             "<div role={Role::CheckBox} ariaChecked={true} />",
             ClassMode::PERMISSIVE,
@@ -222,29 +242,62 @@ mod tests {
         // Visible text content is an accessible name.
         assert!(check_body("<button>{\"Save\"}</button>", ClassMode::PERMISSIVE).is_empty());
         // title / tooltip / aria_labelledby all count as names.
-        for attr in ["title=\"Save\"", "tooltip={tip}", "aria_labelledby={id}", "ariaLabelledby={id}"] {
+        for attr in [
+            "title=\"Save\"",
+            "tooltip={tip}",
+            "aria_labelledby={id}",
+            "ariaLabelledby={id}",
+        ] {
             let body = format!("<button {attr}><svg src=\"i.svg\"/></button>");
-            assert!(check_body(&body, ClassMode::PERMISSIVE).is_empty(), "{attr}");
+            assert!(
+                check_body(&body, ClassMode::PERMISSIVE).is_empty(),
+                "{attr}"
+            );
         }
         // An empty button is icon-only-or-empty too.
         let empty = check_body("<button/>", ClassMode::PERMISSIVE);
-        assert!(empty.iter().any(|d| d.code.as_deref() == Some("rsx/a11y-button-name")));
+        assert!(
+            empty
+                .iter()
+                .any(|d| d.code.as_deref() == Some("rsx/a11y-button-name"))
+        );
         // Non-icon content (a plain div child) is not flagged.
         let div_child = check_body("<button><div/></button>", ClassMode::PERMISSIVE);
-        assert!(!div_child.iter().any(|d| d.code.as_deref() == Some("rsx/a11y-button-name")));
+        assert!(
+            !div_child
+                .iter()
+                .any(|d| d.code.as_deref() == Some("rsx/a11y-button-name"))
+        );
     }
 
     #[test]
     fn contrast_skips_transparent_prefixed_and_dynamic_classes() {
         // Alpha-blended colors are not statically opaque: no verdict.
-        let alpha = check_body("<div class=\"bg-black/50 text-white\">{\"hi\"}</div>", ClassMode::PERMISSIVE);
-        assert!(!alpha.iter().any(|d| d.code.as_deref() == Some("rsx/a11y-contrast")));
+        let alpha = check_body(
+            "<div class=\"bg-black/50 text-white\">{\"hi\"}</div>",
+            ClassMode::PERMISSIVE,
+        );
+        assert!(
+            !alpha
+                .iter()
+                .any(|d| d.code.as_deref() == Some("rsx/a11y-contrast"))
+        );
         // Variant-prefixed classes apply conditionally, so they are skipped entirely —
         // even together they must not produce a contrast verdict.
-        let prefixed = check_body("<div class=\"bg-black hover:text-zinc-200\">{\"hi\"}</div>", ClassMode::PERMISSIVE);
-        assert!(!prefixed.iter().any(|d| d.code.as_deref() == Some("rsx/a11y-contrast")));
+        let prefixed = check_body(
+            "<div class=\"bg-black hover:text-zinc-200\">{\"hi\"}</div>",
+            ClassMode::PERMISSIVE,
+        );
+        assert!(
+            !prefixed
+                .iter()
+                .any(|d| d.code.as_deref() == Some("rsx/a11y-contrast"))
+        );
         // Class lists built at runtime are not statically known.
-        let dynamic = check_body("<div class={computed}>{\"hi\"}</div>", ClassMode::PERMISSIVE);
+        let dynamic = check_body(
+            "<div class={computed}>{\"hi\"}</div>",
+            ClassMode::PERMISSIVE,
+        );
         assert!(dynamic.is_empty());
     }
 
@@ -268,12 +321,19 @@ mod tests {
     fn aria_checked_flag_form_and_other_checkable_roles_pass() {
         // Bare flag attribute form is also checked...
         let flag = check_body("<div ariaChecked />", ClassMode::PERMISSIVE);
-        assert!(flag.iter().any(|d| d.code.as_deref() == Some("rsx/a11y-role-attribute")));
+        assert!(
+            flag.iter()
+                .any(|d| d.code.as_deref() == Some("rsx/a11y-role-attribute"))
+        );
         // ...and Radio/Switch/MenuItem roles are all acceptable pairings.
         for role in ["Role::Radio", "Role::Switch", "Role::MenuItemCheckBox"] {
             let body = format!("<div role={{{role}}} ariaChecked={{true}} />");
             let ok = check_body(&body, ClassMode::PERMISSIVE);
-            assert!(!ok.iter().any(|d| d.code.as_deref() == Some("rsx/a11y-role-attribute")), "{role}");
+            assert!(
+                !ok.iter()
+                    .any(|d| d.code.as_deref() == Some("rsx/a11y-role-attribute")),
+                "{role}"
+            );
         }
     }
 }

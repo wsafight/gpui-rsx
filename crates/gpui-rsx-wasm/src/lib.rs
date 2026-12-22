@@ -2,9 +2,10 @@ use std::cell::RefCell;
 use std::sync::Arc;
 use wasm_bindgen::prelude::*;
 
+type CachedTheme = (String, Result<Arc<gpui_rsx_core::Theme>, String>);
+
 thread_local! {
-    static CACHED_THEME: RefCell<Option<(String, Result<Arc<gpui_rsx_core::Theme>, String>)>> =
-        const { RefCell::new(None) };
+    static CACHED_THEME: RefCell<Option<CachedTheme>> = const { RefCell::new(None) };
 }
 
 fn parse_cached_theme(theme_source: &str) -> (Option<Arc<gpui_rsx_core::Theme>>, Vec<String>) {
@@ -262,7 +263,8 @@ mod tests {
 
         // The default path still includes the expansion.
         let full: Value =
-            serde_json::from_str(&analyze_with_theme_options(source, false, false, "", true)).unwrap();
+            serde_json::from_str(&analyze_with_theme_options(source, false, false, "", true))
+                .unwrap();
         assert!(full["expansion"]["Ok"].as_str().is_some());
     }
 

@@ -20,7 +20,7 @@ cd rsx-counter
 
 ```toml title="Cargo.toml"
 gpui = { package = "gpui-kit", version = "=1.1.0" }
-gpui-rsx = "0.15.0"
+gpui-rsx = "0.16.0"
 ```
 
 宏展开后通过 `gpui` 这个别名访问 Kit 提供的引擎、控件和图标，不需要再引入另一份 GPUI 引擎。构建后将 `Cargo.lock` 提交到仓库。

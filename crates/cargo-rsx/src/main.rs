@@ -318,7 +318,13 @@ fn allowed_options(command: &str) -> Option<&'static [&'static str]> {
             "--a11y",
             "--offline",
         ],
-        "fmt" => &["--manifest-path", "--check", "--write", "--diff", "--offline"],
+        "fmt" => &[
+            "--manifest-path",
+            "--check",
+            "--write",
+            "--diff",
+            "--offline",
+        ],
         "migrate" => &[
             "--manifest-path",
             "--check",

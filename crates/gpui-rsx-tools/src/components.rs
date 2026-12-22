@@ -191,7 +191,11 @@ pub fn parse_use_imports(source: &str) -> HashMap<String, Vec<String>> {
     if !source.contains("use") {
         return map;
     }
-    fn walk_tree(tree: &syn::UseTree, prefix: &mut Vec<String>, out: &mut HashMap<String, Vec<String>>) {
+    fn walk_tree(
+        tree: &syn::UseTree,
+        prefix: &mut Vec<String>,
+        out: &mut HashMap<String, Vec<String>>,
+    ) {
         match tree {
             syn::UseTree::Path(path) => {
                 prefix.push(path.ident.to_string());

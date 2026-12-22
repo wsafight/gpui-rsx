@@ -9,7 +9,7 @@ Install `cargo-rsx` and confirm that `cargo rsx lsp` is available to the editor.
 
 | Editor | Setup |
 | --- | --- |
-| **VS Code** | Download the `.vsix` from the [0.15.0 release](https://github.com/wsafight/gpui-rsx/releases/tag/v0.15.0) and run **Extensions: Install from VSIX**. |
+| **VS Code** | Download the `.vsix` from the [0.16.0 release](https://github.com/wsafight/gpui-rsx/releases/tag/v0.16.0) and run **Extensions: Install from VSIX**. |
 | **Zed** | Install `editors/zed` from this repository as a development extension. If you customize Rust language servers, add `"gpui-rsx"` alongside `"rust-analyzer"`. |
 
 Both extensions run `cargo rsx lsp` alongside `rust-analyzer` and provide:

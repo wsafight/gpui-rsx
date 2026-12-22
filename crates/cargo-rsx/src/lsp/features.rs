@@ -1,8 +1,8 @@
 //! Request handlers: completion, hover, formatting, colors, semantic tokens and code actions.
 use super::document::{Document, class_at, mode_at};
-use super::protocol::{LineIndex, path_uri, uri_path};
 #[cfg(test)]
 use super::protocol::offset;
+use super::protocol::{LineIndex, path_uri, uri_path};
 use gpui_rsx_core::{ClassMode, ClassOutcome, analyze_class, known_classes};
 use gpui_rsx_tools::{
     completion::{self, CompletionContext},
@@ -263,7 +263,9 @@ pub(super) fn request_with_index(
                         value.push_str(&format!(" from `{}`", path.display()));
                     }
                 }
-                Ok(json!({"contents":{"kind":"markdown","value":value},"range":document.range(start,end)}))
+                Ok(
+                    json!({"contents":{"kind":"markdown","value":value},"range":document.range(start,end)}),
+                )
             } else if let Some(document) = document
                 && let Some(call) = gpui_rsx_tools::call_at(&document.analysis.calls, cursor)
             {
@@ -274,7 +276,8 @@ pub(super) fn request_with_index(
                     match ctx {
                         CompletionContext::Tag { start, end } => {
                             let tag = &source[call.start + start..call.start + end];
-                            if let Some(comp) = components::find(&document.analysis.components, tag) {
+                            if let Some(comp) = components::find(&document.analysis.components, tag)
+                            {
                                 return Ok(json!({
                                     "contents": {"kind": "markdown", "value": format_component_hover(comp)},
                                     "range": document.range(call.start + start, call.start + end)
@@ -306,10 +309,15 @@ pub(super) fn request_with_index(
                         CompletionContext::Attribute { tag, start, end } => {
                             let attr_name = &source[call.start + start..call.start + end];
                             if !attr_name.is_empty()
-                                && let Some(comp) = components::find(&document.analysis.components, &tag)
+                                && let Some(comp) =
+                                    components::find(&document.analysis.components, &tag)
                             {
                                 let snake = camel_to_snake(attr_name);
-                                if let Some(prop) = comp.props.iter().find(|p| p.name == attr_name || p.name == snake) {
+                                if let Some(prop) = comp
+                                    .props
+                                    .iter()
+                                    .find(|p| p.name == attr_name || p.name == snake)
+                                {
                                     return Ok(json!({
                                         "contents": {"kind": "markdown", "value": format_prop_hover(&comp.name, prop)},
                                         "range": document.range(call.start + start, call.start + end)
@@ -1189,7 +1197,7 @@ mod tests {
 
         let params = semantic_params(uri, None);
         let full = request("textDocument/semanticTokens/full", &params, &docs).unwrap();
-        assert!(full["data"].as_array().unwrap().len() > 0);
+        assert!(!full["data"].as_array().unwrap().is_empty());
         let result_id = full["resultId"].as_str().unwrap().to_owned();
         let original: Vec<usize> = full["data"]
             .as_array()
@@ -1200,7 +1208,12 @@ mod tests {
 
         // A delta request with no edits yields no edits at all.
         let delta_params = semantic_params(uri, Some(&result_id));
-        let delta = request("textDocument/semanticTokens/full/delta", &delta_params, &docs).unwrap();
+        let delta = request(
+            "textDocument/semanticTokens/full/delta",
+            &delta_params,
+            &docs,
+        )
+        .unwrap();
         assert_eq!(delta["edits"].as_array().unwrap().len(), 0);
 
         // The server issues a fresh resultId on every response; clients must echo
@@ -1215,7 +1228,12 @@ mod tests {
         let updated = old_document.updated_with_external(source_v2.clone(), lines, &[]);
         docs.insert(uri.to_owned(), updated);
         let delta_params = semantic_params(uri, Some(&result_id));
-        let delta = request("textDocument/semanticTokens/full/delta", &delta_params, &docs).unwrap();
+        let delta = request(
+            "textDocument/semanticTokens/full/delta",
+            &delta_params,
+            &docs,
+        )
+        .unwrap();
         let edits = delta["edits"].as_array().unwrap();
         assert!(!edits.is_empty(), "removing a token must produce edits");
         // The edit sequence must reconstruct the new data exactly.
@@ -1244,7 +1262,8 @@ mod tests {
         let def_source = "#[component]\npub struct UserCard {\n    name: String,\n}\n";
         std::fs::write(&def_path, def_source).unwrap();
 
-        let main_source = "use crate::components::user_card::UserCard;\nfn view(){rsx!{<UserCard/>}}";
+        let main_source =
+            "use crate::components::user_card::UserCard;\nfn view(){rsx!{<UserCard/>}}";
         let main_uri = format!("file://{}", main_path.display());
         let def_uri = format!("file://{}", def_path.display());
 
@@ -1262,7 +1281,8 @@ mod tests {
             "textDocument":{"uri":main_uri},
             "position":position(main_source,cursor)
         });
-        let response = request_with_index("textDocument/definition", &params, &docs, Some(&index)).unwrap();
+        let response =
+            request_with_index("textDocument/definition", &params, &docs, Some(&index)).unwrap();
         assert_eq!(response["uri"].as_str().unwrap(), def_uri, "{response}");
         // The range covers the `UserCard` identifier in the definition file.
         let start = def_source.find("UserCard").unwrap();
@@ -1317,7 +1337,8 @@ mod tests {
         assert!(value.contains("**key:**"), "{value}");
 
         // A local component tag hover shows the signature instead of the inspector.
-        let source = "/// Card docs.\n#[component] struct Card { title: String }\nfn view(){rsx!{<Card/>}}";
+        let source =
+            "/// Card docs.\n#[component] struct Card { title: String }\nfn view(){rsx!{<Card/>}}";
         let document = Document::with_mode(source, ClassMode::PERMISSIVE);
         let docs = HashMap::from([(uri.to_owned(), document)]);
         let cursor = source.find("Card/").unwrap() + 2;

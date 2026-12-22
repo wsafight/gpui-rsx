@@ -136,7 +136,8 @@ fn refresh_dependents(
         if let Some(document) = docs.get(&uri) {
             let external = visible_external(index, &uri, &document.source);
             let lines = document.lines.clone();
-            let refreshed = document.updated_with_external(document.source.clone(), lines, &external);
+            let refreshed =
+                document.updated_with_external(document.source.clone(), lines, &external);
             let diags = diagnostics(&refreshed);
             let version = refreshed.version;
             docs.insert(uri.clone(), refreshed);
@@ -414,11 +415,14 @@ mod tests {
             "params": { "textDocument": { "uri": view_uri, "version": 1, "text": view_src } }
         }));
         // Missing required `avatar` prop should be diagnosed.
-        assert!(server.docs[&view_uri]
-            .analysis
-            .diagnostics
-            .iter()
-            .any(|d| d.code.as_deref() == Some("rsx/missing-component-prop") && d.message.contains("avatar")));
+        assert!(
+            server.docs[&view_uri]
+                .analysis
+                .diagnostics
+                .iter()
+                .any(|d| d.code.as_deref() == Some("rsx/missing-component-prop")
+                    && d.message.contains("avatar"))
+        );
 
         // Go to definition on `<ProfileCard` jumps to `user_card.rs`.
         let tag_offset = view_src.find("<ProfileCard").unwrap() + 2;
@@ -440,11 +444,13 @@ mod tests {
             "method": "textDocument/didOpen",
             "params": { "textDocument": { "uri": comp_uri, "version": 1, "text": card_v2 } }
         }));
-        assert!(server.docs[&view_uri]
-            .analysis
-            .diagnostics
-            .iter()
-            .all(|d| d.code.as_deref() != Some("rsx/missing-component-prop")));
+        assert!(
+            server.docs[&view_uri]
+                .analysis
+                .diagnostics
+                .iter()
+                .all(|d| d.code.as_deref() != Some("rsx/missing-component-prop"))
+        );
 
         // Semantic tokens delta returns minimal edits when previousResultId matches.
         let full = features::request_with_index(

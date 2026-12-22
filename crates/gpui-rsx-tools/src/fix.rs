@@ -68,7 +68,10 @@ mod tests {
         let source = "fn view() { rsx! { <div class=\"flex-colum gap-4\" /> }; }";
         let (fixed, count) = apply_safe_fixes(source, ClassMode::PERMISSIVE);
         assert_eq!(count, 1);
-        assert_eq!(fixed, "fn view() { rsx! { <div class=\"flex-col gap-4\" /> }; }");
+        assert_eq!(
+            fixed,
+            "fn view() { rsx! { <div class=\"flex-col gap-4\" /> }; }"
+        );
         let (second, count2) = apply_safe_fixes(&fixed, ClassMode::PERMISSIVE);
         assert_eq!(count2, 0);
         assert_eq!(second, fixed);
@@ -76,7 +79,8 @@ mod tests {
 
     #[test]
     fn skips_identity_and_placeholder_diagnostics() {
-        let source = "fn view() { rsx! { <div>{for item in items { <button onClick={h} /> }}</div> }; }";
+        let source =
+            "fn view() { rsx! { <div>{for item in items { <button onClick={h} /> }}</div> }; }";
         let (fixed, count) = apply_safe_fixes(source, ClassMode::PERMISSIVE);
         assert_eq!(count, 0);
         assert_eq!(fixed, source);
@@ -99,7 +103,10 @@ mod tests {
         let source = "fn view() { rsx! { <div>{\"中文😀\"}<span class=\"flex-colum\" /></div> }; }";
         let (fixed, count) = apply_safe_fixes(source, ClassMode::PERMISSIVE);
         assert_eq!(count, 1);
-        assert!(fixed.contains("中文😀"), "unicode text must survive the splice");
+        assert!(
+            fixed.contains("中文😀"),
+            "unicode text must survive the splice"
+        );
         assert!(fixed.contains("flex-col"));
         // The fixed output must be valid UTF-8 with boundaries intact.
         assert!(fixed.is_char_boundary(fixed.find("flex-col").unwrap()));
@@ -150,8 +157,14 @@ mod tests {
 
     #[test]
     fn leaves_sources_without_macros_or_typos_untouched() {
-        assert_eq!(apply_safe_fixes("fn plain() {}", ClassMode::PERMISSIVE), ("fn plain() {}".to_owned(), 0));
+        assert_eq!(
+            apply_safe_fixes("fn plain() {}", ClassMode::PERMISSIVE),
+            ("fn plain() {}".to_owned(), 0)
+        );
         let clean = "fn view() { rsx! { <div class=\"flex-col gap-4\" /> }; }";
-        assert_eq!(apply_safe_fixes(clean, ClassMode::PERMISSIVE), (clean.to_owned(), 0));
+        assert_eq!(
+            apply_safe_fixes(clean, ClassMode::PERMISSIVE),
+            (clean.to_owned(), 0)
+        );
     }
 }

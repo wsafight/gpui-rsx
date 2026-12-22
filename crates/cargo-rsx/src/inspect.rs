@@ -41,7 +41,13 @@ pub(super) fn run(opt: &Options) -> Result<i32, String> {
         } else {
             for m in macros {
                 let (line, col) = lines.scalar_position(&source, m.start);
-                println!("{}:{}:{}: {}!", path.display(), line + 1, col + 1, m.macro_name);
+                println!(
+                    "{}:{}:{}: {}!",
+                    path.display(),
+                    line + 1,
+                    col + 1,
+                    m.macro_name
+                );
                 if let Some(err) = m.parse_error {
                     had_error = true;
                     println!("  parse error: {err}");

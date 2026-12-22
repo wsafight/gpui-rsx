@@ -65,7 +65,13 @@ pub fn inspect_body(source: &str, mode: ClassMode) -> MacroInspection {
             let semantic = gpui_rsx_core::analyze_semantics(&body, mode.clone());
             let mut elements = Vec::new();
             for sem in &semantic.elements {
-                elements.push(inspect_element(source, sem.element, sem.needs_id, sem.dynamic_class, &mode));
+                elements.push(inspect_element(
+                    source,
+                    sem.element,
+                    sem.needs_id,
+                    sem.dynamic_class,
+                    &mode,
+                ));
             }
             MacroInspection {
                 macro_name: "rsx".to_owned(),
@@ -104,7 +110,8 @@ fn inspect_element(
     let mut runtime_expressions = Vec::new();
     let mut has_static_class = false;
     let mut has_conditional_static = false;
-    let mut seen_methods: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut seen_methods: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
 
     if tag == "uniform_list" {
         id_triggers.push("uniform_list requires an element ID".to_owned());
@@ -132,7 +139,8 @@ fn inspect_element(
                         has_static_class = true;
                         if !matches!(value, syn::Expr::Lit(_)) {
                             has_conditional_static = true;
-                            runtime_expressions.push(format!("class condition: {}", value.to_token_stream()));
+                            runtime_expressions
+                                .push(format!("class condition: {}", value.to_token_stream()));
                         }
                         for lit in lits {
                             collect_static_styles(
@@ -152,7 +160,8 @@ fn inspect_element(
                         id_triggers.push(format!("attribute `{attr_name}`"));
                     }
                     if !matches!(value, syn::Expr::Lit(_)) {
-                        runtime_expressions.push(format!("{attr_name}={{{}}}", value.to_token_stream()));
+                        runtime_expressions
+                            .push(format!("{attr_name}={{{}}}", value.to_token_stream()));
                     }
                 }
             }
@@ -162,9 +171,16 @@ fn inspect_element(
                     id_triggers.push(format!("flag `{attr_name}`"));
                 }
             }
-            RsxAttribute::WhenClass { condition, class_lit, .. } => {
+            RsxAttribute::WhenClass {
+                condition,
+                class_lit,
+                ..
+            } => {
                 has_conditional_static = true;
-                runtime_expressions.push(format!("whenClass condition: {}", condition.to_token_stream()));
+                runtime_expressions.push(format!(
+                    "whenClass condition: {}",
+                    condition.to_token_stream()
+                ));
                 collect_static_styles(
                     "whenClass",
                     &class_lit.value(),
@@ -174,7 +190,9 @@ fn inspect_element(
                     &mut id_triggers,
                 );
             }
-            RsxAttribute::StateClass { method, class_lit, .. } => {
+            RsxAttribute::StateClass {
+                method, class_lit, ..
+            } => {
                 let name = method.to_string();
                 id_triggers.push(format!("state class `{name}`"));
                 has_static_class = true;
@@ -240,7 +258,10 @@ fn inspect_element(
 
     let class_path = if dynamic_class {
         if let Some(path) = mode.dynamic_runtime_path() {
-            format!("runtime dynamic class (shared helper `{}`)", path.to_token_stream())
+            format!(
+                "runtime dynamic class (shared helper `{}`)",
+                path.to_token_stream()
+            )
         } else {
             "runtime dynamic class (inline helper `__rsx_apply_class`)".to_owned()
         }
@@ -334,10 +355,17 @@ pub fn format_element_markdown(el: &ElementInspection) -> String {
     let overrides: Vec<_> = el
         .styles
         .iter()
-        .filter_map(|s| s.overrides.as_ref().map(|prev| format!("`{}` overrides `{prev}`", s.class)))
+        .filter_map(|s| {
+            s.overrides
+                .as_ref()
+                .map(|prev| format!("`{}` overrides `{prev}`", s.class))
+        })
         .collect();
     if !overrides.is_empty() {
-        out.push_str(&format!("- **style overrides:** {}\n", overrides.join("; ")));
+        out.push_str(&format!(
+            "- **style overrides:** {}\n",
+            overrides.join("; ")
+        ));
     }
     out
 }
@@ -366,7 +394,11 @@ mod tests {
         let report = inspect_body(body, ClassMode::PERMISSIVE);
         let el = &report.elements[0];
         assert!(el.class_path.contains("inline helper"));
-        assert!(el.runtime_expressions.iter().any(|r| r.contains("dynamic_cls")));
+        assert!(
+            el.runtime_expressions
+                .iter()
+                .any(|r| r.contains("dynamic_cls"))
+        );
         assert!(el.runtime_expressions.iter().any(|r| r.contains("row_id")));
     }
 
@@ -379,7 +411,10 @@ mod tests {
 
     #[test]
     fn explicit_ids_take_precedence_over_keys_and_stateless_elements_need_none() {
-        let explicit = inspect_body(r#"<div id="sidebar" key={k} onClick={h} />"#, ClassMode::PERMISSIVE);
+        let explicit = inspect_body(
+            r#"<div id="sidebar" key={k} onClick={h} />"#,
+            ClassMode::PERMISSIVE,
+        );
         let el = &explicit.elements[0];
         assert!(el.id_status.contains("explicit"));
         assert!(el.key_status.starts_with("ignored"));
@@ -403,10 +438,15 @@ mod tests {
         assert!(el.id_status.contains("auto-generated"));
 
         // Stateful classes (`active:`/`focus:`) force an element ID.
-        let stateful = inspect_body(r#"<div class="p-4 focus:bg-blue-500" />"#, ClassMode::PERMISSIVE);
+        let stateful = inspect_body(
+            r#"<div class="p-4 focus:bg-blue-500" />"#,
+            ClassMode::PERMISSIVE,
+        );
         let el = &stateful.elements[0];
         assert!(
-            el.id_triggers.iter().any(|t| t.contains("focus:bg-blue-500")),
+            el.id_triggers
+                .iter()
+                .any(|t| t.contains("focus:bg-blue-500")),
             "{:?}",
             el.id_triggers
         );
@@ -423,7 +463,10 @@ mod tests {
         assert_eq!(args.elements[0].gpui_call, "div(1, 2)");
 
         // `base` takes precedence over every other construction path.
-        let base = inspect_body(r#"<div base={make()} class="p-4" />"#, ClassMode::PERMISSIVE);
+        let base = inspect_body(
+            r#"<div base={make()} class="p-4" />"#,
+            ClassMode::PERMISSIVE,
+        );
         assert!(base.elements[0].gpui_call.contains("via base"));
 
         // Uppercase component tags with args render `::new(...)`.
@@ -457,7 +500,10 @@ mod tests {
             r##"<div whenClass={(active, "bg-blue-500")} />"##,
             ClassMode::PERMISSIVE,
         );
-        assert_eq!(conditional.elements[0].class_path, "compile-time static branches");
+        assert_eq!(
+            conditional.elements[0].class_path,
+            "compile-time static branches"
+        );
 
         // Elements without any class attribute have no class path.
         let bare = inspect_body("<div />", ClassMode::PERMISSIVE);

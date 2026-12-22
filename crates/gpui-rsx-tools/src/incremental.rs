@@ -48,11 +48,7 @@ pub(crate) struct IncrementalCalls {
     pub(crate) inserted: usize,
 }
 
-pub(crate) fn calls(
-    source: &str,
-    old: &str,
-    previous: &RustAnalysis,
-) -> Option<IncrementalCalls> {
+pub(crate) fn calls(source: &str, old: &str, previous: &RustAnalysis) -> Option<IncrementalCalls> {
     if previous.call_scopes.len() != previous.calls.len()
         || previous
             .diagnostics
@@ -96,7 +92,8 @@ fn reuse_boundaries(
     if wrapped.into_iter().count() != 1 {
         return None;
     }
-    let (inner_calls, inner_scopes) = discovery::scan_body_with_bindings(body, Arc::clone(&outer_scope))?;
+    let (inner_calls, inner_scopes) =
+        discovery::scan_body_with_bindings(body, Arc::clone(&outer_scope))?;
     let mut replaced_end = outer_idx + 1;
     while replaced_end < previous.calls.len() {
         let call = &previous.calls[replaced_end];
@@ -107,7 +104,8 @@ fn reuse_boundaries(
         }
     }
     let inserted = 1 + inner_calls.len();
-    let mut calls = Vec::with_capacity(previous.calls.len() - (replaced_end - outer_idx) + inserted);
+    let mut calls =
+        Vec::with_capacity(previous.calls.len() - (replaced_end - outer_idx) + inserted);
     let mut scopes = Vec::with_capacity(calls.capacity());
     calls.extend_from_slice(&previous.calls[..outer_idx]);
     scopes.extend(previous.call_scopes[..outer_idx].iter().cloned());

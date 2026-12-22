@@ -86,7 +86,11 @@ fn diff_preview_and_safe_lint_fix_are_idempotent_and_non_destructive_in_dry_run(
         .output()
         .unwrap();
     assert!(mig_diff.status.success());
-    assert!(String::from_utf8(mig_diff.stdout).unwrap().contains("gap-2"));
+    assert!(
+        String::from_utf8(mig_diff.stdout)
+            .unwrap()
+            .contains("gap-2")
+    );
     assert_eq!(fs::read_to_string(&file).unwrap(), main_rs);
 
     // lint --fix --dry-run previews without modifying disk
@@ -95,7 +99,11 @@ fn diff_preview_and_safe_lint_fix_are_idempotent_and_non_destructive_in_dry_run(
         .output()
         .unwrap();
     assert!(dry_run.status.success());
-    assert!(String::from_utf8(dry_run.stdout).unwrap().contains("flex-col"));
+    assert!(
+        String::from_utf8(dry_run.stdout)
+            .unwrap()
+            .contains("flex-col")
+    );
     assert_eq!(fs::read_to_string(&file).unwrap(), main_rs);
 
     // lint --fix applies safely and second run is idempotent
@@ -145,7 +153,14 @@ fn view() {
     let file = dir.path().join("src/main.rs");
 
     let refs = cargo_rsx()
-        .args(["theme", "references", "brand", "--manifest-path", manifest.to_str().unwrap(), "--json"])
+        .args([
+            "theme",
+            "references",
+            "brand",
+            "--manifest-path",
+            manifest.to_str().unwrap(),
+            "--json",
+        ])
         .output()
         .unwrap();
     assert!(refs.status.success(), "{refs:?}");
@@ -153,15 +168,33 @@ fn view() {
     assert_eq!(refs_json["count"], 1);
 
     let unused = cargo_rsx()
-        .args(["theme", "unused", "--manifest-path", manifest.to_str().unwrap(), "--json"])
+        .args([
+            "theme",
+            "unused",
+            "--manifest-path",
+            manifest.to_str().unwrap(),
+            "--json",
+        ])
         .output()
         .unwrap();
     assert!(unused.status.success(), "{unused:?}");
     let unused_json: Value = serde_json::from_slice(&unused.stdout).unwrap();
-    assert!(unused_json["unused"].as_array().unwrap().iter().any(|u| u["name"] == "unused_accent"));
+    assert!(
+        unused_json["unused"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|u| u["name"] == "unused_accent")
+    );
 
     let audit = cargo_rsx()
-        .args(["theme", "audit", "--manifest-path", manifest.to_str().unwrap(), "--json"])
+        .args([
+            "theme",
+            "audit",
+            "--manifest-path",
+            manifest.to_str().unwrap(),
+            "--json",
+        ])
         .output()
         .unwrap();
     assert!(audit.status.success(), "{audit:?}");
@@ -176,14 +209,26 @@ fn view() {
         .output()
         .unwrap();
     let plain_json: Value = serde_json::from_slice(&plain_lint.stdout).unwrap();
-    assert!(!plain_json["diagnostics"].as_array().unwrap().iter().any(|d| d["diagnostic"]["code"] == "rsx/a11y-button-name"));
+    assert!(
+        !plain_json["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["diagnostic"]["code"] == "rsx/a11y-button-name")
+    );
 
     let a11y_lint = cargo_rsx()
         .args(["lint", file.to_str().unwrap(), "--a11y", "--json"])
         .output()
         .unwrap();
     let a11y_json: Value = serde_json::from_slice(&a11y_lint.stdout).unwrap();
-    assert!(a11y_json["diagnostics"].as_array().unwrap().iter().any(|d| d["diagnostic"]["code"] == "rsx/a11y-button-name"));
+    assert!(
+        a11y_json["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["diagnostic"]["code"] == "rsx/a11y-button-name")
+    );
 }
 
 fn run_with_stdin(args: &[&str], input: &str) -> std::process::Output {
@@ -194,14 +239,22 @@ fn run_with_stdin(args: &[&str], input: &str) -> std::process::Output {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
     child.wait_with_output().unwrap()
 }
 
 #[test]
 fn lint_fix_refuses_stdin_but_allows_dry_run_previews() {
     // Writing fixed output to stdin makes no sense and is rejected with an error.
-    let out = run_with_stdin(&["lint", "-", "--fix"], "fn f(){rsx!{<div class=\"flex-colum\"/>};}");
+    let out = run_with_stdin(
+        &["lint", "-", "--fix"],
+        "fn f(){rsx!{<div class=\"flex-colum\"/>};}",
+    );
     assert!(!out.status.success());
     let stderr = String::from_utf8(out.stderr).unwrap();
     assert!(stderr.contains("stdin"), "{stderr}");
@@ -257,7 +310,10 @@ fn view(cls: &str) {
     let file = dir.path().join("src/main.rs");
 
     // Text output includes the aggregate line, per-file details and recommendations.
-    let perf_out = cargo_rsx().args(["perf", file.to_str().unwrap()]).output().unwrap();
+    let perf_out = cargo_rsx()
+        .args(["perf", file.to_str().unwrap()])
+        .output()
+        .unwrap();
     assert!(perf_out.status.success(), "{perf_out:?}");
     let text = String::from_utf8(perf_out.stdout).unwrap();
     assert!(text.contains("nested: 1"), "{text}");
@@ -271,12 +327,22 @@ fn view(cls: &str) {
         .args(["inspect", file.to_str().unwrap(), "--json"])
         .output()
         .unwrap();
-    assert!(!inspect_out.status.success(), "parse errors must fail the command");
+    assert!(
+        !inspect_out.status.success(),
+        "parse errors must fail the command"
+    );
     let json: Value = serde_json::from_slice(&inspect_out.stdout).unwrap();
     assert_eq!(json["ok"], false);
     assert!(json["files"][0]["macros"][0]["parseError"].is_string());
 
-    let inspect_text = cargo_rsx().args(["inspect", file.to_str().unwrap()]).output().unwrap();
+    let inspect_text = cargo_rsx()
+        .args(["inspect", file.to_str().unwrap()])
+        .output()
+        .unwrap();
     assert!(!inspect_text.status.success());
-    assert!(String::from_utf8(inspect_text.stdout).unwrap().contains("parse error"));
+    assert!(
+        String::from_utf8(inspect_text.stdout)
+            .unwrap()
+            .contains("parse error")
+    );
 }

@@ -3,7 +3,8 @@
 use gpui_rsx_core::ClassMode;
 use gpui_rsx_tools::components::{ComponentIndex, collect, parse_use_imports};
 use gpui_rsx_tools::{
-    analyze_rust_document_with_components, release_span_memory, update_rust_document_with_components,
+    analyze_rust_document_with_components, release_span_memory,
+    update_rust_document_with_components,
 };
 use std::path::{Path, PathBuf};
 
@@ -50,14 +51,24 @@ fn update_file_remove_file_and_scan_directory_track_component_files() {
     let card_path = tree.write("src/components/user_card.rs", USER_CARD);
     tree.write("src/plain.rs", "fn helper() {}\n");
     // Directories ignored by design.
-    tree.write("target/generated.rs", "#[component] pub struct Ignored { x: u8 }\n");
-    tree.write("node_modules/lib.rs", "#[component] pub struct AlsoIgnored { x: u8 }\n");
+    tree.write(
+        "target/generated.rs",
+        "#[component] pub struct Ignored { x: u8 }\n",
+    );
+    tree.write(
+        "node_modules/lib.rs",
+        "#[component] pub struct AlsoIgnored { x: u8 }\n",
+    );
 
     let mut index = ComponentIndex::new();
     index.scan_directory(&tree.root);
     // Only the component file is indexed; plain.rs has no `component` attribute and
     // target/node_modules are skipped entirely.
-    assert!(index.resolve(Some(&card_path), USER_CARD, "UserCard").is_some());
+    assert!(
+        index
+            .resolve(Some(&card_path), USER_CARD, "UserCard")
+            .is_some()
+    );
 
     // update_file removes entries once the attribute disappears.
     index.update_file(&card_path, "pub struct UserCard { name: String }\n");
@@ -66,9 +77,17 @@ fn update_file_remove_file_and_scan_directory_track_component_files() {
 
     // Re-add through scan_directory, then remove_file drops it again.
     index.scan_directory(&tree.root);
-    assert!(index.resolve(Some(&card_path), USER_CARD, "UserCard").is_some());
+    assert!(
+        index
+            .resolve(Some(&card_path), USER_CARD, "UserCard")
+            .is_some()
+    );
     index.remove_file(&card_path);
-    assert!(index.resolve(Some(&card_path), USER_CARD, "UserCard").is_none());
+    assert!(
+        index
+            .resolve(Some(&card_path), USER_CARD, "UserCard")
+            .is_none()
+    );
 }
 
 #[test]
@@ -86,20 +105,32 @@ fn resolve_prefers_local_definitions_and_then_imports() {
     index.scan_directory(&tree.root);
 
     // 1. Local file hit wins.
-    let (path, comp) = index.resolve(Some(&badge_path), local_source, "Badge").unwrap();
+    let (path, comp) = index
+        .resolve(Some(&badge_path), local_source, "Badge")
+        .unwrap();
     assert_eq!(path, badge_path.as_path());
     assert_eq!(comp.name, "Badge");
 
     // 2. Import resolution maps the local name back to the defining file.
     let main_source = std::fs::read_to_string(&main_path).unwrap();
-    let (path, comp) = index.resolve(Some(&main_path), &main_source, "UserCard").unwrap();
+    let (path, comp) = index
+        .resolve(Some(&main_path), &main_source, "UserCard")
+        .unwrap();
     assert_eq!(path, card_path.as_path());
     assert_eq!(comp.name, "UserCard");
     assert!(comp.props.iter().any(|p| p.name == "name" && p.required));
 
     // 3. A bare tag without a local definition or import does not resolve.
-    assert!(index.resolve(Some(&main_path), &main_source, "Badge").is_none());
-    assert!(index.resolve(Some(&main_path), &main_source, "Missing").is_none());
+    assert!(
+        index
+            .resolve(Some(&main_path), &main_source, "Badge")
+            .is_none()
+    );
+    assert!(
+        index
+            .resolve(Some(&main_path), &main_source, "Missing")
+            .is_none()
+    );
 }
 
 #[test]
@@ -196,12 +227,15 @@ fn external_components_report_missing_props_across_file_boundaries() {
 
     let usage = "fn view(){rsx!{<UserCard/>};}";
     let without_external = gpui_rsx_tools::analyze_rust_document(usage, ClassMode::PERMISSIVE);
-    assert!(!without_external
-        .diagnostics
-        .iter()
-        .any(|d| d.code.as_deref() == Some("rsx/missing-component-prop")));
+    assert!(
+        !without_external
+            .diagnostics
+            .iter()
+            .any(|d| d.code.as_deref() == Some("rsx/missing-component-prop"))
+    );
 
-    let with_external = analyze_rust_document_with_components(usage, ClassMode::PERMISSIVE, &external);
+    let with_external =
+        analyze_rust_document_with_components(usage, ClassMode::PERMISSIVE, &external);
     let missing: Vec<_> = with_external
         .diagnostics
         .iter()
@@ -213,10 +247,12 @@ fn external_components_report_missing_props_across_file_boundaries() {
     // Supplying the prop satisfies the external component.
     let satisfied = "fn view(){rsx!{<UserCard name={n}/>};}";
     let clean = analyze_rust_document_with_components(satisfied, ClassMode::PERMISSIVE, &external);
-    assert!(!clean
-        .diagnostics
-        .iter()
-        .any(|d| d.code.as_deref() == Some("rsx/missing-component-prop")));
+    assert!(
+        !clean
+            .diagnostics
+            .iter()
+            .any(|d| d.code.as_deref() == Some("rsx/missing-component-prop"))
+    );
 }
 
 #[test]

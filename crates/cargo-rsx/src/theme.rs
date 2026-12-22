@@ -337,7 +337,9 @@ fn run_audit(opt: &Options, theme: &Theme) -> Result<i32, String> {
     let mut hardcoded_colors = Vec::new();
     for occ in occurrences {
         let base = occ.class.rsplit(':').next().unwrap_or(&occ.class);
-        if (base.starts_with("bg-[#") || base.starts_with("text-[#") || base.starts_with("border-[#"))
+        if (base.starts_with("bg-[#")
+            || base.starts_with("text-[#")
+            || base.starts_with("border-[#"))
             && base.ends_with(']')
         {
             hardcoded_colors.push(json!({
@@ -369,7 +371,10 @@ fn run_audit(opt: &Options, theme: &Theme) -> Result<i32, String> {
             println!("  duplicate color {}: {}", group["value"], group["tokens"]);
         }
         for group in &duplicate_spacing {
-            println!("  duplicate spacing {}: {}", group["value"], group["tokens"]);
+            println!(
+                "  duplicate spacing {}: {}",
+                group["value"], group["tokens"]
+            );
         }
         for item in &hardcoded_colors {
             println!(
