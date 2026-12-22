@@ -3,7 +3,7 @@
 //! Run: `cargo bench -p gpui-rsx-core --bench expansion`
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
-use gpui_rsx_core::{ClassMode, expand};
+use gpui_rsx_core::{ClassMode, Theme, expand};
 use proc_macro2::TokenStream;
 use std::hint::black_box;
 
@@ -37,7 +37,16 @@ fn bench(c: &mut Criterion) {
     );
     let shared = ClassMode::PERMISSIVE
         .with_dynamic_runtime_path(syn::parse_str("crate::rsx_runtime").unwrap());
+    let themed = |count: usize| {
+        let mut config = String::from("[spacing]\n");
+        for index in 0..count {
+            config.push_str(&format!("space{index} = \"{index}px\"\n"));
+        }
+        ClassMode::PERMISSIVE.with_theme(Some(Theme::parse(&config).unwrap().into()))
+    };
     for (name, source, mode) in [
+        ("expand/theme_1", DYNAMIC, themed(1)),
+        ("expand/theme_32", DYNAMIC, themed(32)),
         ("expand/static_dashboard", DASHBOARD, ClassMode::PERMISSIVE),
         (
             "expand/repeated_class",

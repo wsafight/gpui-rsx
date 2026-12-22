@@ -312,6 +312,24 @@ impl Theme {
         })
     }
 
+    pub(crate) fn has_static_tokens(&self) -> bool {
+        [
+            &self.colors,
+            &self.radius,
+            &self.spacing,
+            &self.text_size,
+            &self.line_height,
+            &self.opacity,
+            &self.shadow,
+        ]
+        .into_iter()
+        .any(|section| {
+            section
+                .values()
+                .any(|value| !matches!(value, TokenValue::Expr(_)))
+        })
+    }
+
     /// Static token classes (`[colors]` hex, `[radius]`, `[spacing]`, `[text-size]`,
     /// `[line-height]`, `[opacity]`) that do not depend on a render-time `cx` expression.
     pub(crate) fn static_class_expansions(&self) -> Vec<(String, TokenStream)> {
