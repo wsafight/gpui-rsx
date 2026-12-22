@@ -29,6 +29,11 @@ spacing-scale = "tailwind"
 `border-2`）不受刻度影响。库项目建议用 crate 局部的 `rsx.toml`，因为 Cargo feature
 会在整个依赖图中合并。
 
+切换刻度前先执行 `cargo rsx migrate`。命令会按文件读取主题。例如 `[spacing]` 中定义了
+`4 = "30px"` 时，`p-4` 和 `hover:p-4` 保留原来的主题引用，`gap-16` 则改写为
+`gap-[16px]`，避免误用 30px。检查预览后加 `--write` 执行，最后切换刻度。
+集成迁移器的工具可将解析后的 `ClassMode` 传给 `format::migrate_rust_with_mode`。
+
 静态 class 支持 `hover:`、`focus:`、`focus-visible:`、`active:`、`group-hover:` 和
 `group-active:`，也支持具名 group。有状态的前缀会自动注入 ID，循环内需要稳定 key 或显式的唯一 ID。
 响应式和 `dark:` 前缀在宽松模式下警告，严格模式下报错。动态字符串支持[静态主题令牌](/gpui-rsx/zh-cn/guides/theming/)，

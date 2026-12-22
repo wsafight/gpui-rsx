@@ -54,6 +54,9 @@ rsx! {
 | `opacity` | `opacity-muted` | `.opacity()` |
 | `shadow` | `shadow-card` | `.shadow()` |
 
+`leading-body` checks `[line-height]` first, then falls back to `[spacing]`.
+`p-body` and `gap-body` always use `[spacing]` even when both sections define `body`.
+
 > **Validation rules:** Lengths require explicit units (e.g. `"12px"`). Opacity accepts a quoted fraction (`"0.6"`) or percentage (`"60%"`). Duplicate keys, malformed values, and conflicting `text-size-*` entries fail configuration validation.
 
 ## 2. Follow the Application Theme (`gpui-component` Preset)
