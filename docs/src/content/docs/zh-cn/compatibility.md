@@ -12,14 +12,14 @@ description: GPUI Kit、gpui、gpui-component、Rust 工具链与自定义依赖
 
 | GPUI-RSX | GPUI Kit | GPUI snapshot | Component |
 | --- | --- | --- | --- |
-| `0.16.0` | `1.1.0` | `gpui@0.3.0` | `gpui-component@1.1.0` |
+| `0.15.0` | `1.1.0` | `gpui@0.3.0` | `gpui-component@1.1.0` |
 
 此矩阵来自 demo/Cargo.lock。Kit 统一提供 GPUI、组件和资源；以下 Cargo 别名保留 RSX 展开所需的 gpui:: 路径。请提交应用的 lockfile。
 
 ```toml
 [dependencies]
 gpui = { package = "gpui-kit", version = "=1.1.0" }
-gpui-rsx = "0.16.0"
+gpui-rsx = "0.15.0"
 ```
 <!-- gpui-rsx:compat:end -->
 

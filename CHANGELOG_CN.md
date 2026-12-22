@@ -9,8 +9,6 @@
 
 ## [未发布]
 
-## [0.16.0] - 2026-12-22
-
 - **不兼容变更：** 宏、CLI 和语言服务器现在会报告 `rsx/conflicting-attribute`。请删除重复的单值属性，构造参数的别名只保留一个（如 `src` 和 `source` 二选一），使用 `base` 时不要再传原生构造参数。仍可重复使用 `whenClass`。
 - `cargo rsx migrate` 保留数字主题键，换算结果与主题键冲突时改用显式像素。工具集成可调用 `format::migrate_rust_with_mode`。`[line-height]` 和 `[spacing]` 有同名令牌时，`leading-*` 优先使用前者。
 - 格式化、检查和迁移能识别 `return` 后的绝对宏路径，并跳过 `stringify!` 中的示例。JSX 的 `className={"p-4"}` 和普通字符串属性采用相同的转换规则。
@@ -982,8 +980,7 @@
 
 ---
 
-[未发布]: https://github.com/wsafight/gpui-rsx/compare/v0.16.0...HEAD
-[0.16.0]: https://github.com/wsafight/gpui-rsx/compare/v0.15.0...v0.16.0
+[未发布]: https://github.com/wsafight/gpui-rsx/compare/v0.15.0...HEAD
 [0.15.0]: https://github.com/wsafight/gpui-rsx/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/wsafight/gpui-rsx/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/wsafight/gpui-rsx/compare/v0.13.0...v0.14.0

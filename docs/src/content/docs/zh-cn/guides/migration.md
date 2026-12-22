@@ -13,7 +13,7 @@ description: 从手写 GPUI builder 链迁移，升级工具 API，并对齐 GPU
 - [查阅更早的 Git 和 crates.io 迁移记录](/gpui-rsx/zh-cn/migration/legacy/)
 - [核对迁移结果](#检查清单)
 
-## 从 0.15.x 升级到 0.16.0
+## 从 0.15.x 升级到 0.16.0（未发布）
 
 升级后运行 `cargo rsx lint`。若遇到 `rsx/conflicting-attribute`，单值属性只保留需要的值，`base` 和原生构造参数二选一。旧版可能静默丢弃另一个表达式。详见[属性规则](/gpui-rsx/zh-cn/reference/api/)。
 

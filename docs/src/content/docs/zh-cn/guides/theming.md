@@ -54,7 +54,7 @@ rsx! {
 | `opacity` | `opacity-muted` | `.opacity()` |
 | `shadow` | `shadow-card` | `.shadow()` |
 
-`leading-body` 优先读取 `[line-height]`，找不到时才读取 `[spacing]`。
+**未发布：** `leading-body` 优先读取 `[line-height]`，找不到时才读取 `[spacing]`。
 即使两个分区都定义了 `body`，`p-body` 和 `gap-body` 仍使用 `[spacing]`。
 
 > **校验规则：** 长度值必须带显式单位（如 `"12px"`）；透明度支持带引号的小数（`"0.6"`）或百分比（`"60%"`）。重复键、非法值或冲突的 `text-size-*` 会在校验阶段直接报错。

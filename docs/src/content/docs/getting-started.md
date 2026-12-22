@@ -20,7 +20,7 @@ Add these two entries under the existing `[dependencies]` heading in `Cargo.toml
 
 ```toml title="Cargo.toml"
 gpui = { package = "gpui-kit", version = "=1.1.0" }
-gpui-rsx = "0.16.0"
+gpui-rsx = "0.15.0"
 ```
 
 The `gpui` alias lets generated code use Kit’s engine, controls, and icons. Do not add a separate GPUI engine. Commit `Cargo.lock` after building.
