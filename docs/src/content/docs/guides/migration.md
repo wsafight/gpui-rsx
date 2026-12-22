@@ -13,7 +13,13 @@ Upgrading an existing project? Start with your installed version below. For a ne
 - [Consult earlier Git and crate migrations](/gpui-rsx/migration/legacy/)
 - [Check the result](#checklist)
 
-## From 0.14.x to 0.15.0
+## From 0.15.x to 0.16.0
+
+Run `cargo rsx lint` after updating. For `rsx/conflicting-attribute`, keep the intended value of each single-value attribute and use either `base` or the native constructor inputs. Earlier versions could silently drop the other expression. See the [attribute rules](/gpui-rsx/reference/api/).
+
+If `[line-height]` and `[spacing]` share a key, check the rendered `leading-*` classes. They now use the dedicated line height. Preview `cargo rsx migrate` only when switching spacing scales; upgrading the crate does not require a scale change.
+
+## From 0.14.x or 0.15.x
 
 ### Update the application
 

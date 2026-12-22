@@ -24,8 +24,8 @@ const builder = `div()
     .child(div()
         .child("${subtitle}"))`;
 const dependencies = `gpui = { package = "gpui-kit", version = "=1.1.0" }
-gpui-rsx = "0.15.0"`;
-const cli = `cargo install cargo-rsx --version 0.15.0 --locked
+gpui-rsx = "0.16.0"`;
+const cli = `cargo install cargo-rsx --version 0.16.0 --locked
 cargo rsx doctor --manifest-path Cargo.toml`;
 const sample = encodeSample({ source, strict: true, tailwind: false, theme: '' });
 if (!sample) throw new Error('Homepage example exceeds the Playground share limit.');

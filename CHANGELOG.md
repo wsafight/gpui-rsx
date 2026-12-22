@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-22
+
+- **Breaking:** The macro, CLI and language server report `rsx/conflicting-attribute` instead of silently discarding expressions. Remove duplicate single-value attributes, choose one constructor alias (e.g. `src` or `source`), and use `base` without native constructor inputs. Repeated `whenClass` remains valid.
+- `cargo rsx migrate` preserves numeric theme keys and emits explicit pixels when a converted value would collide with a token. Library callers can use `format::migrate_rust_with_mode`. `leading-*` now prefers `[line-height]` over `[spacing]` when both define the same key.
+- Formatting, linting and migration recognize absolute macro paths after `return` and skip `stringify!` examples. JSX string expressions such as `className={"p-4"}` follow the same conversion as quoted attributes.
+- Lint streams files, the language server reuses line indexes across batched edits, and formatting and dynamic class expansion avoid duplicate scans and code generation.
+- The demo and integration fixtures use GPUI Kit and Component 1.1.0 with official GPUI 0.3.0. The legacy 0.2.2 regression test remains. Updated Rust and Bun lockfiles address `heapless`, `parse5` and `semver` advisories.
+
 ## [0.15.0] - 2026-12-15
 
 - The demo and hot-reload fixture use Kit/Component 1.0.0 and official GPUI 0.3.0. Use `#[derive(gpui::IntoElement)]` when glob imports conflict. The separate GPUI 0.2.2 regression target remains.
@@ -1087,7 +1095,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-[Unreleased]: https://github.com/wsafight/gpui-rsx/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/wsafight/gpui-rsx/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/wsafight/gpui-rsx/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/wsafight/gpui-rsx/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/wsafight/gpui-rsx/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/wsafight/gpui-rsx/compare/v0.13.0...v0.14.0

@@ -13,7 +13,13 @@ description: 从手写 GPUI builder 链迁移，升级工具 API，并对齐 GPU
 - [查阅更早的 Git 和 crates.io 迁移记录](/gpui-rsx/zh-cn/migration/legacy/)
 - [核对迁移结果](#检查清单)
 
-## 从 0.14.x 升级到 0.15.0
+## 从 0.15.x 升级到 0.16.0
+
+升级后运行 `cargo rsx lint`。若遇到 `rsx/conflicting-attribute`，单值属性只保留需要的值，`base` 和原生构造参数二选一。旧版可能静默丢弃另一个表达式。详见[属性规则](/gpui-rsx/zh-cn/reference/api/)。
+
+如果 `[line-height]` 和 `[spacing]` 使用同名键，请核对 `leading-*` 的渲染结果，现在它优先使用专用行高。只有切换间距刻度时才需要预览 `cargo rsx migrate`，升级本身无需切换刻度。
+
+## 从 0.14.x 或 0.15.x 升级的通用步骤
 
 ### 更新应用
 
