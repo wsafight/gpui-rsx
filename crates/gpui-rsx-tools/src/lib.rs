@@ -7,6 +7,8 @@ pub mod components;
 pub mod convert;
 mod diagnostics;
 mod discovery;
+mod expand;
+pub use expand::{expand, expand_summary, expand_summary_for_macro};
 pub mod fix;
 pub mod format;
 mod incremental;
@@ -18,10 +20,11 @@ mod reuse;
 pub use class_tokens::{ClassToken, ClassTokenKind};
 pub mod preview;
 
+use expand::{pretty_expansion, with_helper_note};
 use gpui_rsx_core::queries::static_class_literals;
 use gpui_rsx_core::syntax::{RsxAttribute, RsxBody, RsxElement, RsxNode};
 use gpui_rsx_core::{ClassMode, SpacingScale};
-use proc_macro2::{Span, TokenStream};
+use proc_macro2::Span;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use syn::{Expr, Lit, spanned::Spanned};
@@ -590,49 +593,6 @@ pub fn literal_string(expr: &Expr) -> Option<String> {
         },
         _ => None,
     }
-}
-
-/// Pretty-print an expansion as a Rust expression (no GPUI runtime required).
-/// Like [`expand`], but omits the dynamic class helper and notes where it is used; for hovers
-/// and previews where its ~1,400 lines would bury the call site.
-pub fn expand_summary(source: &str, mode: ClassMode) -> Result<String, String> {
-    let body = syn::parse_str::<RsxBody>(source).map_err(|e| e.to_string())?;
-    let (code, dynamic) = gpui_rsx_core::generate_body_without_runtime(&body, mode);
-    pretty_expansion(code).map(|code| with_helper_note(code, dynamic))
-}
-
-pub fn expand_summary_for_macro(
-    source: &str,
-    name: &str,
-    mode: ClassMode,
-) -> Result<String, String> {
-    let mode = mode_for(name, mode);
-    if name != "rsx_fragment" {
-        return expand_summary(source, mode);
-    }
-    let body = syn::parse_str::<RsxBody>(source).map_err(|e| e.to_string())?;
-    let (code, dynamic) = gpui_rsx_core::generate_fragment_without_runtime(&body, mode);
-    pretty_expansion(code).map(|code| with_helper_note(code, dynamic))
-}
-
-fn with_helper_note(code: String, dynamic: bool) -> String {
-    if dynamic {
-        format!(
-            "// `__rsx_apply_class` is the dynamic class helper; `cargo rsx expand` shows it.\n{code}"
-        )
-    } else {
-        code
-    }
-}
-
-pub fn expand(source: &str, mode: ClassMode) -> Result<String, String> {
-    pretty_expansion(gpui_rsx_core::expand_str(source, mode).map_err(|e| e.to_string())?)
-}
-
-fn pretty_expansion(tokens: TokenStream) -> Result<String, String> {
-    let expr = syn::parse2::<Expr>(tokens).map_err(|e| e.to_string())?;
-    let file: syn::File = syn::parse_quote! { fn expanded() { #expr; } };
-    Ok(prettyplease::unparse(&file))
 }
 
 /// Unescaped class literal content ranges, for completions and color previews.

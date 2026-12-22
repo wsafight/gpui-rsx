@@ -239,6 +239,7 @@ use gpui::SharedString;
 #[derive(Clone)]
 pub(crate) struct Incident {
     pub(crate) id: u32,
+    pub(crate) row_id: SharedString,
     pub(crate) title: SharedString,
     pub(crate) subtitle: SharedString,
     pub(crate) service: &'static str,
@@ -261,9 +262,11 @@ impl Incident {
         region: &'static str,
         severity: Severity,
     ) -> Self {
+        let row_id = SharedString::from(format!("incident-{id}"));
         let subtitle = SharedString::from(format!("#{id}  {service}  {region}"));
         Self {
             id,
+            row_id,
             title: title.into(),
             subtitle,
             service,

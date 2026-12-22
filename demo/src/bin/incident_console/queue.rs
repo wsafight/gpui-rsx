@@ -105,7 +105,7 @@ fn render_row(
 ) -> impl IntoElement + use<> {
     rsx! {
         <button
-            id={("incident", incident.id as usize)}
+            id={incident.row_id.clone()}
             test_support
             key={incident.id}
             role={Role::Button}
