@@ -7,9 +7,7 @@ fn Greeting(label: SharedString) -> impl IntoElement {
     div().child(label)
 }
 
-fn require_element(_: impl IntoElement) {}
-
 fn main() {
-    require_element(rsx! { <Greeting /> });
+    let _ = rsx! { <Greeting /> }.into_element();
     let _ = Greeting().build();
 }
