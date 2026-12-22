@@ -350,6 +350,25 @@ fn migration_preserves_expanded_spacing_and_skips_tailwind_macros() {
 
 #[test]
 #[cfg(feature = "convert")]
+fn jsx_string_expressions_use_the_same_spacing_and_filter_as_literals() {
+    let mut options = convert::ConversionOptions::default();
+    for tailwind in [false, true] {
+        options.tailwind = tailwind;
+        let direct =
+            convert::convert_with_options(r#"<div className="p-4 flex-colum" />"#, options)
+                .unwrap();
+        let braced =
+            convert::convert_with_options(r#"<div className={"p-4 flex-colum"} />"#, options)
+                .unwrap();
+        assert_eq!(direct.rsx, braced.rsx);
+        assert!(braced.rsx.contains(if tailwind { "p-4" } else { "p-16" }));
+        assert_eq!(braced.diagnostics.len(), 1);
+        assert_eq!(direct.diagnostics[0].message, braced.diagnostics[0].message);
+    }
+}
+
+#[test]
+#[cfg(feature = "convert")]
 fn jsx_conversion_drops_names_that_are_not_rust_identifiers() {
     let result = convert::convert(
         r#"const x = <my-el><button type="button" aria-label="Close" id="b">x</button></my-el>"#,

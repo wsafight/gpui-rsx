@@ -91,7 +91,7 @@ impl Converter {
                         );
                         continue;
                     }
-                    if let Some(JSXAttrValue::Str(text)) = &attr.value {
+                    if let Some(text) = attr.value.as_ref().and_then(static_string) {
                         let value = text.value.to_string_lossy().to_string();
                         if key == "class" {
                             let mut supported = Vec::new();
@@ -306,6 +306,22 @@ fn is_rust_ident(name: &str) -> bool {
 
 // These expressions share Rust syntax. Calls, operators, indexing and optional chaining
 // require semantic conversion and deliberately retain a review note/placeholder.
+fn static_string(value: &JSXAttrValue) -> Option<&Str> {
+    match value {
+        JSXAttrValue::Str(text) => Some(text),
+        JSXAttrValue::JSXExprContainer(container) => {
+            if let JSXExpr::Expr(expr) = &container.expr
+                && let Expr::Lit(Lit::Str(text)) = expr.as_ref()
+            {
+                Some(text)
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
 fn simple_expression(expr: &Expr) -> Option<String> {
     match expr {
         Expr::Ident(ident)
