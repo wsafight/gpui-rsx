@@ -7,6 +7,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.0] - 2026-12-22
+
+- **Native Component Workbench:** Added `cargo rsx stories` (with `--check`, `--theme`, `--state`, `--width`, and `--json`) and a native GPUI `stories` workbench binary in `demo/src/bin/stories.rs` to inspect components across light/dark themes, width presets, and default/loading/disabled/error states.
+- **Visual Regression:** Added zero-dependency pixel comparison and PNG diff generation (`gpui_rsx_tools::visual`) plus `cargo rsx visual compare` and `cargo rsx visual approve` to manage baselines and `.spec.json` metadata under fixed platform, font, scale, and window specs.
+- **Workspace Refactoring:** Added `gpui_rsx_tools::refactor`, `cargo rsx refactor` (`references`, `rename-component`, `rename-prop`, `rename-token`), and LSP `textDocument/references`, `textDocument/rename`, and auto-import code actions. Preserves aliases, updates re-exports and `rsx.toml`, and aborts safely on ambiguous symbols.
+- **Performance Comparison & CI Budgets:** Added `demo/src/bin/perf_compare.rs` comparing handwritten GPUI and RSX on identical data and layout, and extended `cargo rsx perf --check [--baseline PATH]` with static `PerfBudget` and baseline regression checks.
+
 ## [0.16.0] - 2026-12-22
 
 - **Breaking:** The macro, CLI and language server report `rsx/conflicting-attribute` instead of silently discarding expressions. Remove duplicate single-value attributes, choose one constructor alias (e.g. `src` or `source`), and use `base` without native constructor inputs. Repeated `whenClass` remains valid.

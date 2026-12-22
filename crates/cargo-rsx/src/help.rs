@@ -19,6 +19,18 @@ pub(super) fn print(command: &str, operation: Option<&str>) -> Result<(), String
         );
         return Ok(());
     }
+    if command == "refactor" {
+        println!(
+            "cargo rsx refactor <references COMPONENT | rename-component OLD NEW | rename-prop COMPONENT OLD NEW | rename-token OLD NEW> [--manifest-path PATH] [--write] [--json] [--offline]\nFind component references and safely rename components, props or theme tokens."
+        );
+        return Ok(());
+    }
+    if command == "visual" {
+        println!(
+            "cargo rsx visual <compare BASELINE ACTUAL [--diff-output PATH] [--tolerance N] [--spec PATH] [--json] | approve ACTUAL BASELINE [--spec PATH] [--json]>\nCompare component screenshots against baselines and approve updates."
+        );
+        return Ok(());
+    }
     if command == "lsp" {
         println!(
             "cargo rsx lsp\nRun the RSX language server over stdio. Formatting is opt-in through initializationOptions.formatting."
@@ -41,6 +53,12 @@ pub(super) fn print(command: &str, operation: Option<&str>) -> Result<(), String
             }
             "--quiet" => "Show only errors (alias: -q)",
             "--check" if command == "dev" => "Run hot-reload preflight without launching dx",
+            "--check" if command == "perf" => {
+                "Fail if static metrics exceed the budget or baseline"
+            }
+            "--check" if command == "stories" => {
+                "Validate the stories target and env without launching"
+            }
             "--check" => "Fail if formatting or migration would change files",
             "--write" => "Apply formatting or migration to files",
             "--diff" => "Show a unified diff without writing files",
@@ -52,7 +70,11 @@ pub(super) fn print(command: &str, operation: Option<&str>) -> Result<(), String
             "--index" => "N  Select the macro to preview (default: 0)",
             "--offline" => "Run Cargo metadata without network access",
             "--hot-reload" => "Check GPUI hot-reload features, dx availability and macro names",
-            "--features" => "FEATURES  Resolve application Cargo features for doctor",
+            "--features" => "FEATURES  Resolve application Cargo features for doctor/stories",
+            "--baseline" => "PATH  Baseline PerfReport or PerfBudget JSON for `perf --check`",
+            "--theme" => "light|dark  Initial theme for `stories` workbench",
+            "--state" => "default|loading|disabled|error  Initial state for `stories` workbench",
+            "--width" => "N  Initial stage width preset (px) for `stories` workbench",
             _ => "",
         };
         println!("  {option} {help}");

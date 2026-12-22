@@ -52,6 +52,22 @@ impl ComponentIndex {
         self.files.remove(path);
     }
 
+    pub fn files(&self) -> impl Iterator<Item = (&Path, &[Component])> {
+        self.files.iter().map(|(p, c)| (p.as_path(), c.as_slice()))
+    }
+
+    pub fn find_by_name<'a>(&'a self, name: &str) -> Vec<(&'a Path, &'a Component)> {
+        let mut out = Vec::new();
+        for (path, comps) in &self.files {
+            for comp in comps {
+                if comp.name == name || comp.name.rsplit("::").next() == Some(name) {
+                    out.push((path.as_path(), comp));
+                }
+            }
+        }
+        out
+    }
+
     pub fn scan_directory(&mut self, root: &Path) {
         fn walk(dir: &Path, index: &mut ComponentIndex) {
             let Ok(entries) = std::fs::read_dir(dir) else {
