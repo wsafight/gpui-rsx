@@ -1,4 +1,33 @@
+use std::cell::RefCell;
+use std::sync::Arc;
 use wasm_bindgen::prelude::*;
+
+type CachedTheme = (String, Result<Arc<gpui_rsx_core::Theme>, String>);
+
+thread_local! {
+    static CACHED_THEME: RefCell<Option<CachedTheme>> = const { RefCell::new(None) };
+}
+
+fn parse_cached_theme(theme_source: &str) -> (Option<Arc<gpui_rsx_core::Theme>>, Vec<String>) {
+    CACHED_THEME.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if let Some((source, parsed)) = slot.as_ref()
+            && source == theme_source
+        {
+            return match parsed {
+                Ok(theme) => (Some(Arc::clone(theme)), Vec::new()),
+                Err(error) => (None, vec![error.clone()]),
+            };
+        }
+        let parsed = gpui_rsx_core::Theme::parse(theme_source).map(Arc::new);
+        let result = match &parsed {
+            Ok(theme) => (Some(Arc::clone(theme)), Vec::new()),
+            Err(error) => (None, vec![error.clone()]),
+        };
+        *slot = Some((theme_source.to_owned(), parsed));
+        result
+    })
+}
 
 /// All operations use the same parser and code generator as the Rust macros.
 #[wasm_bindgen]
@@ -14,10 +43,20 @@ pub fn analyze_with_theme(
     tailwind: bool,
     theme_source: &str,
 ) -> String {
-    let (theme, theme_diagnostics) = match gpui_rsx_core::Theme::parse(theme_source) {
-        Ok(theme) => (Some(std::sync::Arc::new(theme)), Vec::<String>::new()),
-        Err(error) => (None, vec![error]),
-    };
+    analyze_with_theme_options(source, strict, tailwind, theme_source, true)
+}
+
+/// Like [`analyze_with_theme`], but allows skipping pretty-printed expansion when the
+/// expansion panel is collapsed in the playground.
+#[wasm_bindgen]
+pub fn analyze_with_theme_options(
+    source: &str,
+    strict: bool,
+    tailwind: bool,
+    theme_source: &str,
+    include_expansion: bool,
+) -> String {
+    let (theme, theme_diagnostics) = parse_cached_theme(theme_source);
     let scale = theme
         .as_ref()
         .and_then(|t| t.scale())
@@ -31,15 +70,28 @@ pub fn analyze_with_theme(
         .scale(scale)
         .theme(theme)
         .build();
-    let report = gpui_rsx_tools::report_body(source, mode);
-    let result = serde_json::json!({
-        "diagnostics": report.diagnostics,
-        "theme_diagnostics": theme_diagnostics,
-        "tailwind": scale == gpui_rsx_core::SpacingScale::Tailwind,
-        "expansion": report.expansion,
-        "preview": report.preview,
-    })
-    .to_string();
+    let result = if include_expansion {
+        let report = gpui_rsx_tools::report_body(source, mode);
+        serde_json::json!({
+            "diagnostics": report.diagnostics,
+            "theme_diagnostics": theme_diagnostics,
+            "tailwind": scale == gpui_rsx_core::SpacingScale::Tailwind,
+            "expansion": report.expansion,
+            "preview": report.preview,
+        })
+        .to_string()
+    } else {
+        let diagnostics = gpui_rsx_tools::analyze_body(source, mode.clone());
+        let preview = gpui_rsx_tools::preview::render(source, mode);
+        serde_json::json!({
+            "diagnostics": diagnostics,
+            "theme_diagnostics": theme_diagnostics,
+            "tailwind": scale == gpui_rsx_core::SpacingScale::Tailwind,
+            "expansion": null,
+            "preview": preview,
+        })
+        .to_string()
+    };
     // The playground calls this on every keystroke; span bookkeeping would otherwise grow forever.
     gpui_rsx_tools::release_span_memory();
     result
@@ -196,5 +248,52 @@ mod tests {
         let plain: Value =
             serde_json::from_str(&convert_with_options("<div className=\"p-4\"/>", false)).unwrap();
         assert_eq!(plain["Ok"]["rsx"], "<div class=\"p-16\" />");
+    }
+
+    #[test]
+    fn analyze_with_theme_options_can_skip_the_expansion() {
+        let source = "<div class=\"flex-colum\"/>";
+        let report: Value =
+            serde_json::from_str(&analyze_with_theme_options(source, false, false, "", false))
+                .unwrap();
+        // Diagnostics and the preview survive, but the expansion is a null placeholder.
+        assert!(report["expansion"].is_null());
+        assert_eq!(report["diagnostics"][0]["suggestion"], "flex-col");
+        assert!(report["preview"]["Ok"].as_str().is_some());
+
+        // The default path still includes the expansion.
+        let full: Value =
+            serde_json::from_str(&analyze_with_theme_options(source, false, false, "", true))
+                .unwrap();
+        assert!(full["expansion"]["Ok"].as_str().is_some());
+    }
+
+    #[test]
+    fn cached_theme_parsing_is_consistent_across_calls_and_cache_states() {
+        let theme_source = "[colors]\nbrand = \"#123456\"\n";
+        let broken_source = "[nope]\n";
+
+        // Valid, then identical repeat (cache hit), then broken (cache miss), then the
+        // same broken source again (cached error) — every answer must stay consistent.
+        for (source, expect_error) in [
+            (theme_source, false),
+            (theme_source, false),
+            (broken_source, true),
+            (broken_source, true),
+            (theme_source, false),
+        ] {
+            let report: Value = serde_json::from_str(&analyze_with_theme(
+                "<div class=\"bg-brand\"/>",
+                false,
+                false,
+                source,
+            ))
+            .unwrap();
+            assert_eq!(
+                !report["theme_diagnostics"].as_array().unwrap().is_empty(),
+                expect_error,
+                "theme source: {source}"
+            );
+        }
     }
 }

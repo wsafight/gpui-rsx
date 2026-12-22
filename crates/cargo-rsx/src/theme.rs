@@ -1,7 +1,8 @@
 //! Theme inspection commands share the macro's configuration parser.
-use super::{Options, config::resolve_theme};
-use gpui_rsx_core::{Theme, TokenValue};
+use super::{Options, config::resolve_theme, source_files};
+use gpui_rsx_core::{ClassMode, Theme, ThemeTokenKind, TokenValue};
 use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
 
 fn theme_value(value: &TokenValue) -> Value {
     match value {
@@ -48,16 +49,21 @@ fn print_theme_error(opt: &Options, error: String) -> Result<i32, String> {
 pub(super) fn run(args: &[String]) -> Result<i32, String> {
     let operation = args.first().map(String::as_str).unwrap_or("check");
     if matches!(operation, "--help" | "-h" | "help") {
-        println!("cargo rsx theme <check|list|explain CLASS> [--manifest-path PATH] [--json]");
+        println!(
+            "cargo rsx theme <check|list|explain CLASS|references TOKEN|unused|audit> [--manifest-path PATH] [--json]"
+        );
         return Ok(0);
     }
-    if !matches!(operation, "check" | "list" | "explain") {
+    if !matches!(
+        operation,
+        "check" | "list" | "explain" | "references" | "unused" | "audit"
+    ) {
         return Err(format!(
-            "unknown theme command {operation}; expected check, list or explain"
+            "unknown theme command {operation}; expected check, list, explain, references, unused or audit"
         ));
     }
     let mut opt = Options::default();
-    let mut class = None;
+    let mut target = None;
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
@@ -72,18 +78,21 @@ pub(super) fn run(args: &[String]) -> Result<i32, String> {
             "--json" => opt.json = true,
             "--offline" => opt.offline = true,
             value if value.starts_with('-') => return Err(format!("unknown option {value}")),
-            value if class.is_none() => class = Some(value.to_owned()),
+            value if target.is_none() => target = Some(value.to_owned()),
             value => return Err(format!("unexpected argument {value}")),
         }
         i += 1;
     }
-    if operation != "explain" && class.is_some() {
+    if !matches!(operation, "explain" | "references") && target.is_some() {
         return Err(format!(
             "theme {operation} does not accept a class argument"
         ));
     }
-    if operation == "explain" && class.is_none() {
+    if operation == "explain" && target.is_none() {
         return Err("theme explain requires a class such as bg-primary".into());
+    }
+    if operation == "references" && target.is_none() {
+        return Err("theme references requires a token name such as brand".into());
     }
 
     let theme = match resolve_theme(opt.manifest.as_deref(), None) {
@@ -138,7 +147,7 @@ pub(super) fn run(args: &[String]) -> Result<i32, String> {
             Ok(0)
         }
         "explain" => {
-            let class = class.expect("checked above");
+            let class = target.expect("checked above");
             let Some(explanation) = theme.explain_class(&class) else {
                 return print_theme_error(&opt, format!("unknown theme class `{class}`"));
             };
@@ -164,8 +173,220 @@ pub(super) fn run(args: &[String]) -> Result<i32, String> {
             }
             Ok(0)
         }
+        "references" => run_references(&opt, &theme, &target.expect("checked above")),
+        "unused" => run_unused(&opt, &theme),
+        "audit" => run_audit(&opt, &theme),
         _ => unreachable!(),
     }
+}
+
+struct ClassOccurrence {
+    file: String,
+    line: usize,
+    column: usize,
+    class: String,
+}
+
+fn scan_workspace_classes(opt: &Options, theme: &Theme) -> Result<Vec<ClassOccurrence>, String> {
+    let mode = ClassMode::PERMISSIVE.with_theme(Some(std::sync::Arc::new(theme.clone())));
+    let mut occurrences = Vec::new();
+    for entry in source_files(opt)? {
+        let (path, source) = entry?;
+        if !source.contains("rsx") {
+            continue;
+        }
+        let analysis = gpui_rsx_tools::analyze_rust_document(&source, mode.clone());
+        gpui_rsx_tools::release_span_memory();
+        if analysis.class_tokens.is_empty() {
+            continue;
+        }
+        let lines = gpui_rsx_tools::LineIndex::new(&source);
+        let file = path.display().to_string();
+        for token in &analysis.class_tokens {
+            let Some(class) = source.get(token.start..token.end) else {
+                continue;
+            };
+            let (line, col) = lines.scalar_position(&source, token.start);
+            occurrences.push(ClassOccurrence {
+                file: file.clone(),
+                line: line + 1,
+                column: col + 1,
+                class: class.to_owned(),
+            });
+        }
+    }
+    Ok(occurrences)
+}
+
+fn run_references(opt: &Options, theme: &Theme, query: &str) -> Result<i32, String> {
+    let occurrences = scan_workspace_classes(opt, theme)?;
+    let mut matches = Vec::new();
+    for occ in occurrences {
+        let base = occ.class.rsplit(':').next().unwrap_or(&occ.class);
+        if let Some(exp) = theme.explain_class(base)
+            && (exp.token.name == query || base == query || occ.class == query)
+        {
+            matches.push(json!({
+                "file": occ.file,
+                "line": occ.line,
+                "column": occ.column,
+                "class": occ.class,
+                "section": exp.token.kind.as_str(),
+                "token": exp.token.name,
+            }));
+        }
+    }
+    if opt.json {
+        println!(
+            "{}",
+            json!({"ok": true, "query": query, "count": matches.len(), "references": matches})
+        );
+    } else if matches.is_empty() {
+        println!("no static references found for `{query}` (dynamic class names may be missed)");
+    } else {
+        for item in &matches {
+            println!(
+                "{}:{}:{}: {} [{}:{}]",
+                item["file"].as_str().unwrap_or(""),
+                item["line"],
+                item["column"],
+                item["class"].as_str().unwrap_or(""),
+                item["section"].as_str().unwrap_or(""),
+                item["token"].as_str().unwrap_or(""),
+            );
+        }
+    }
+    Ok(0)
+}
+
+fn run_unused(opt: &Options, theme: &Theme) -> Result<i32, String> {
+    let occurrences = scan_workspace_classes(opt, theme)?;
+    let mut used: BTreeSet<(ThemeTokenKind, String)> = BTreeSet::new();
+    for occ in occurrences {
+        let base = occ.class.rsplit(':').next().unwrap_or(&occ.class);
+        if let Some(exp) = theme.explain_class(base) {
+            used.insert((exp.token.kind, exp.token.name));
+        }
+    }
+    let unused: Vec<Value> = theme
+        .tokens()
+        .into_iter()
+        .filter(|t| !used.contains(&(t.kind, t.name.clone())))
+        .map(|t| {
+            json!({
+                "section": t.kind.as_str(),
+                "name": t.name,
+                "value": theme_value(&t.value),
+            })
+        })
+        .collect();
+    if opt.json {
+        println!(
+            "{}",
+            json!({
+                "ok": true,
+                "unused": unused,
+                "note": "Dynamically constructed class names may be missed; unused candidates are never auto-deleted."
+            })
+        );
+    } else if unused.is_empty() {
+        println!("all configured theme tokens are referenced statically");
+    } else {
+        for item in &unused {
+            println!(
+                "unused [{}:{}] = {}",
+                item["section"].as_str().unwrap_or(""),
+                item["name"].as_str().unwrap_or(""),
+                item["value"],
+            );
+        }
+        eprintln!(
+            "Note: dynamically constructed class names may be missed; unused candidates are not automatically deleted."
+        );
+    }
+    Ok(0)
+}
+
+fn run_audit(opt: &Options, theme: &Theme) -> Result<i32, String> {
+    let mut color_groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut spacing_groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for token in theme.tokens() {
+        match token.kind {
+            ThemeTokenKind::Color => {
+                let key = theme_value(&token.value).to_string();
+                color_groups.entry(key).or_default().push(token.name);
+            }
+            ThemeTokenKind::Spacing => {
+                let key = theme_value(&token.value).to_string();
+                spacing_groups.entry(key).or_default().push(token.name);
+            }
+            _ => {}
+        }
+    }
+    let duplicate_colors: Vec<Value> = color_groups
+        .into_iter()
+        .filter(|(_, names)| names.len() > 1)
+        .map(|(value, names)| json!({"value": value, "tokens": names}))
+        .collect();
+    let duplicate_spacing: Vec<Value> = spacing_groups
+        .into_iter()
+        .filter(|(_, names)| names.len() > 1)
+        .map(|(value, names)| json!({"value": value, "tokens": names}))
+        .collect();
+    let occurrences = scan_workspace_classes(opt, theme)?;
+    let mut hardcoded_colors = Vec::new();
+    for occ in occurrences {
+        let base = occ.class.rsplit(':').next().unwrap_or(&occ.class);
+        if (base.starts_with("bg-[#")
+            || base.starts_with("text-[#")
+            || base.starts_with("border-[#"))
+            && base.ends_with(']')
+        {
+            hardcoded_colors.push(json!({
+                "file": occ.file,
+                "line": occ.line,
+                "column": occ.column,
+                "class": occ.class,
+            }));
+        }
+    }
+    if opt.json {
+        println!(
+            "{}",
+            json!({
+                "ok": true,
+                "duplicateColors": duplicate_colors,
+                "duplicateSpacing": duplicate_spacing,
+                "hardcodedColors": hardcoded_colors,
+            })
+        );
+    } else {
+        println!(
+            "theme audit: {} duplicate color group(s), {} duplicate spacing group(s), {} hardcoded color(s)",
+            duplicate_colors.len(),
+            duplicate_spacing.len(),
+            hardcoded_colors.len()
+        );
+        for group in &duplicate_colors {
+            println!("  duplicate color {}: {}", group["value"], group["tokens"]);
+        }
+        for group in &duplicate_spacing {
+            println!(
+                "  duplicate spacing {}: {}",
+                group["value"], group["tokens"]
+            );
+        }
+        for item in &hardcoded_colors {
+            println!(
+                "  hardcoded color {}:{}:{}: {}",
+                item["file"].as_str().unwrap_or(""),
+                item["line"],
+                item["column"],
+                item["class"].as_str().unwrap_or(""),
+            );
+        }
+    }
+    Ok(0)
 }
 
 #[cfg(test)]

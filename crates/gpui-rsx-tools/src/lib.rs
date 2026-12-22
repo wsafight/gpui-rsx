@@ -1,4 +1,5 @@
 //! Shared, host-independent tooling. Positions are UTF-8 byte offsets into the input.
+pub mod a11y;
 mod class_tokens;
 pub mod completion;
 pub mod components;
@@ -6,19 +7,26 @@ pub mod components;
 pub mod convert;
 mod diagnostics;
 mod discovery;
+mod expand;
+pub use expand::{expand, expand_summary, expand_summary_for_macro};
+pub mod fix;
 pub mod format;
 mod incremental;
+pub mod inspect;
 mod lines;
 pub use lines::LineIndex;
+pub mod perf;
 mod reuse;
 pub use class_tokens::{ClassToken, ClassTokenKind};
 pub mod preview;
 
+use expand::{pretty_expansion, with_helper_note};
 use gpui_rsx_core::queries::static_class_literals;
 use gpui_rsx_core::syntax::{RsxAttribute, RsxBody, RsxElement, RsxNode};
 use gpui_rsx_core::{ClassMode, SpacingScale};
-use proc_macro2::{Span, TokenStream};
+use proc_macro2::Span;
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 use syn::{Expr, Lit, spanned::Spanned};
 
 /// Serialized in lowercase (`"error"`, `"warning"`, `"information"`).
@@ -73,6 +81,8 @@ pub struct RustAnalysis {
     pub calls: Vec<MacroCall>,
     pub literals: Vec<(usize, usize)>,
     pub diagnostics: Vec<Diagnostic>,
+    pub(crate) call_scopes: Vec<Arc<discovery::Bindings>>,
+    pub(crate) body_analyses: Vec<Arc<BodyAnalysis>>,
 }
 
 pub const MACROS: &[&str] = gpui_rsx_core::MACRO_NAMES;
@@ -157,12 +167,48 @@ pub fn release_span_memory() {
 }
 
 pub fn analyze_rust(source: &str, mode: ClassMode) -> Vec<Diagnostic> {
-    analyze_rust_document(source, mode).diagnostics
+    analyze_rust_diagnostics(source, mode)
+}
+
+/// Diagnostics-only document analysis for CLI linting: skips editor color swatches,
+/// semantic highlighting tokens and literal range collection while preserving
+/// component required-prop checks.
+pub fn analyze_rust_diagnostics(source: &str, mode: ClassMode) -> Vec<Diagnostic> {
+    if !source.contains("rsx") {
+        return Vec::new();
+    }
+    let components = components::collect(source);
+    let (calls, syntax_error) = discovery::scan(source, true);
+    let mut diagnostics: Vec<Diagnostic> = syntax_error.into_iter().collect();
+    for call in &calls {
+        let body = &source[call.start..call.end];
+        let body_diags = analyze_body_diagnostics_with_components(
+            body,
+            mode_for(&call.name, mode.clone()),
+            &components,
+        );
+        diagnostics.extend(body_diags.into_iter().map(|mut diagnostic| {
+            diagnostic.start += call.start;
+            diagnostic.end += call.start;
+            diagnostic
+        }));
+    }
+    diagnostics
 }
 
 /// Scans a Rust document once, then parses each RSX macro body once to collect editor state.
 pub fn analyze_rust_document(source: &str, mode: ClassMode) -> RustAnalysis {
-    analyze_document(source, mode, None)
+    analyze_document(source, mode, None, None)
+}
+
+/// Like [`analyze_rust_document`], but includes externally indexed components (e.g. from
+/// other files in the workspace) when checking required props.
+pub fn analyze_rust_document_with_components(
+    source: &str,
+    mode: ClassMode,
+    external_components: &[components::Component],
+) -> RustAnalysis {
+    analyze_document(source, mode, None, Some(external_components))
 }
 
 /// Reanalyzes changed macro bodies while reusing diagnostics and literal ranges for
@@ -175,27 +221,96 @@ pub fn update_rust_document(
     previous_source: &str,
     previous: &RustAnalysis,
 ) -> RustAnalysis {
-    analyze_document(source, mode, Some((previous_source, previous)))
+    analyze_document(source, mode, Some((previous_source, previous)), None)
+}
+
+/// Like [`update_rust_document`], using the provided merged component set (local + imported).
+pub fn update_rust_document_with_components(
+    source: &str,
+    mode: ClassMode,
+    previous_source: &str,
+    previous: &RustAnalysis,
+    external_components: &[components::Component],
+) -> RustAnalysis {
+    analyze_document(
+        source,
+        mode,
+        Some((previous_source, previous)),
+        Some(external_components),
+    )
+}
+
+fn merge_components(
+    local: Vec<components::Component>,
+    external: Option<&[components::Component]>,
+) -> Vec<components::Component> {
+    let Some(external) = external else {
+        return local;
+    };
+    let mut merged = local;
+    for comp in external {
+        if !merged.iter().any(|existing| existing.name == comp.name) {
+            merged.push(comp.clone());
+        }
+    }
+    merged
 }
 
 fn analyze_document(
     source: &str,
     mode: ClassMode,
     previous: Option<(&str, &RustAnalysis)>,
+    external_components: Option<&[components::Component]>,
 ) -> RustAnalysis {
     if !source.contains("rsx") {
         return RustAnalysis::default();
     }
     let cached = previous.and_then(|(old, analysis)| incremental::calls(source, old, analysis));
-    let components = if cached.is_some() {
-        previous.unwrap().1.components.clone()
-    } else {
-        components::collect(source)
-    };
-    let (calls, syntax_error) =
-        cached.map_or_else(|| discovery::scan(source, true), |calls| (calls, None));
+    if let Some(inc) = cached {
+        let prev = previous.unwrap().1;
+        let components = if external_components.is_some() {
+            merge_components(components::collect(source), external_components)
+        } else {
+            prev.components.clone()
+        };
+        let components_unchanged = components == prev.components;
+        let mut body_analyses = Vec::with_capacity(inc.calls.len());
+        if components_unchanged && prev.body_analyses.len() == prev.calls.len() {
+            body_analyses.extend(prev.body_analyses[..inc.replaced.start].iter().cloned());
+            for call in &inc.calls[inc.replaced.start..inc.replaced.start + inc.inserted] {
+                let body = &source[call.start..call.end];
+                body_analyses.push(Arc::new(analyze_body_with_ranges(
+                    body,
+                    mode_for(&call.name, mode.clone()),
+                    &components,
+                )));
+            }
+            body_analyses.extend(prev.body_analyses[inc.replaced.end..].iter().cloned());
+        } else {
+            for call in &inc.calls {
+                let body = &source[call.start..call.end];
+                body_analyses.push(Arc::new(analyze_body_with_ranges(
+                    body,
+                    mode_for(&call.name, mode.clone()),
+                    &components,
+                )));
+            }
+        }
+        let mut analysis = RustAnalysis {
+            calls: inc.calls,
+            call_scopes: inc.scopes,
+            components,
+            body_analyses,
+            ..RustAnalysis::default()
+        };
+        materialize_body_analyses(&mut analysis);
+        return analysis;
+    }
+    let components = merge_components(components::collect(source), external_components);
+    let (calls, call_scopes, syntax_error) = discovery::scan_with_scopes(source, true);
     let mut analysis = RustAnalysis {
         calls,
+        call_scopes,
         components,
         diagnostics: syntax_error.into_iter().collect(),
         ..RustAnalysis::default()
@@ -203,51 +318,75 @@ fn analyze_document(
     let reusable = previous
         .filter(|(_, previous)| previous.components == analysis.components)
         .map(|(source, previous)| reuse::ReuseIndex::new(source, previous));
+    let mut body_analyses = Vec::with_capacity(analysis.calls.len());
     for call in &analysis.calls {
         let body = &source[call.start..call.end];
-        if let Some(reused) = reusable.as_ref().and_then(|index| index.get(call, body)) {
-            analysis.literals.extend(reused.literals);
-            analysis.diagnostics.extend(reused.diagnostics);
-            analysis.class_tokens.extend(reused.class_tokens);
-            continue;
-        }
-        let body_analysis = analyze_body_with_ranges(
-            body,
-            mode_for(&call.name, mode.clone()),
-            &analysis.components,
-        );
-        analysis
-            .class_tokens
-            .extend(body_analysis.class_tokens.into_iter().map(|mut t| {
-                t.start += call.start;
-                t.end += call.start;
-                t
-            }));
-        analysis.literals.extend(
-            body_analysis
-                .literals
-                .into_iter()
-                .map(|(start, end)| (call.start + start, call.start + end)),
-        );
-        analysis
-            .diagnostics
-            .extend(body_analysis.diagnostics.into_iter().map(|mut diagnostic| {
-                diagnostic.start += call.start;
-                diagnostic.end += call.start;
-                diagnostic
-            }));
+        let body_analysis = reusable
+            .as_ref()
+            .and_then(|index| index.get_relative(call, body))
+            .unwrap_or_else(|| {
+                Arc::new(analyze_body_with_ranges(
+                    body,
+                    mode_for(&call.name, mode.clone()),
+                    &analysis.components,
+                ))
+            });
+        body_analyses.push(body_analysis);
     }
+    analysis.body_analyses = body_analyses;
+    materialize_body_analyses(&mut analysis);
     analysis
 }
 
-pub fn analyze_body(source: &str, mode: ClassMode) -> Vec<Diagnostic> {
-    analyze_body_with_ranges(source, mode, &[]).diagnostics
+fn materialize_body_analyses(analysis: &mut RustAnalysis) {
+    let mut total_literals = 0;
+    let mut total_tokens = 0;
+    let mut total_diags = 0;
+    for body in &analysis.body_analyses {
+        total_literals += body.literals.len();
+        total_tokens += body.class_tokens.len();
+        total_diags += body.diagnostics.len();
+    }
+    analysis.literals.reserve(total_literals);
+    analysis.class_tokens.reserve(total_tokens);
+    analysis.diagnostics.reserve(total_diags);
+    for (call, body) in analysis.calls.iter().zip(&analysis.body_analyses) {
+        let base = call.start;
+        analysis
+            .class_tokens
+            .extend(body.class_tokens.iter().map(|t| ClassToken {
+                start: base + t.start,
+                end: base + t.end,
+                kind: t.kind,
+                rgba: t.rgba,
+            }));
+        analysis.literals.extend(
+            body.literals
+                .iter()
+                .map(|&(start, end)| (base + start, base + end)),
+        );
+        analysis
+            .diagnostics
+            .extend(body.diagnostics.iter().map(|d| Diagnostic {
+                start: base + d.start,
+                end: base + d.end,
+                severity: d.severity,
+                code: d.code.clone(),
+                message: d.message.clone(),
+                suggestion: d.suggestion.clone(),
+            }));
+    }
 }
 
-struct BodyAnalysis {
-    class_tokens: Vec<ClassToken>,
-    literals: Vec<(usize, usize)>,
-    diagnostics: Vec<Diagnostic>,
+pub fn analyze_body(source: &str, mode: ClassMode) -> Vec<Diagnostic> {
+    analyze_body_diagnostics_with_components(source, mode, &[])
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct BodyAnalysis {
+    pub(crate) class_tokens: Vec<ClassToken>,
+    pub(crate) literals: Vec<(usize, usize)>,
+    pub(crate) diagnostics: Vec<Diagnostic>,
 }
 
 /// Diagnostics, pretty-printed expansion and static preview of one RSX body.
@@ -265,7 +404,8 @@ pub fn report_body(source: &str, mode: ClassMode) -> BodyReport {
     match syn::parse_str::<RsxBody>(source) {
         Ok(body) => {
             let expanded = gpui_rsx_core::generate_body_with_diagnostics(&body, mode.clone());
-            let analysis = analyze_parsed_body(source, &body, mode.clone(), expanded.diagnostics);
+            let analysis =
+                analyze_parsed_body(source, &body, mode.clone(), expanded.diagnostics, false);
             BodyReport {
                 diagnostics: analysis.diagnostics,
                 expansion: pretty_expansion(expanded.tokens)
@@ -289,7 +429,7 @@ fn analyze_body_with_ranges(
     match syn::parse_str::<RsxBody>(source) {
         Ok(body) => {
             let semantic = gpui_rsx_core::analyze_semantics(&body, mode.clone());
-            let mut result = analyze_parsed_body(source, &body, mode, semantic.diagnostics);
+            let mut result = analyze_parsed_body(source, &body, mode, semantic.diagnostics, true);
             components::diagnostics(source, &body, components, &mut result.diagnostics);
             result
         }
@@ -301,25 +441,48 @@ fn analyze_body_with_ranges(
     }
 }
 
+fn analyze_body_diagnostics_with_components(
+    source: &str,
+    mode: ClassMode,
+    components: &[components::Component],
+) -> Vec<Diagnostic> {
+    match syn::parse_str::<RsxBody>(source) {
+        Ok(body) => {
+            let semantic = gpui_rsx_core::analyze_semantics(&body, mode.clone());
+            let mut result = analyze_parsed_body(source, &body, mode, semantic.diagnostics, false);
+            components::diagnostics(source, &body, components, &mut result.diagnostics);
+            result.diagnostics
+        }
+        Err(e) => vec![error(source, e)],
+    }
+}
+
 fn analyze_parsed_body(
     source: &str,
     body: &RsxBody,
     mode: ClassMode,
     semantic: Vec<gpui_rsx_core::SemanticDiagnostic>,
+    collect_editor_tokens: bool,
 ) -> BodyAnalysis {
     let mut analysis = BodyAnalysis {
         class_tokens: Vec::new(),
         literals: Vec::new(),
         diagnostics: Vec::new(),
     };
-    let mut classes = class_tokens::ClassAnalyzer::new(mode.clone());
+    let mut classes = class_tokens::ClassAnalyzer::new(mode.clone(), collect_editor_tokens);
     walk_body(body, &mut |el| {
         for attr in &el.attributes {
             match attr {
                 RsxAttribute::Value { name, value } if name == "class" => {
                     if let Some(literals) = class_literals(attr) {
                         for lit in literals {
-                            lint_literal(source, lit, &mut classes, &mut analysis);
+                            lint_literal(
+                                source,
+                                lit,
+                                &mut classes,
+                                &mut analysis,
+                                collect_editor_tokens,
+                            );
                         }
                     } else {
                         let mut message = "Dynamic class expression: values are checked at runtime; variants and theme tokens require static strings.".to_owned();
@@ -338,7 +501,13 @@ fn analyze_parsed_body(
                 }
                 RsxAttribute::WhenClass { .. } | RsxAttribute::StateClass { .. } => {
                     for lit in class_literals(attr).into_iter().flatten() {
-                        lint_literal(source, lit, &mut classes, &mut analysis);
+                        lint_literal(
+                            source,
+                            lit,
+                            &mut classes,
+                            &mut analysis,
+                            collect_editor_tokens,
+                        );
                     }
                 }
                 _ => {}
@@ -382,11 +551,12 @@ fn lint_literal(
     lit: &syn::LitStr,
     classes: &mut class_tokens::ClassAnalyzer,
     analysis: &mut BodyAnalysis,
+    collect_editor_tokens: bool,
 ) {
     let value = lit.value();
     let (start, end, exact_range) = literal_source_range(source, lit, &value);
     classes.collect_literal(&value, (start, end), exact_range, analysis);
-    if let Some(range) = exact_range {
+    if collect_editor_tokens && let Some(range) = exact_range {
         analysis.literals.push(range);
     }
 }
@@ -423,49 +593,6 @@ pub fn literal_string(expr: &Expr) -> Option<String> {
         },
         _ => None,
     }
-}
-
-/// Pretty-print an expansion as a Rust expression (no GPUI runtime required).
-/// Like [`expand`], but omits the dynamic class helper and notes where it is used; for hovers
-/// and previews where its ~1,400 lines would bury the call site.
-pub fn expand_summary(source: &str, mode: ClassMode) -> Result<String, String> {
-    let body = syn::parse_str::<RsxBody>(source).map_err(|e| e.to_string())?;
-    let (code, dynamic) = gpui_rsx_core::generate_body_without_runtime(&body, mode);
-    pretty_expansion(code).map(|code| with_helper_note(code, dynamic))
-}
-
-pub fn expand_summary_for_macro(
-    source: &str,
-    name: &str,
-    mode: ClassMode,
-) -> Result<String, String> {
-    let mode = mode_for(name, mode);
-    if name != "rsx_fragment" {
-        return expand_summary(source, mode);
-    }
-    let body = syn::parse_str::<RsxBody>(source).map_err(|e| e.to_string())?;
-    let (code, dynamic) = gpui_rsx_core::generate_fragment_without_runtime(&body, mode);
-    pretty_expansion(code).map(|code| with_helper_note(code, dynamic))
-}
-
-fn with_helper_note(code: String, dynamic: bool) -> String {
-    if dynamic {
-        format!(
-            "// `__rsx_apply_class` is the dynamic class helper; `cargo rsx expand` shows it.\n{code}"
-        )
-    } else {
-        code
-    }
-}
-
-pub fn expand(source: &str, mode: ClassMode) -> Result<String, String> {
-    pretty_expansion(gpui_rsx_core::expand_str(source, mode).map_err(|e| e.to_string())?)
-}
-
-fn pretty_expansion(tokens: TokenStream) -> Result<String, String> {
-    let expr = syn::parse2::<Expr>(tokens).map_err(|e| e.to_string())?;
-    let file: syn::File = syn::parse_quote! { fn expanded() { #expr; } };
-    Ok(prettyplease::unparse(&file))
 }
 
 /// Unescaped class literal content ranges, for completions and color previews.

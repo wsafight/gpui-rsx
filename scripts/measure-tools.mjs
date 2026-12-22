@@ -49,7 +49,8 @@ function compareCommand(args) {
   return { output, metrics: { ms: median(samples.candidate), baseMs: median(samples.baseline), samples } };
 }
 
-async function replay(source, line) {
+async function replay(source, line, options = {}) {
+  const { sequential = false, edits = 50, reopenCycles = 0 } = options;
   const mac = process.platform === 'darwin';
   const child = spawn('/usr/bin/time', [mac ? '-l' : '-v', cli, 'lsp'], { cwd, timeout: 120000 });
   let stats = '';
@@ -88,22 +89,41 @@ async function replay(source, line) {
   const openMs = performance.now() - opened;
   const sent = [];
   const published = [];
-  const collect = async () => {
-    while (true) {
+  let final;
+  if (sequential) {
+    for (let version = 1; version <= edits; version++) {
+      const start = performance.now();
+      const text = version === edits ? 'bogus' : version % 2 ? 'gap-8' : 'gap-4';
+      send('textDocument/didChange', { textDocument: { uri, version }, contentChanges: [{ range, text }] });
       const { params } = await receive();
-      assert(params.version > (published.at(-1)?.version ?? 0));
-      published.push({ version: params.version, latency: performance.now() - sent[params.version] });
-      if (params.version === 50) return params.diagnostics;
+      assert.equal(params.version, version);
+      published.push({ version, latency: performance.now() - start });
+      if (version === edits) final = params.diagnostics;
     }
-  };
-  const result = collect();
-  for (let version = 1; version <= 50; version++) {
-    await delay(3);
-    sent[version] = performance.now();
-    const text = version === 50 ? 'bogus' : version % 2 ? 'gap-8' : 'gap-4';
-    send('textDocument/didChange', { textDocument: { uri, version }, contentChanges: [{ range, text }] });
+  } else {
+    const collect = async () => {
+      while (true) {
+        const { params } = await receive();
+        assert(params.version > (published.at(-1)?.version ?? 0));
+        published.push({ version: params.version, latency: performance.now() - sent[params.version] });
+        if (params.version === edits) return params.diagnostics;
+      }
+    };
+    const result = collect();
+    for (let version = 1; version <= edits; version++) {
+      await delay(3);
+      sent[version] = performance.now();
+      const text = version === edits ? 'bogus' : version % 2 ? 'gap-8' : 'gap-4';
+      send('textDocument/didChange', { textDocument: { uri, version }, contentChanges: [{ range, text }] });
+    }
+    final = await result;
   }
-  const final = await result;
+  for (let cycle = 0; cycle < reopenCycles; cycle++) {
+    send('textDocument/didClose', { textDocument: { uri } });
+    await receive();
+    send('textDocument/didOpen', { textDocument: { uri, version: edits + cycle + 1, text: source } });
+    assert.deepEqual((await receive()).params.diagnostics, []);
+  }
   assert(final.length > 0);
   const lines = source.split('\r\n');
   lines[line] = lines[line].replace('gap-4', 'bogus');
@@ -125,6 +145,21 @@ const row = index => `fn view_${index}(){rsx!{<div title="中文😀" class="gap
 for (const size of [2, 12000]) {
   const source = Array.from({ length: size }, (_, index) => row(index)).join('');
   report[`lsp${size}`] = await replay(source, size / 2);
+  if (size === 12000) {
+    const headers = [
+      ['noImport', '', 0],
+      ['plainImport', 'use gpui_rsx::rsx;\r\n', 1],
+      ['aliasedImport', 'use gpui_rsx::rsx;\r\nuse std::fmt::Result as FmtResult;\r\n', 2],
+    ];
+    for (const [label, header, offset] of headers) {
+      const withHeader = header + source;
+      report[`lsp${size}_${label}_seq`] = await replay(withHeader, size / 2 + offset, {
+        sequential: true,
+        edits: 65,
+        reopenCycles: 2,
+      });
+    }
+  }
   const file = `view${size}.rs`;
   save(file, source);
   for (const command of ['lint', 'fmt', 'migrate']) {

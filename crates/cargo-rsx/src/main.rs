@@ -1,10 +1,13 @@
 mod config;
 mod dev;
+mod diff;
 mod doctor;
 mod help;
 mod hot_reload;
+mod inspect;
 mod lint;
 mod lsp;
+mod perf;
 mod preview;
 mod theme;
 mod writeback;
@@ -31,6 +34,10 @@ struct Options {
     quiet: bool,
     check: bool,
     write: bool,
+    diff: bool,
+    fix: bool,
+    dry_run: bool,
+    a11y: bool,
     watch: bool,
     offline: bool,
     hot_reload: bool,
@@ -72,20 +79,23 @@ fn run() -> Result<i32, String> {
         .to_owned();
     if matches!(command.as_str(), "help" | "--help" | "-h") {
         println!(
-            "cargo rsx <dev|doctor|lint|fmt|migrate|convert|expand|preview|theme|lsp> [path] [options]\n\
+            "cargo rsx <dev|doctor|lint|fmt|migrate|inspect|perf|convert|expand|preview|theme|lsp> [path] [options]\n\
   dev          Run hot-reload preflight checks and launch `dx serve --hot-patch`\n\
   doctor       Check resolved GPUI identities and Kit/component compatibility\n\
   lint         Diagnose RSX macros throughout the Cargo workspace\n\
-  fmt          Format RSX macros; prints a file unless --write or --check\n\
+  fmt          Format RSX macros; prints a file unless --write, --check or --diff\n\
   migrate      Convert px numeric classes to Tailwind units (dry run by default)\n\
+  inspect      Explain GPUI calls, style overrides, auto-ID and class paths\n\
+  perf         Report static dynamic class call sites and nested loop collections\n\
   convert      Convert JSX/TSX to RSX; unsupported behavior gets placeholders\n\
   expand       Expand a standalone RSX body to Rust\n\
   preview      Preview static layout (file or Cargo project; --index selects macro)\n\
-  theme        Check, list or explain rsx.toml theme tokens\n\
+  theme        Check, list, explain, audit or find references for rsx.toml tokens\n\
   lsp          Run the language server over stdio\n\n\
 Options: --manifest-path PATH --json --strict --tailwind --deny-warnings\n\
-         --check --write --output PATH --watch --port N --index N --offline\n\
-         lint: --min-severity error|warning|information --quiet\n\
+         --check --write --diff --fix --dry-run --a11y --output PATH\n\
+         --watch --port N --index N --offline\n\
+         lint: --min-severity error|warning|information --quiet --fix --dry-run --a11y\n\
          doctor: --hot-reload --features FEATURES\n\
 Migration: enable tailwind-scale or set spacing-scale=\"tailwind\" after migrating.\n\
 Formatting preserves surrounding Rust and leaves commented macro bodies unchanged."
@@ -150,6 +160,10 @@ Formatting preserves surrounding Rust and leaves commented macro bodies unchange
             }
             "--check" => opt.check = true,
             "--write" => opt.write = true,
+            "--diff" => opt.diff = true,
+            "--fix" => opt.fix = true,
+            "--dry-run" => opt.dry_run = true,
+            "--a11y" => opt.a11y = true,
             "--watch" => opt.watch = true,
             "--offline" => opt.offline = true,
             "--hot-reload" => opt.hot_reload = true,
@@ -168,6 +182,12 @@ Formatting preserves surrounding Rust and leaves commented macro bodies unchange
     }
     if opt.write && opt.check {
         return Err("--write and --check are mutually exclusive".into());
+    }
+    if opt.write && opt.diff {
+        return Err("--write and --diff are mutually exclusive".into());
+    }
+    if opt.dry_run && !opt.fix {
+        return Err("--dry-run requires --fix".into());
     }
     match command.as_str() {
         "doctor" => {
@@ -239,6 +259,8 @@ Formatting preserves surrounding Rust and leaves commented macro bodies unchange
         }
         "lint" => lint::run(&opt),
         "fmt" | "migrate" => rewrite(&opt, command == "migrate"),
+        "inspect" => inspect::run(&opt),
+        "perf" => perf::run(&opt),
         "expand" | "convert" => {
             let source = input(opt.path.as_deref())?;
             let result = if command == "expand" {
@@ -291,13 +313,37 @@ fn allowed_options(command: &str) -> Option<&'static [&'static str]> {
             "--deny-warnings",
             "--min-severity",
             "--quiet",
+            "--fix",
+            "--dry-run",
+            "--a11y",
             "--offline",
         ],
-        "fmt" => &["--manifest-path", "--check", "--write", "--offline"],
+        "fmt" => &[
+            "--manifest-path",
+            "--check",
+            "--write",
+            "--diff",
+            "--offline",
+        ],
         "migrate" => &[
             "--manifest-path",
             "--check",
             "--write",
+            "--diff",
+            "--tailwind",
+            "--offline",
+        ],
+        "inspect" => &[
+            "--manifest-path",
+            "--json",
+            "--strict",
+            "--tailwind",
+            "--offline",
+        ],
+        "perf" => &[
+            "--manifest-path",
+            "--json",
+            "--strict",
             "--tailwind",
             "--offline",
         ],
@@ -478,8 +524,10 @@ fn rewrite(opt: &Options, migrate: bool) -> Result<i32, String> {
     if opt.write {
         writeback::commit(&rewritten)?;
     } else {
-        for (path, _, result) in rewritten {
-            if opt.check {
+        for (path, original, result) in rewritten {
+            if opt.diff {
+                print!("{}", diff::unified(&path, &original, &result));
+            } else if opt.check {
                 eprintln!("would change {}", path.display());
             } else if is_stdin(opt) {
                 print!("{result}");

@@ -7,12 +7,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.16.0] - 2026-12-22
 
 - **Breaking:** The macro, CLI and language server report `rsx/conflicting-attribute` instead of silently discarding expressions. Remove duplicate single-value attributes, choose one constructor alias (e.g. `src` or `source`), and use `base` without native constructor inputs. Repeated `whenClass` remains valid.
+- **Incremental & Performance:** Cache macro discovery bindings and per-macro relative analysis for incremental LSP edits, add a diagnostics-only lint path with streaming text and batched JSON output, cache sorted theme completions, support `textDocument/semanticTokens/full/delta`, cache unchanged themes with on-demand expansion in the Playground WASM worker, and reduce allocations while recording `first_frame_ms` in `incident_console`.
+- **Cross-File Components & Static Tooling:** Add a lightweight workspace `ComponentIndex` for cross-file prop diagnostics, hover, and go-to-definition; add static RSX inspection (`cargo rsx inspect` and LSP tag hover) and static project performance reports (`cargo rsx perf`).
+- **Diff, Safe Fixes, Theme Analysis & A11y:** Add unified diff previews (`cargo rsx fmt --diff`, `migrate --diff`), safe automatic lint fixes (`cargo rsx lint --fix` / `--dry-run`), theme reference/unused/audit commands with LSP hover and go-to-definition into `rsx.toml`, and opt-in static accessibility checks (`cargo rsx lint --a11y`).
 - `cargo rsx migrate` preserves numeric theme keys and emits explicit pixels when a converted value would collide with a token. Library callers can use `format::migrate_rust_with_mode`. `leading-*` now prefers `[line-height]` over `[spacing]` when both define the same key.
 - Formatting, linting and migration recognize absolute macro paths after `return` and skip `stringify!` examples. JSX string expressions such as `className={"p-4"}` follow the same conversion as quoted attributes.
-- Lint streams files, the language server reuses line indexes across batched edits, and formatting and dynamic class expansion avoid duplicate scans and code generation.
 - The demo and integration fixtures use GPUI Kit and Component 1.1.0 with official GPUI 0.3.0. The legacy 0.2.2 regression test remains. Updated Rust and Bun lockfiles address `heapless`, `parse5` and `semver` advisories.
 
 ## [0.15.0] - 2026-12-15

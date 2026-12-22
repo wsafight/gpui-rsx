@@ -234,10 +234,14 @@ impl TimelineEvent {
     }
 }
 
+use gpui::SharedString;
+
 #[derive(Clone)]
 pub(crate) struct Incident {
     pub(crate) id: u32,
-    pub(crate) title: String,
+    pub(crate) row_id: SharedString,
+    pub(crate) title: SharedString,
+    pub(crate) subtitle: SharedString,
     pub(crate) service: &'static str,
     pub(crate) region: &'static str,
     pub(crate) owner: Option<&'static str>,
@@ -253,14 +257,18 @@ pub(crate) struct Incident {
 impl Incident {
     pub(crate) fn new(
         id: u32,
-        title: impl Into<String>,
+        title: impl Into<SharedString>,
         service: &'static str,
         region: &'static str,
         severity: Severity,
     ) -> Self {
+        let row_id = SharedString::from(format!("incident-{id}"));
+        let subtitle = SharedString::from(format!("#{id}  {service}  {region}"));
         Self {
             id,
+            row_id,
             title: title.into(),
+            subtitle,
             service,
             region,
             owner: None,

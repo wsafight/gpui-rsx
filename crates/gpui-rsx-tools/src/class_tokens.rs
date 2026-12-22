@@ -28,13 +28,15 @@ struct ClassInfo {
 
 pub(crate) struct ClassAnalyzer {
     mode: ClassMode,
+    collect_tokens: bool,
     classes: HashMap<String, ClassInfo>,
 }
 
 impl ClassAnalyzer {
-    pub(crate) fn new(mode: ClassMode) -> Self {
+    pub(crate) fn new(mode: ClassMode, collect_tokens: bool) -> Self {
         Self {
             mode,
+            collect_tokens,
             classes: HashMap::new(),
         }
     }
@@ -49,26 +51,32 @@ impl ClassAnalyzer {
         for class in value.split_ascii_whitespace() {
             let begin = class.as_ptr() as usize - value.as_ptr() as usize;
             let mode = &self.mode;
+            let collect_tokens = self.collect_tokens;
             let info = self.classes.entry(class.to_owned()).or_insert_with(|| {
                 let analysis = analyze_class(class, mode.clone());
-                let base = class.rsplit(':').next().unwrap_or(class);
-                let kind = match analysis.outcome {
-                    ClassOutcome::Supported(_)
-                        if mode.theme().and_then(|t| t.style_class(base)).is_some() =>
-                    {
-                        ClassTokenKind::Theme
-                    }
-                    ClassOutcome::Supported(_) => ClassTokenKind::Supported,
-                    _ => ClassTokenKind::Invalid,
-                };
-                let rgba = resolve_style(base, mode.clone())
-                    .and_then(Result::ok)
-                    .and_then(|op| match op.value() {
-                        Some(StyleValue::Color { hex, alpha }) => {
-                            Some(if *alpha { *hex } else { (*hex << 8) | 255 })
+                let (kind, rgba) = if collect_tokens {
+                    let base = class.rsplit(':').next().unwrap_or(class);
+                    let kind = match analysis.outcome {
+                        ClassOutcome::Supported(_)
+                            if mode.theme().and_then(|t| t.style_class(base)).is_some() =>
+                        {
+                            ClassTokenKind::Theme
                         }
-                        _ => None,
-                    });
+                        ClassOutcome::Supported(_) => ClassTokenKind::Supported,
+                        _ => ClassTokenKind::Invalid,
+                    };
+                    let rgba = resolve_style(base, mode.clone())
+                        .and_then(Result::ok)
+                        .and_then(|op| match op.value() {
+                            Some(StyleValue::Color { hex, alpha }) => {
+                                Some(if *alpha { *hex } else { (*hex << 8) | 255 })
+                            }
+                            _ => None,
+                        });
+                    (kind, rgba)
+                } else {
+                    (ClassTokenKind::Supported, None)
+                };
                 ClassInfo {
                     kind,
                     rgba,
@@ -89,7 +97,7 @@ impl ClassAnalyzer {
                     suggestion: content.and(diagnostic.suggestion.clone()),
                 });
             }
-            if let Some((start, _)) = content {
+            if collect_tokens && let Some((start, _)) = content {
                 result.class_tokens.push(ClassToken {
                     start: start + begin,
                     end: start + begin + class.len(),

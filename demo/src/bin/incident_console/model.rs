@@ -9,6 +9,7 @@ use crate::domain::{
 };
 use crate::sample_data;
 
+#[derive(Clone)]
 pub(crate) struct ConsoleStats {
     pub(crate) total: usize,
     pub(crate) active: usize,
@@ -35,6 +36,7 @@ struct CachedSnapshot {
 pub(crate) struct IncidentConsole {
     incidents: Vec<Incident>,
     positions: HashMap<u32, usize>,
+    stats_cache: RefCell<Option<ConsoleStats>>,
     snapshot_cache: RefCell<Option<CachedSnapshot>>,
     pub(crate) queue_scroll: gpui::UniformListScrollHandle,
     pub(crate) rendered_rows: Cell<usize>,
@@ -63,6 +65,7 @@ impl Default for IncidentConsole {
         Self {
             incidents,
             positions,
+            stats_cache: RefCell::new(None),
             snapshot_cache: RefCell::new(None),
             queue_scroll: gpui::UniformListScrollHandle::new(),
             rendered_rows: Cell::new(0),
@@ -83,13 +86,9 @@ impl Default for IncidentConsole {
 }
 
 impl IncidentConsole {
-    pub(crate) fn snapshot(&self) -> Rc<ConsoleSnapshot> {
-        if let Some(cached) = self.snapshot_cache.borrow().as_ref()
-            && cached.scope == self.scope
-            && cached.filter == self.severity_filter
-            && cached.sort == self.sort_mode
-        {
-            return cached.snapshot.clone();
+    fn stats(&self) -> ConsoleStats {
+        if let Some(stats) = self.stats_cache.borrow().as_ref() {
+            return stats.clone();
         }
         let total = self.incidents.len();
         let mut active = 0;
@@ -110,6 +109,28 @@ impl IncidentConsole {
                 }
             }
         }
+        let stats = ConsoleStats {
+            total,
+            active,
+            critical,
+            unassigned,
+            resolved: total - active,
+            affected_customers,
+            service_count: services.len(),
+        };
+        self.stats_cache.replace(Some(stats.clone()));
+        stats
+    }
+
+    pub(crate) fn snapshot(&self) -> Rc<ConsoleSnapshot> {
+        if let Some(cached) = self.snapshot_cache.borrow().as_ref()
+            && cached.scope == self.scope
+            && cached.filter == self.severity_filter
+            && cached.sort == self.sort_mode
+        {
+            return cached.snapshot.clone();
+        }
+        let stats = self.stats();
 
         let mut visible_incidents = self
             .incidents
@@ -143,15 +164,7 @@ impl IncidentConsole {
             .collect();
 
         let snapshot = Rc::new(ConsoleSnapshot {
-            stats: ConsoleStats {
-                total,
-                active,
-                critical,
-                unassigned,
-                resolved: total - active,
-                affected_customers,
-                service_count: services.len(),
-            },
+            stats,
             visible_ids,
             visible_indices,
         });
@@ -194,6 +207,7 @@ impl IncidentConsole {
             .enumerate()
             .map(|(index, incident)| (incident.id, index))
             .collect();
+        self.stats_cache.borrow_mut().take();
         self.snapshot_cache.borrow_mut().take();
     }
 
@@ -267,6 +281,7 @@ impl IncidentConsole {
             return;
         };
         incident.owner = Some("You");
+        self.stats_cache.borrow_mut().take();
         self.snapshot_cache.borrow_mut().take();
         self.record_event(
             incident_id,
@@ -291,6 +306,7 @@ impl IncidentConsole {
         else {
             return;
         };
+        self.stats_cache.borrow_mut().take();
         self.snapshot_cache.borrow_mut().take();
         let tone = if status == IncidentStatus::Resolved {
             EventTone::Recovery
@@ -321,6 +337,7 @@ impl IncidentConsole {
         else {
             return;
         };
+        self.stats_cache.borrow_mut().take();
         self.snapshot_cache.borrow_mut().take();
         let message = if previous == severity {
             "Severity reviewed and remains Critical.".to_string()

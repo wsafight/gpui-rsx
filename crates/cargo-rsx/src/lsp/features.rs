@@ -2,7 +2,12 @@
 use super::document::{Document, class_at, mode_at};
 #[cfg(test)]
 use super::protocol::offset;
+use super::protocol::{LineIndex, path_uri, uri_path};
 use gpui_rsx_core::{ClassMode, ClassOutcome, analyze_class, known_classes};
+use gpui_rsx_tools::{
+    completion::{self, CompletionContext},
+    components::{self, ComponentIndex},
+};
 use serde_json::{Value, json};
 use std::{collections::HashMap, sync::OnceLock};
 
@@ -31,7 +36,11 @@ fn append_prefixed_classes(classes: &[String], prefix: &str, variant: &str, out:
     }
 }
 
-fn completion_candidates(prefix: &str, mode: ClassMode) -> Vec<String> {
+fn completion_candidates(
+    prefix: &str,
+    mode: ClassMode,
+    cached_theme_classes: Option<&[String]>,
+) -> Vec<String> {
     let (variant, class_prefix) = prefix
         .rsplit_once(':')
         .map(|(variant, class)| (format!("{variant}:"), class))
@@ -43,8 +52,9 @@ fn completion_candidates(prefix: &str, mode: ClassMode) -> Vec<String> {
         &variant,
         &mut candidates,
     );
-    if let Some(theme) = mode.theme() {
-        // Theme lists are small and the result is sorted below, so a linear filter suffices.
+    if let Some(theme_classes) = cached_theme_classes {
+        append_prefixed_classes(theme_classes, class_prefix, &variant, &mut candidates);
+    } else if let Some(theme) = mode.theme() {
         candidates.extend(
             theme
                 .class_names()
@@ -64,12 +74,59 @@ pub(super) struct Unsupported;
 
 /// Answers a request. Every supported method degrades to an empty result instead of
 /// failing, since editors surface request errors to users.
+#[cfg(test)]
 pub(super) fn request(
     method: &str,
     params: &Value,
     docs: &HashMap<String, Document>,
 ) -> Result<Value, Unsupported> {
+    request_with_index(method, params, docs, None)
+}
+
+pub(super) fn request_with_index(
+    method: &str,
+    params: &Value,
+    docs: &HashMap<String, Document>,
+    index: Option<&ComponentIndex>,
+) -> Result<Value, Unsupported> {
     let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+    if method == "textDocument/semanticTokens/full" {
+        let Some(document) = docs.get(uri) else {
+            return Ok(json!({"data": []}));
+        };
+        let data = semantic_tokens(Some(document), &document.source);
+        let result_id = next_semantic_result_id();
+        *document.last_semantic_tokens.borrow_mut() = Some((result_id.clone(), data.clone()));
+        return Ok(json!({
+            "resultId": result_id,
+            "data": data,
+        }));
+    }
+    if method == "textDocument/semanticTokens/full/delta" {
+        let Some(document) = docs.get(uri) else {
+            return Ok(json!({"data": []}));
+        };
+        let previous_id = params["previousResultId"].as_str();
+        let data = semantic_tokens(Some(document), &document.source);
+        let result_id = next_semantic_result_id();
+        let mut slot = document.last_semantic_tokens.borrow_mut();
+        if let Some(prev_id) = previous_id
+            && let Some((cached_id, cached_data)) = slot.as_ref()
+            && cached_id == prev_id
+        {
+            let edits = semantic_tokens_delta(cached_data, &data);
+            *slot = Some((result_id.clone(), data));
+            return Ok(json!({
+                "resultId": result_id,
+                "edits": edits,
+            }));
+        }
+        *slot = Some((result_id.clone(), data.clone()));
+        return Ok(json!({
+            "resultId": result_id,
+            "data": data,
+        }));
+    }
     let document = docs.get(uri);
     let source = document.map_or("", |document| document.source.as_str());
     let byte = |pos: &Value| document.map_or(0, |doc| doc.lines.offset(source, pos));
@@ -80,9 +137,9 @@ pub(super) fn request(
         "initialize" => Ok(json!({"capabilities":{
             "positionEncoding":"utf-16", "textDocumentSync":{"openClose":true,"change":2,"save":true},
             "completionProvider":{"triggerCharacters":["\"",":","-"," ","<"]},
-            "hoverProvider":true,"colorProvider":true,"codeActionProvider":true,
+            "hoverProvider":true,"definitionProvider":true,"colorProvider":true,"codeActionProvider":true,
             "documentFormattingProvider":params["initializationOptions"]["formatting"] == true,
-            "semanticTokensProvider":{"legend":{"tokenTypes":["rsxClass","rsxThemeToken","rsxInvalidClass"],"tokenModifiers":[]},"full":true}
+            "semanticTokensProvider":{"legend":{"tokenTypes":["rsxClass","rsxThemeToken","rsxInvalidClass"],"tokenModifiers":[]},"full":{"delta":true}}
         },"serverInfo":{"name":"gpui-rsx","version":env!("CARGO_PKG_VERSION")}})),
         "shutdown" => Ok(Value::Null),
         "textDocument/completion" => {
@@ -95,7 +152,11 @@ pub(super) fn request(
             let prefix = &source[start..cursor];
             let class_mode = mode_at(Some(document), cursor, uri);
             let mut matches = Vec::with_capacity(201);
-            for class in completion_candidates(prefix, class_mode.clone()) {
+            for class in completion_candidates(
+                prefix,
+                class_mode.clone(),
+                document.cached_theme_classes.as_deref(),
+            ) {
                 if class.ends_with(':')
                     || matches!(
                         analyze_class(&class, class_mode.clone()).outcome,
@@ -114,25 +175,158 @@ pub(super) fn request(
                 json!({"isIncomplete":incomplete,"items":matches.into_iter().map(|c|json!({"label":c,"kind":12,"textEdit":{"range":document.range(start,start+word.len()),"newText":c}})).collect::<Vec<_>>()}),
             )
         }
+        "textDocument/definition" => {
+            let Some(document) = document else {
+                return Ok(Value::Null);
+            };
+            // 1. Jump from theme class token to rsx.toml definition.
+            if let Some((_, _, class)) = class_at(document, cursor) {
+                let class_mode = mode_at(Some(document), cursor, uri);
+                let base = class.rsplit(':').next().unwrap_or(&class);
+                if let Some(theme) = class_mode.theme()
+                    && let Some(explanation) = theme.explain_class(base)
+                    && let Some(theme_path) = theme.path()
+                    && let Ok(theme_source) = std::fs::read_to_string(theme_path)
+                {
+                    let (line, col) = find_toml_token_position(
+                        &theme_source,
+                        explanation.token.kind.as_str(),
+                        &explanation.token.name,
+                    );
+                    return Ok(json!({
+                        "uri": path_uri(theme_path),
+                        "range": {
+                            "start": { "line": line, "character": col },
+                            "end": { "line": line, "character": col + explanation.token.name.len() }
+                        }
+                    }));
+                }
+            }
+            // 2. Jump from component tag to its #[component] definition.
+            if let Some(call) = gpui_rsx_tools::call_at(&document.analysis.calls, cursor)
+                && let Some(CompletionContext::Tag { start, end }) =
+                    completion::context(&source[call.start..call.end], cursor - call.start)
+            {
+                let tag = &source[call.start + start..call.start + end];
+                if !tag.is_empty() {
+                    let doc_path = uri_path(uri);
+                    if let Some(idx) = index
+                        && let Some((target_path, comp)) =
+                            idx.resolve(doc_path.as_deref(), source, tag)
+                    {
+                        let target_uri = path_uri(target_path);
+                        let target_source = docs
+                            .get(&target_uri)
+                            .map(|d| d.source.clone())
+                            .or_else(|| std::fs::read_to_string(target_path).ok());
+                        if let Some(target_source) = target_source {
+                            let target_lines = LineIndex::new(&target_source);
+                            return Ok(json!({
+                                "uri": target_uri,
+                                "range": target_lines.range(&target_source, comp.start, comp.end)
+                            }));
+                        }
+                    }
+                    if let Some(comp) = components::find(&document.analysis.components, tag) {
+                        return Ok(json!({
+                            "uri": uri,
+                            "range": document.range(comp.start, comp.end)
+                        }));
+                    }
+                }
+            }
+            Ok(Value::Null)
+        }
         "textDocument/hover" => {
             if let Some(document) = document
                 && let Some((start, end, class)) = class_at(document, cursor)
             {
-                let tokens = match analyze_class(&class, mode_at(Some(document), cursor, uri))
-                    .outcome
-                {
+                let class_mode = mode_at(Some(document), cursor, uri);
+                let tokens = match analyze_class(&class, class_mode.clone()).outcome {
                     ClassOutcome::Supported(t) | ClassOutcome::PassThrough { tokens: t, .. } => {
                         t.to_string()
                     }
                     ClassOutcome::Ignored { message } | ClassOutcome::Error { message } => message,
                     _ => "class analysis returned an unknown outcome".to_owned(),
                 };
+                let mut value = format!("```rust\n{tokens}\n```");
+                let base = class.rsplit(':').next().unwrap_or(&class);
+                if let Some(theme) = class_mode.theme()
+                    && let Some(explanation) = theme.explain_class(base)
+                {
+                    value.push_str(&format!(
+                        "\n\nTheme token `[{}] {}`",
+                        explanation.token.kind.as_str(),
+                        explanation.token.name
+                    ));
+                    if let Some(path) = theme.path() {
+                        value.push_str(&format!(" from `{}`", path.display()));
+                    }
+                }
                 Ok(
-                    json!({"contents":{"kind":"markdown","value":format!("```rust\n{tokens}\n```")},"range":document.range(start,end)}),
+                    json!({"contents":{"kind":"markdown","value":value},"range":document.range(start,end)}),
                 )
             } else if let Some(document) = document
                 && let Some(call) = gpui_rsx_tools::call_at(&document.analysis.calls, cursor)
             {
+                // Check component tag or prop hover before falling back to macro expansion.
+                if let Some(ctx) =
+                    completion::context(&source[call.start..call.end], cursor - call.start)
+                {
+                    match ctx {
+                        CompletionContext::Tag { start, end } => {
+                            let tag = &source[call.start + start..call.start + end];
+                            if let Some(comp) = components::find(&document.analysis.components, tag)
+                            {
+                                return Ok(json!({
+                                    "contents": {"kind": "markdown", "value": format_component_hover(comp)},
+                                    "range": document.range(call.start + start, call.start + end)
+                                }));
+                            }
+                            let inspected = gpui_rsx_tools::inspect::inspect_body(
+                                &source[call.start..call.end],
+                                gpui_rsx_tools::mode_for(&call.name, document.mode.clone()),
+                            );
+                            if let Some(el) = inspected
+                                .elements
+                                .iter()
+                                .find(|e| e.start == start && e.end == end)
+                            {
+                                let mut md = gpui_rsx_tools::inspect::format_element_markdown(el);
+                                if let Ok(expansion) = gpui_rsx_tools::expand_summary_for_macro(
+                                    &source[call.start..call.end],
+                                    &call.name,
+                                    document.mode.clone(),
+                                ) {
+                                    md.push_str(&format!("\n```rust\n{expansion}\n```"));
+                                }
+                                return Ok(json!({
+                                    "contents": {"kind": "markdown", "value": md},
+                                    "range": document.range(call.start + start, call.start + end)
+                                }));
+                            }
+                        }
+                        CompletionContext::Attribute { tag, start, end } => {
+                            let attr_name = &source[call.start + start..call.start + end];
+                            if !attr_name.is_empty()
+                                && let Some(comp) =
+                                    components::find(&document.analysis.components, &tag)
+                            {
+                                let snake = camel_to_snake(attr_name);
+                                if let Some(prop) = comp
+                                    .props
+                                    .iter()
+                                    .find(|p| p.name == attr_name || p.name == snake)
+                                {
+                                    return Ok(json!({
+                                        "contents": {"kind": "markdown", "value": format_prop_hover(&comp.name, prop)},
+                                        "range": document.range(call.start + start, call.start + end)
+                                    }));
+                                }
+                            }
+                        }
+                    }
+                }
                 // Code being edited often fails to expand; diagnostics already report that.
                 Ok(gpui_rsx_tools::expand_summary_for_macro(
                     &source[call.start..call.end],
@@ -171,9 +365,6 @@ pub(super) fn request(
             }
             Ok(json!(colors))
         }
-        "textDocument/semanticTokens/full" => Ok(json!({
-            "data": semantic_tokens(document, source),
-        })),
         "textDocument/colorPresentation" => {
             let c = &params["color"];
             let channel =
@@ -283,6 +474,111 @@ fn semantic_tokens(document: Option<&Document>, _source: &str) -> Vec<usize> {
         previous_character = character;
     }
     data
+}
+
+fn next_semantic_result_id() -> String {
+    static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    NEXT_ID
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        .to_string()
+}
+
+/// Computes minimal LSP SemanticTokensEdit array transforming `old` into `new`.
+fn semantic_tokens_delta(old: &[usize], new: &[usize]) -> Vec<Value> {
+    if old == new {
+        return Vec::new();
+    }
+    let prefix = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+    let old_rem = &old[prefix..];
+    let new_rem = &new[prefix..];
+    let suffix = old_rem
+        .iter()
+        .rev()
+        .zip(new_rem.iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let delete_count = old_rem.len() - suffix;
+    let insert_end = new.len() - suffix;
+    let mut edit = json!({
+        "start": prefix,
+        "deleteCount": delete_count,
+    });
+    if prefix < insert_end {
+        edit["data"] = json!(&new[prefix..insert_end]);
+    }
+    vec![edit]
+}
+
+fn camel_to_snake(name: &str) -> String {
+    let mut snake = String::new();
+    for (i, c) in name.chars().enumerate() {
+        if c.is_ascii_uppercase() {
+            if i > 0 {
+                snake.push('_');
+            }
+            snake.push(c.to_ascii_lowercase());
+        } else {
+            snake.push(c);
+        }
+    }
+    snake
+}
+
+fn format_component_hover(comp: &components::Component) -> String {
+    let mut out = format!("```rust\n#[component] {}\n```", comp.name);
+    if let Some(doc) = &comp.doc {
+        out.push_str(&format!("\n\n{doc}"));
+    }
+    if !comp.props.is_empty() {
+        out.push_str("\n\n**Props:**\n");
+        for prop in &comp.props {
+            let req = if prop.required {
+                "required".to_owned()
+            } else if let Some(def) = &prop.default {
+                format!("default = `{def}`")
+            } else {
+                "optional".to_owned()
+            };
+            out.push_str(&format!("- `{}`: `{}` ({req})\n", prop.name, prop.ty));
+        }
+    }
+    out
+}
+
+fn format_prop_hover(component_name: &str, prop: &components::ComponentProp) -> String {
+    let mut out = format!("```rust\n{component_name}::{}: {}\n```", prop.name, prop.ty);
+    if prop.required {
+        out.push_str("\n\nRequired prop.");
+    } else if let Some(def) = &prop.default {
+        out.push_str(&format!("\n\nDefault: `{def}`"));
+    } else {
+        out.push_str("\n\nOptional prop.");
+    }
+    if let Some(doc) = &prop.doc {
+        out.push_str(&format!("\n\n{doc}"));
+    }
+    out
+}
+
+fn find_toml_token_position(toml: &str, section: &str, name: &str) -> (usize, usize) {
+    let mut in_section = false;
+    let target_header = format!("[{section}]");
+    for (line_idx, line) in toml.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+            in_section = trimmed == target_header;
+            continue;
+        }
+        if in_section {
+            let key = trimmed.split('=').next().map(str::trim).unwrap_or("");
+            let unquoted = key.trim_matches('"');
+            if unquoted == name {
+                let col = line.find(key).unwrap_or(0);
+                return (line_idx, col);
+            }
+        }
+    }
+    (0, 0)
 }
 #[cfg(test)]
 mod tests {
@@ -850,5 +1146,240 @@ mod tests {
         let (_, _, _, alpha) = color("[#11223344]").unwrap();
         assert!((alpha * 255.0).round() as u8 == 0x44);
         assert_eq!(color("not-a-color"), None);
+    }
+
+    /// Applies an LSP SemanticTokensEdit to `old`, mirroring the client-side algorithm.
+    fn apply_semantic_edit(old: &[usize], edit: &Value) -> Vec<usize> {
+        let start = edit["start"].as_u64().unwrap() as usize;
+        let delete_count = edit["deleteCount"].as_u64().unwrap() as usize;
+        let mut out: Vec<usize> = old[..start].to_vec();
+        if let Some(data) = edit["data"].as_array() {
+            out.extend(data.iter().map(|v| v.as_u64().unwrap() as usize));
+        }
+        out.extend_from_slice(&old[start + delete_count..]);
+        out
+    }
+
+    #[test]
+    fn semantic_tokens_delta_transforms_old_into_new_for_edits() {
+        for (old, new) in [
+            // Insertions, deletions, replacements and identity.
+            (vec![1, 2, 3], vec![1, 2, 3]),
+            (vec![1, 2, 3], vec![1, 9, 9, 2, 3]),
+            (vec![1, 2, 3, 4], vec![1, 4]),
+            (vec![1, 2, 3], vec![1, 8, 3]),
+            (vec![], vec![5, 6]),
+            (vec![5, 6], vec![]),
+        ] {
+            let edits = semantic_tokens_delta(&old, &new);
+            let mut reconstructed = old.clone();
+            for edit in edits.iter() {
+                reconstructed = apply_semantic_edit(&reconstructed, edit);
+            }
+            assert_eq!(reconstructed, new, "old={old:?} new={new:?}");
+        }
+    }
+
+    fn semantic_params(uri: &str, result_id: Option<&str>) -> Value {
+        let mut params = json!({"textDocument":{"uri":uri}});
+        if let Some(id) = result_id {
+            params["previousResultId"] = json!(id);
+        }
+        params
+    }
+
+    #[test]
+    fn semantic_tokens_delta_requests_reuse_or_reissue_full_data() {
+        let uri = "file:///tmp/rsx-delta-test.rs";
+        let source_v1 = "fn f(){rsx!{<div class=\"flex bg-red-500\"/>}}";
+        let document = Document::with_mode(source_v1, ClassMode::PERMISSIVE);
+        let mut docs = HashMap::from([(uri.to_owned(), document)]);
+
+        let params = semantic_params(uri, None);
+        let full = request("textDocument/semanticTokens/full", &params, &docs).unwrap();
+        assert!(!full["data"].as_array().unwrap().is_empty());
+        let result_id = full["resultId"].as_str().unwrap().to_owned();
+        let original: Vec<usize> = full["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_u64().unwrap() as usize)
+            .collect();
+
+        // A delta request with no edits yields no edits at all.
+        let delta_params = semantic_params(uri, Some(&result_id));
+        let delta = request(
+            "textDocument/semanticTokens/full/delta",
+            &delta_params,
+            &docs,
+        )
+        .unwrap();
+        assert_eq!(delta["edits"].as_array().unwrap().len(), 0);
+
+        // The server issues a fresh resultId on every response; clients must echo
+        // the latest one, so track it as we go.
+        let result_id = delta["resultId"].as_str().unwrap().to_owned();
+
+        // Apply an edit like an editor would: replace the document and re-request.
+        // Dropping a class shrinks the token stream, so the delta must be a real edit.
+        let source_v2 = source_v1.replace(" bg-red-500", "");
+        let old_document = docs.remove(uri).unwrap();
+        let lines = LineIndex::new(&source_v2);
+        let updated = old_document.updated_with_external(source_v2.clone(), lines, &[]);
+        docs.insert(uri.to_owned(), updated);
+        let delta_params = semantic_params(uri, Some(&result_id));
+        let delta = request(
+            "textDocument/semanticTokens/full/delta",
+            &delta_params,
+            &docs,
+        )
+        .unwrap();
+        let edits = delta["edits"].as_array().unwrap();
+        assert!(!edits.is_empty(), "removing a token must produce edits");
+        // The edit sequence must reconstruct the new data exactly.
+        let mut reconstructed = original.clone();
+        for edit in edits.iter() {
+            reconstructed = apply_semantic_edit(&reconstructed, edit);
+        }
+        let document = docs.get(uri).unwrap();
+        assert_eq!(reconstructed, semantic_tokens(Some(document), &source_v2));
+
+        // An unknown previousResultId falls back to full data.
+        let stale = semantic_params(uri, Some("does-not-exist"));
+        let response = request("textDocument/semanticTokens/full/delta", &stale, &docs).unwrap();
+        assert!(response["data"].as_array().is_some());
+        assert!(response.get("edits").is_none() || response["edits"].is_null());
+    }
+
+    #[test]
+    fn definition_jumps_across_files_through_the_component_index() {
+        let root = std::env::temp_dir().join(format!("rsx-lsp-def-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let def_path = root.join("src/components/user_card.rs");
+        let main_path = root.join("src/main.rs");
+        std::fs::create_dir_all(def_path.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(main_path.parent().unwrap()).unwrap();
+        let def_source = "#[component]\npub struct UserCard {\n    name: String,\n}\n";
+        std::fs::write(&def_path, def_source).unwrap();
+
+        let main_source =
+            "use crate::components::user_card::UserCard;\nfn view(){rsx!{<UserCard/>}}";
+        let main_uri = format!("file://{}", main_path.display());
+        let def_uri = format!("file://{}", def_path.display());
+
+        let mut index = ComponentIndex::new();
+        index.update_file(&def_path, def_source);
+
+        let main_document = Document::with_mode(main_source, ClassMode::PERMISSIVE);
+        let def_document = Document::with_mode(def_source, ClassMode::PERMISSIVE);
+        let docs = HashMap::from([
+            (main_uri.clone(), main_document),
+            (def_uri.clone(), def_document),
+        ]);
+        let cursor = main_source.find("UserCard/").unwrap() + 3;
+        let params = json!({
+            "textDocument":{"uri":main_uri},
+            "position":position(main_source,cursor)
+        });
+        let response =
+            request_with_index("textDocument/definition", &params, &docs, Some(&index)).unwrap();
+        assert_eq!(response["uri"].as_str().unwrap(), def_uri, "{response}");
+        // The range covers the `UserCard` identifier in the definition file.
+        let start = def_source.find("UserCard").unwrap();
+        assert_eq!(
+            response["range"]["start"],
+            crate::lsp::protocol::LineIndex::new(def_source).position(def_source, start),
+            "{response}"
+        );
+
+        // Without an index, the same request cannot resolve cross-file and returns null.
+        let response = request("textDocument/definition", &params, &docs).unwrap();
+        assert!(response.is_null(), "{response}");
+
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn definition_resolves_local_components_without_an_index() {
+        let source = "#[component] struct Card { title: String }\nfn view(){rsx!{<Card/>}}";
+        let uri = "file:///tmp/rsx-local-def.rs";
+        let document = Document::with_mode(source, ClassMode::PERMISSIVE);
+        let docs = HashMap::from([(uri.to_owned(), document)]);
+        let cursor = source.find("Card/").unwrap() + 2;
+        let params = json!({
+            "textDocument":{"uri":uri},
+            "position":position(source,cursor)
+        });
+        let response = request("textDocument/definition", &params, &docs).unwrap();
+        assert_eq!(response["uri"].as_str().unwrap(), uri, "{response}");
+        assert_eq!(
+            response["range"]["start"],
+            position(source, source.find("Card").unwrap()),
+            "{response}"
+        );
+    }
+
+    #[test]
+    fn hover_on_tags_shows_the_inspector_and_component_signatures() {
+        // A built-in tag falls through to the inspector report.
+        let source = "fn view(){rsx!{<button key={1} onClick={h} class=\"p-4\"/>}}";
+        let uri = "file:///tmp/rsx-inspector-hover.rs";
+        let document = Document::with_mode(source, ClassMode::PERMISSIVE);
+        let docs = HashMap::from([(uri.to_owned(), document)]);
+        let cursor = source.find("button").unwrap() + 2;
+        let params = json!({
+            "textDocument":{"uri":uri},
+            "position":position(source,cursor)
+        });
+        let response = request("textDocument/hover", &params, &docs).unwrap();
+        let value = response["contents"]["value"].as_str().unwrap();
+        assert!(value.contains("RSX Inspector"), "{value}");
+        assert!(value.contains("**key:**"), "{value}");
+
+        // A local component tag hover shows the signature instead of the inspector.
+        let source =
+            "/// Card docs.\n#[component] struct Card { title: String }\nfn view(){rsx!{<Card/>}}";
+        let document = Document::with_mode(source, ClassMode::PERMISSIVE);
+        let docs = HashMap::from([(uri.to_owned(), document)]);
+        let cursor = source.find("Card/").unwrap() + 2;
+        let params = json!({
+            "textDocument":{"uri":uri},
+            "position":position(source,cursor)
+        });
+        let response = request("textDocument/hover", &params, &docs).unwrap();
+        let value = response["contents"]["value"].as_str().unwrap();
+        assert!(value.contains("#[component] Card"), "{value}");
+        assert!(value.contains("Card docs."), "{value}");
+        assert!(value.contains("title"), "{value}");
+    }
+
+    #[test]
+    fn hover_on_component_props_explains_requirements_and_defaults() {
+        let source = concat!(
+            "#[component] struct Card { title: String, #[prop(default = 2)] depth: u8 }\n",
+            "fn view(){rsx!{<Card title={t} depth={1}/>}}"
+        );
+        let uri = "file:///tmp/rsx-prop-hover.rs";
+        let document = Document::with_mode(source, ClassMode::PERMISSIVE);
+        let docs = HashMap::from([(uri.to_owned(), document)]);
+
+        let cursor = source.rfind("title").unwrap() + 2;
+        let params = json!({
+            "textDocument":{"uri":uri},
+            "position":position(source,cursor)
+        });
+        let response = request("textDocument/hover", &params, &docs).unwrap();
+        let value = response["contents"]["value"].as_str().unwrap();
+        assert!(value.contains("Card::title: String"), "{value}");
+        assert!(value.contains("Required prop."), "{value}");
+
+        let cursor = source.rfind("depth").unwrap() + 2;
+        let params = json!({
+            "textDocument":{"uri":uri},
+            "position":position(source,cursor)
+        });
+        let response = request("textDocument/hover", &params, &docs).unwrap();
+        let value = response["contents"]["value"].as_str().unwrap();
+        assert!(value.contains("Default: `2`"), "{value}");
     }
 }

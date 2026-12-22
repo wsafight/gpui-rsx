@@ -7,12 +7,14 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 项目遵循 [语义化版本](https://semver.org/lang/zh-CN/spec/v2.0.0.html)。
 
-## [未发布]
+## [0.16.0] - 2026-12-22
 
 - **不兼容变更：** 宏、CLI 和语言服务器现在会报告 `rsx/conflicting-attribute`。请删除重复的单值属性，构造参数的别名只保留一个（如 `src` 和 `source` 二选一），使用 `base` 时不要再传原生构造参数。仍可重复使用 `whenClass`。
-- `cargo rsx migrate` 保留数字主题键，换算结果与主题键冲突时改用显式像素。工具集成可调用 `format::migrate_rust_with_mode`。`[line-height]` 和 `[spacing]` 有同名令牌时，`leading-*` 优先使用前者。
+- **增量分析与性能：** 缓存宏作用域与按宏相对偏移分析结果以降低 LSP 编辑延迟；新增仅诊断分析路径，文本输出跳过 JSON 构造、JSON 模式分批序列化；LSP 缓存排序后的主题补全并支持 `textDocument/semanticTokens/full/delta`；Playground WASM 复用未变更主题并按需展开 Rust；优化 `incident_console` 列表分配并记录 `first_frame_ms`。
+- **跨文件组件与静态分析：** 新增轻量级工作区组件索引（`ComponentIndex`），支持跨文件必填属性诊断、悬停与跳转定义；新增静态 RSX Inspector（`cargo rsx inspect` 与 LSP 标签悬停）和项目性能报告（`cargo rsx perf`）。
+- **差异预览、安全修复、主题分析与无障碍：** 新增统一差异预览（`cargo rsx fmt --diff`、`migrate --diff`）与安全自动修复（`cargo rsx lint --fix` / `--dry-run`）；新增 `theme references`、`theme unused`、`theme audit` 及 LSP 跳转到 `rsx.toml`；新增可选无障碍检查（`cargo rsx lint --a11y`）。
+- `cargo rsx migrate` 保留数字主题键，换算结果与主题键冲突时改用显式像素。工具集成可调用 `format::migrate_rust_with_mode` 。`[line-height]` 和 `[spacing]` 有同名令牌时，`leading-*` 优先使用前者。
 - 格式化、检查和迁移能识别 `return` 后的绝对宏路径，并跳过 `stringify!` 中的示例。JSX 的 `className={"p-4"}` 和普通字符串属性采用相同的转换规则。
-- `lint` 逐文件读取源码，语言服务器复用批量编辑的行索引，格式化和动态样式展开减少了重复扫描与代码生成。
 - Demo 和集成测试升级到 GPUI Kit 与 Component 1.1.0，底层仍使用官方 GPUI 0.3.0，保留 0.2.2 回归测试。更新 Rust 和 Bun 锁文件，处理 `heapless`、`parse5` 和 `semver` 告警。
 
 ## [0.15.0] - 2026-12-15

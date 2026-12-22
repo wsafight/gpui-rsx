@@ -1,5 +1,7 @@
 //! Reuse macro boundaries when an edit is confined to one previously balanced body.
-use crate::{MacroCall, RustAnalysis, discovery, nested_macro_calls};
+use crate::{MacroCall, RustAnalysis, discovery};
+use std::ops::Range;
+use std::sync::Arc;
 
 fn common_edges(source: &str, old: &str) -> (usize, usize) {
     let shared = source.len().min(old.len());
@@ -37,9 +39,17 @@ fn common_edges(source: &str, old: &str) -> (usize, usize) {
     (prefix, suffix)
 }
 
-pub(crate) fn calls(source: &str, old: &str, previous: &RustAnalysis) -> Option<Vec<MacroCall>> {
-    if source.contains("macro_rules")
-        || discovery::imports_require_full_scan(source)
+pub(crate) struct IncrementalCalls {
+    pub(crate) calls: Vec<MacroCall>,
+    pub(crate) scopes: Vec<Arc<discovery::Bindings>>,
+    /// Range of indices in `previous.calls` that were replaced (outer + its old nested calls).
+    pub(crate) replaced: Range<usize>,
+    /// Number of new calls inserted at `replaced.start` (edited outer + its new nested calls).
+    pub(crate) inserted: usize,
+}
+
+pub(crate) fn calls(source: &str, old: &str, previous: &RustAnalysis) -> Option<IncrementalCalls> {
+    if previous.call_scopes.len() != previous.calls.len()
         || previous
             .diagnostics
             .iter()
@@ -57,16 +67,23 @@ fn reuse_boundaries(
     previous: &RustAnalysis,
     prefix: usize,
     suffix: usize,
-) -> Option<Vec<MacroCall>> {
+) -> Option<IncrementalCalls> {
     if prefix == source.len() && prefix == old.len() {
-        return Some(previous.calls.clone());
+        return Some(IncrementalCalls {
+            calls: previous.calls.clone(),
+            scopes: previous.call_scopes.clone(),
+            replaced: 0..0,
+            inserted: 0,
+        });
     }
     let old_end = old.len() - suffix;
-    let outer = previous
+    let (outer_idx, outer) = previous
         .calls
         .iter()
-        .filter(|call| call.start <= prefix && old_end <= call.end)
-        .max_by_key(|call| call.end - call.start)?;
+        .enumerate()
+        .filter(|(_, call)| call.start <= prefix && old_end <= call.end)
+        .max_by_key(|(_, call)| call.end - call.start)?;
+    let outer_scope = Arc::clone(&previous.call_scopes[outer_idx]);
     let delta = source.len() as isize - old.len() as isize;
     let end = outer.end.checked_add_signed(delta)?;
     let body = source.get(outer.start..end)?;
@@ -75,32 +92,53 @@ fn reuse_boundaries(
     if wrapped.into_iter().count() != 1 {
         return None;
     }
-    let inner = nested_macro_calls(body).ok()?;
-    let mut calls = Vec::new();
-    for call in &previous.calls {
-        if call == outer {
-            calls.push(MacroCall {
-                end,
-                ..call.clone()
-            });
-            calls.extend(inner.iter().map(|call| MacroCall {
-                name: call.name.clone(),
-                start: outer.start + call.start,
-                end: outer.start + call.end,
-            }));
-        } else if call.start >= outer.start && call.end <= outer.end {
-            continue;
-        } else if call.start > outer.end {
-            calls.push(MacroCall {
-                name: call.name.clone(),
-                start: call.start.checked_add_signed(delta)?,
-                end: call.end.checked_add_signed(delta)?,
-            });
+    let (inner_calls, inner_scopes) =
+        discovery::scan_body_with_bindings(body, Arc::clone(&outer_scope))?;
+    let mut replaced_end = outer_idx + 1;
+    while replaced_end < previous.calls.len() {
+        let call = &previous.calls[replaced_end];
+        if call.start >= outer.start && call.end <= outer.end {
+            replaced_end += 1;
         } else {
-            calls.push(call.clone());
+            break;
         }
     }
-    Some(calls)
+    let inserted = 1 + inner_calls.len();
+    let mut calls =
+        Vec::with_capacity(previous.calls.len() - (replaced_end - outer_idx) + inserted);
+    let mut scopes = Vec::with_capacity(calls.capacity());
+    calls.extend_from_slice(&previous.calls[..outer_idx]);
+    scopes.extend(previous.call_scopes[..outer_idx].iter().cloned());
+    calls.push(MacroCall {
+        end,
+        ..outer.clone()
+    });
+    scopes.push(outer_scope);
+    for (call, scope) in inner_calls.into_iter().zip(inner_scopes) {
+        calls.push(MacroCall {
+            name: call.name,
+            start: outer.start + call.start,
+            end: outer.start + call.end,
+        });
+        scopes.push(scope);
+    }
+    for (call, scope) in previous.calls[replaced_end..]
+        .iter()
+        .zip(&previous.call_scopes[replaced_end..])
+    {
+        calls.push(MacroCall {
+            name: call.name.clone(),
+            start: call.start.checked_add_signed(delta)?,
+            end: call.end.checked_add_signed(delta)?,
+        });
+        scopes.push(Arc::clone(scope));
+    }
+    Some(IncrementalCalls {
+        calls,
+        scopes,
+        replaced: outer_idx..replaced_end,
+        inserted,
+    })
 }
 
 #[cfg(test)]
@@ -151,7 +189,7 @@ mod tests {
     fn unchanged_sources_reuse_the_previous_calls() {
         let source = "fn view(){ rsx!{<div/>}; }";
         let old = previous(source);
-        let reused = calls(source, source, &old).unwrap();
+        let reused = calls(source, source, &old).unwrap().calls;
         assert_eq!(reused, old.calls);
     }
 
@@ -160,7 +198,7 @@ mod tests {
         let old = "fn view(){ rsx!{<div/>}; fn other(){} }";
         let analysis = previous(old);
         let changed = "fn view(){ rsx!{<div class=\"flex\"/>}; fn other(){} }";
-        let reused = calls(changed, old, &analysis).unwrap();
+        let reused = calls(changed, old, &analysis).unwrap().calls;
         let full = nested_macro_calls(changed).unwrap();
         assert_eq!(reused, full);
     }
@@ -170,7 +208,7 @@ mod tests {
         let old = "use gpui_rsx::rsx; fn render(){rsx!{<div class=\"flex\"/>};}";
         let changed = old.replace("flex", "flex-col");
         assert_eq!(
-            calls(&changed, old, &previous(old)).unwrap(),
+            calls(&changed, old, &previous(old)).unwrap().calls,
             nested_macro_calls(&changed).unwrap()
         );
     }
@@ -180,13 +218,13 @@ mod tests {
         let old = "fn a(){ rsx!{<div/>}; rsx!{<span/>}; }";
         let analysis = previous(old);
         let changed = "fn a(){ rsx!{<div class=\"flex flex-col\"/>}; rsx!{<span/>}; }";
-        let reused = calls(changed, old, &analysis).unwrap();
+        let reused = calls(changed, old, &analysis).unwrap().calls;
         assert_eq!(reused, nested_macro_calls(changed).unwrap());
 
         // Shrinking a body moves the second call backwards.
         let shrunk = "fn a(){ rsx!{<i/>}; rsx!{<span/>}; }";
         assert_eq!(
-            calls(shrunk, changed, &previous(changed)).unwrap(),
+            calls(shrunk, changed, &previous(changed)).unwrap().calls,
             nested_macro_calls(shrunk).unwrap()
         );
     }
