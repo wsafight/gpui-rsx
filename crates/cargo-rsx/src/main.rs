@@ -446,14 +446,15 @@ fn rewrite(opt: &Options, migrate: bool) -> Result<i32, String> {
             gpui_rsx_tools::format::check_rust_tokens(&source)
                 .map_err(|error| format!("{}: {error}", path.display()))?;
         }
-        if migrate && mode(opt, mode_path(&path))?.scale() == SpacingScale::Tailwind {
-            return Err(format!(
-                "{} already uses Tailwind scale; refusing a second migration",
-                path.display()
-            ));
-        }
         let result = if migrate {
-            gpui_rsx_tools::format::migrate_rust(&source)
+            let mode = mode(opt, mode_path(&path))?;
+            if mode.scale() == SpacingScale::Tailwind {
+                return Err(format!(
+                    "{} already uses Tailwind scale; refusing a second migration",
+                    path.display()
+                ));
+            }
+            gpui_rsx_tools::format::migrate_rust_with_mode(&source, &mode)
         } else {
             gpui_rsx_tools::format::rust(&source)
         }

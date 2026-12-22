@@ -318,6 +318,22 @@ fn migration_preserves_negative_lengths_and_variants() {
 }
 
 #[test]
+fn migration_preserves_numeric_theme_keys_and_avoids_new_collisions() {
+    let theme = gpui_rsx_core::Theme::parse("[spacing]\n4 = \"30px\"").unwrap();
+    let mode = ClassMode::PERMISSIVE.with_theme(Some(theme.into()));
+    let body = r#"<div class="p-4 gap-16 hover:p-4 hover:m-16 -mt-16"/>"#;
+    let tailwind = r#"rsx_tw!{<div class="p-16"/>}"#;
+    let source = format!("rsx!{{{body}}}; {tailwind}");
+    let migrated = format::migrate_rust_with_mode(&source, &mode).unwrap();
+    let expected = r#"<div class="p-4 gap-[16px] hover:p-4 hover:m-[16px] -mt-4"/>"#;
+    assert_eq!(migrated, format!("rsx!{{{expected}}}; {tailwind}"));
+    assert_eq!(
+        expand(body, mode.clone()).unwrap(),
+        expand(expected, mode.with_scale(SpacingScale::Tailwind)).unwrap()
+    );
+}
+
+#[test]
 fn migration_preserves_expanded_spacing_and_skips_tailwind_macros() {
     let source = r#"fn f(){rsx!{<div class="gap-16 hover:p-8 w-[280px] h-1/2"/>};rsx_tw!{<div class="gap-16"/>};}"#;
     let migrated = format::migrate_rust(source).unwrap();
