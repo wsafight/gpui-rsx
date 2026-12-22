@@ -7,6 +7,14 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 项目遵循 [语义化版本](https://semver.org/lang/zh-CN/spec/v2.0.0.html)。
 
+## [0.18.0] - 2026-12-22
+
+- **响应式布局验证：** 新增原生 GPUI 窗口测试（`demo/tests/responsive_layout.rs`），验证紧凑与宽屏断点在窗口连续缩放时的布局切换，并确认输入焦点、Unicode 文本、滚动位置与列表选择得以保留。
+- **键盘与焦点验证：** 新增原生 GPUI 窗口测试（`demo/tests/keyboard_focus.rs`），覆盖 Tab 焦点顺序（`focus_next` / `focus_prev`）、Enter/Space 键盘激活以及辅助技术元数据（`role`、`ariaLabel`、`ariaSelected`），明确区分普通 `<button>` 标签与具备完整交互语义的原生控件。
+- **运行时 Inspector：** 新增 `gpui_rsx_tools::runtime_inspect`、`cargo rsx inspect --runtime PATH [--json]` 及原生元素快照采集测试（`demo/tests/runtime_inspector.rs`），将原生窗口实测布局、当前状态和计算后样式与静态 RSX 源码关联，并显式区分 `runtime-observed` 与 `static-inferred` 来源。
+- **保留状态的热更新与回退：** 新增 `gpui_rsx_tools::hot_reload::check_state_compatibility`、`cargo rsx dev --baseline BEFORE AFTER [--json]` 及原生热更新状态测试（`demo/tests/hot_reload_state.rs`），验证样式或布局热补丁保留输入、焦点、选择和滚动状态，遇到不兼容的状态结构变更时明确提示原因并回退到重启。
+- **CLI 性能优化：** 新增进程内 `cargo metadata` 缓存（`metadata_cache`）并在 `--no-deps` 查询时复用完整元数据；`fmt --write` 与 `migrate --write` 改用同目录临时文件分批暂存（`StagedBatch`）与内容指纹校验，降低大型工作区峰值内存。
+
 ## [0.17.0] - 2026-12-22
 
 - **原生组件工作台：** 新增 `cargo rsx stories`（支持 `--check`、`--theme`、`--state`、`--width` 与 `--json`）及 `demo/src/bin/stories.rs` 原生 GPUI 窗口工作台，可在真实窗口中切换组件属性、明暗主题、宽度预设及默认/加载/禁用/错误状态。

@@ -13,7 +13,7 @@ description: 通过同一个 GPUI 依赖引入引擎、控件和平台支持。
 ```toml
 [dependencies]
 gpui = { package = "gpui-kit", version = "=1.1.0" }
-gpui-rsx = "0.17.0"
+gpui-rsx = "0.18.0"
 ```
 
 Kit 1.1.0 固定 `gpui = 0.3.0`。从 `gpui::component` 导入带样式控件，

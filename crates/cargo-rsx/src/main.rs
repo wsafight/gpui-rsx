@@ -7,6 +7,7 @@ mod hot_reload;
 mod inspect;
 mod lint;
 mod lsp;
+mod metadata_cache;
 mod perf;
 mod preview;
 mod refactor;
@@ -46,6 +47,7 @@ struct Options {
     hot_reload: bool,
     features: Option<String>,
     baseline: Option<PathBuf>,
+    runtime_snapshot: Option<PathBuf>,
     story_theme: Option<String>,
     story_state: Option<String>,
     story_width: Option<u32>,
@@ -186,6 +188,7 @@ Formatting preserves surrounding Rust and leaves commented macro bodies unchange
             "--hot-reload" => opt.hot_reload = true,
             "--features" => opt.features = Some(value()?),
             "--baseline" => opt.baseline = Some(value()?.into()),
+            "--runtime" => opt.runtime_snapshot = Some(value()?.into()),
             "--theme" => opt.story_theme = Some(value()?),
             "--state" => opt.story_state = Some(value()?),
             "--width" => opt.story_width = Some(value()?.parse().map_err(|_| "invalid --width")?),
@@ -319,6 +322,7 @@ fn allowed_options(command: &str) -> Option<&'static [&'static str]> {
             "--offline",
             "--features",
             "--check",
+            "--baseline",
         ],
         "doctor" => &[
             "--manifest-path",
@@ -360,6 +364,7 @@ fn allowed_options(command: &str) -> Option<&'static [&'static str]> {
             "--json",
             "--strict",
             "--tailwind",
+            "--runtime",
             "--offline",
         ],
         "perf" => &[
@@ -404,27 +409,12 @@ fn allowed_options(command: &str) -> Option<&'static [&'static str]> {
 }
 
 fn metadata(opt: &Options, no_deps: bool) -> Result<Value, String> {
-    let mut cmd = Command::new("cargo");
-    cmd.args(["metadata", "--format-version", "1"]);
-    if no_deps {
-        cmd.arg("--no-deps");
-    }
-    if opt.offline {
-        cmd.arg("--offline");
-    }
-    if let Some(features) = &opt.features {
-        cmd.args(["--features", features]);
-    }
-    if let Some(path) = &opt.manifest {
-        cmd.arg("--manifest-path").arg(path);
-    }
-    let result = cmd
-        .output()
-        .map_err(|e| format!("cannot run cargo metadata: {e}"))?;
-    if !result.status.success() {
-        return Err(String::from_utf8_lossy(&result.stderr).into_owned());
-    }
-    serde_json::from_slice(&result.stdout).map_err(|e| e.to_string())
+    metadata_cache::query(
+        opt.manifest.as_deref(),
+        no_deps,
+        opt.offline,
+        opt.features.as_deref(),
+    )
 }
 
 fn files(opt: &Options) -> Result<BTreeSet<PathBuf>, String> {
@@ -519,7 +509,9 @@ fn rewrite(opt: &Options, migrate: bool) -> Result<i32, String> {
     if opt.write && is_stdin(opt) {
         return Err("--write cannot be used with stdin".into());
     }
-    // Rewrite everything in memory first so an error never leaves the tree half-written.
+    // Stage writes into sibling temp files as we go so large workspaces do not hold every
+    // original and rewritten file in memory at once; dropping the batch cleans up on error.
+    let mut staged = writeback::StagedBatch::default();
     let mut rewritten = Vec::new();
     for entry in source_files(opt)? {
         let (path, source) = entry?;
@@ -543,20 +535,27 @@ fn rewrite(opt: &Options, migrate: bool) -> Result<i32, String> {
             gpui_rsx_tools::format::rust(&source)
         }
         .map_err(|e| format!("{}: {e}", path.display()))?;
+        gpui_rsx_tools::release_span_memory();
         if result != source {
             if opt.write {
                 gpui_rsx_tools::format::validate_rewrite(&result)
                     .map_err(|error| format!("{}: invalid rewrite: {error}", path.display()))?;
+                staged.stage(path, &source, &result)?;
+            } else {
+                rewritten.push((path, source, result));
             }
-            rewritten.push((path, source, result));
         } else if is_stdin(opt) && !opt.check {
             // As a filter, stdin input is echoed even when already formatted.
             print!("{result}");
         }
     }
-    let changed = !rewritten.is_empty();
+    let changed = if opt.write {
+        !staged.is_empty()
+    } else {
+        !rewritten.is_empty()
+    };
     if opt.write {
-        writeback::commit(&rewritten)?;
+        staged.commit()?;
     } else {
         for (path, original, result) in rewritten {
             if opt.diff {

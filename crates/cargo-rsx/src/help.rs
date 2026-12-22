@@ -71,7 +71,11 @@ pub(super) fn print(command: &str, operation: Option<&str>) -> Result<(), String
             "--offline" => "Run Cargo metadata without network access",
             "--hot-reload" => "Check GPUI hot-reload features, dx availability and macro names",
             "--features" => "FEATURES  Resolve application Cargo features for doctor/stories",
+            "--baseline" if command == "dev" => {
+                "PATH  Previous source revision for hot-reload state compatibility check"
+            }
             "--baseline" => "PATH  Baseline PerfReport or PerfBudget JSON for `perf --check`",
+            "--runtime" => "PATH  Runtime snapshot JSON from a native GPUI window for `inspect`",
             "--theme" => "light|dark  Initial theme for `stories` workbench",
             "--state" => "default|loading|disabled|error  Initial state for `stories` workbench",
             "--width" => "N  Initial stage width preset (px) for `stories` workbench",

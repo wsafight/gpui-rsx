@@ -22,6 +22,35 @@ fn detect_hotreload_feature(meta: &Value) -> Option<String> {
 }
 
 pub(super) fn run(opt: &Options) -> Result<i32, String> {
+    if let Some(before_path) = &opt.baseline {
+        let after_path = opt.path.as_deref().ok_or_else(|| {
+            "`dev --baseline BEFORE AFTER` requires an updated file path".to_owned()
+        })?;
+        let before = std::fs::read_to_string(before_path).map_err(|e| {
+            format!(
+                "{}: cannot read baseline source: {e}",
+                before_path.display()
+            )
+        })?;
+        let after = std::fs::read_to_string(after_path)
+            .map_err(|e| format!("{}: cannot read updated source: {e}", after_path.display()))?;
+        let report = gpui_rsx_tools::hot_reload::check_state_compatibility(&before, &after)?;
+        if opt.json {
+            println!(
+                "{}",
+                json!({ "ok": report.compatible, "compatibility": report })
+            );
+        } else {
+            println!(
+                "hot-reload state check [{}]: {}",
+                report.action, report.message
+            );
+            for reason in &report.reasons {
+                println!("  - {}: {}", reason.type_name, reason.detail);
+            }
+        }
+        return Ok(i32::from(!report.compatible));
+    }
     let mut resolved_opt = Options {
         manifest: opt.manifest.clone(),
         path: opt.path.clone(),
@@ -178,6 +207,56 @@ mod tests {
         assert_eq!(
             detect_hotreload_feature(&meta).as_deref(),
             Some("hotreload")
+        );
+    }
+
+    #[test]
+    fn detects_hot_reload_feature_spelling_and_ignores_non_members() {
+        let meta = json!({
+            "workspace_members": ["app"],
+            "packages": [
+                {"id": "dep", "features": {"hotreload": []}},
+                {"id": "app", "features": {"hot-reload": ["gpui/hot-reload"]}}
+            ]
+        });
+        assert_eq!(
+            detect_hotreload_feature(&meta).as_deref(),
+            Some("hot-reload")
+        );
+
+        let both = json!({
+            "workspace_members": ["app"],
+            "packages": [{"id": "app", "features": {"hot-reload": [], "hotreload": []}}]
+        });
+        assert_eq!(
+            detect_hotreload_feature(&both).as_deref(),
+            Some("hotreload")
+        );
+    }
+
+    #[test]
+    fn detect_hotreload_feature_handles_missing_metadata() {
+        assert_eq!(detect_hotreload_feature(&json!({})), None);
+        assert_eq!(
+            detect_hotreload_feature(&json!({
+                "workspace_members": ["app"],
+                "packages": [{"id": "app"}]
+            })),
+            None
+        );
+        assert_eq!(
+            detect_hotreload_feature(&json!({
+                "workspace_members": ["app"],
+                "packages": [{"id": "app", "features": {"default": []}}]
+            })),
+            None
+        );
+        assert_eq!(
+            detect_hotreload_feature(&json!({
+                "workspace_members": ["other"],
+                "packages": [{"id": "app", "features": {"hotreload": []}}]
+            })),
+            None
         );
     }
 }

@@ -9,7 +9,7 @@ description: 先安装 `cargo-rsx`，确保编辑器可以找到 `cargo rsx lsp`
 
 | 编辑器 | 配置方式 |
 | --- | --- |
-| **VS Code** | 从 [0.17.0 Release](https://github.com/wsafight/gpui-rsx/releases/tag/v0.17.0) 下载 `.vsix`，执行 **Extensions: Install from VSIX** 安装。 |
+| **VS Code** | 从 [0.18.0 Release](https://github.com/wsafight/gpui-rsx/releases/tag/v0.18.0) 下载 `.vsix`，执行 **Extensions: Install from VSIX** 安装。 |
 | **Zed** | 将本仓库的 `editors/zed` 安装为开发扩展；如自定义了 Rust 语言服务器，请将 `"gpui-rsx"` 与 `"rust-analyzer"` 并列配置。 |
 
 两款扩展均通过 `cargo rsx lsp` 与 `rust-analyzer` 协同工作，提供：

@@ -113,4 +113,67 @@ mod tests {
             1
         );
     }
+
+    #[test]
+    fn readiness_requires_every_active_engine_and_reports_structured_checks() {
+        let no_engine = json!({
+            "workspace_members": ["app"],
+            "packages": [{"id": "app", "name": "app"}],
+            "resolve": {"nodes": [{"id": "app", "deps": []}]}
+        });
+        let no_sources: Vec<(&Path, String)> = Vec::new();
+        let report = inspect(&no_engine, &no_sources, Some(("dx 0.7.10", true)));
+        assert_eq!(report["ok"], false);
+        assert_eq!(report["runtimeFeatureEnabled"], false);
+        assert_eq!(report["checks"][0]["code"], "hot-reload/runtime");
+        assert_eq!(report["checks"][0]["status"], "failed");
+        assert_eq!(report["checks"][1]["code"], "hot-reload/cli");
+        assert_eq!(report["checks"][1]["status"], "passed");
+        assert_eq!(report["checks"][2]["status"], "passed");
+        assert_eq!(report["checks"][3]["code"], "hot-reload/patch");
+        assert_eq!(report["checks"][3]["status"], "unverified");
+
+        let one_disabled = json!({
+            "workspace_members": ["app"],
+            "packages": [
+                {"id": "app", "name": "app"},
+                {"id": "e1", "name": "gpui", "version": "0.3.11"},
+                {"id": "e2", "name": "gpui-fast", "version": "0.1.0"}
+            ],
+            "resolve": {"nodes": [
+                {"id": "app", "deps": [{"pkg": "e1"}, {"pkg": "e2"}]},
+                {"id": "e1", "deps": [], "features": ["hot-reload"]},
+                {"id": "e2", "deps": [], "features": []}
+            ]}
+        });
+        let report = inspect(&one_disabled, &no_sources, Some(("dx 0.7.10", true)));
+        assert_eq!(report["ok"], false);
+        assert_eq!(report["runtimeFeatureEnabled"], false);
+    }
+
+    #[test]
+    fn reports_every_rsx_collision_with_source_ranges() {
+        let sources = [
+            (
+                Path::new("src/a.rs"),
+                "fn a(){ rsx! { <div/> }; rsx! { <span/> }; }".into(),
+            ),
+            (
+                Path::new("src/b.rs"),
+                "use gpui_rsx::rsx as view; fn b(){ view! { <p/> }; rsx! { <p/> }; }".into(),
+            ),
+        ];
+        let report = inspect(&metadata(true), &sources, Some(("dx 0.7.10", true)));
+        let collisions = report["templateNameCollisions"].as_array().unwrap();
+        assert_eq!(collisions.len(), 3);
+        assert_eq!(collisions[0]["path"], "src/a.rs");
+        assert_eq!(collisions[1]["path"], "src/a.rs");
+        assert_eq!(collisions[2]["path"], "src/b.rs");
+        for collision in collisions {
+            let start = collision["start"].as_u64().unwrap();
+            let end = collision["end"].as_u64().unwrap();
+            assert!(start < end);
+        }
+        assert_eq!(report["checks"][2]["status"], "warning");
+    }
 }
