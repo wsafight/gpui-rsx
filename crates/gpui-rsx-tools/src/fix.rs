@@ -61,6 +61,7 @@ pub fn apply_safe_fixes(source: &str, mode: ClassMode) -> (String, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::DiagnosticSeverity;
 
     #[test]
     fn fixes_unambiguous_class_typos_and_is_idempotent() {
@@ -79,5 +80,78 @@ mod tests {
         let (fixed, count) = apply_safe_fixes(source, ClassMode::PERMISSIVE);
         assert_eq!(count, 0);
         assert_eq!(fixed, source);
+    }
+
+    #[test]
+    fn applies_multiple_independent_typos_across_macros_in_one_pass() {
+        let source = "fn a() { rsx! { <div class=\"flex-colum\" /> }; }\n\
+                      fn b() { rsx! { <span class=\"justfy-center\" /> }; }";
+        let (fixed, count) = apply_safe_fixes(source, ClassMode::PERMISSIVE);
+        assert_eq!(count, 2);
+        assert!(fixed.contains("flex-col"));
+        assert!(fixed.contains("justify-center"));
+        assert!(!fixed.contains("flex-colum"));
+        assert!(!fixed.contains("justfy-center"));
+    }
+
+    #[test]
+    fn keeps_byte_offsets_valid_around_unicode_content() {
+        let source = "fn view() { rsx! { <div>{\"中文😀\"}<span class=\"flex-colum\" /></div> }; }";
+        let (fixed, count) = apply_safe_fixes(source, ClassMode::PERMISSIVE);
+        assert_eq!(count, 1);
+        assert!(fixed.contains("中文😀"), "unicode text must survive the splice");
+        assert!(fixed.contains("flex-col"));
+        // The fixed output must be valid UTF-8 with boundaries intact.
+        assert!(fixed.is_char_boundary(fixed.find("flex-col").unwrap()));
+    }
+
+    #[test]
+    fn rejects_coded_diagnostics_and_malformed_ranges_as_unsafe() {
+        let coded = Diagnostic {
+            start: 0,
+            end: 4,
+            severity: DiagnosticSeverity::Error,
+            code: Some("rsx/missing-component-prop".into()),
+            message: String::new(),
+            suggestion: Some("replacement".into()),
+        };
+        assert!(!is_safe_fix(&coded));
+
+        let empty_range = Diagnostic {
+            start: 5,
+            end: 5,
+            severity: DiagnosticSeverity::Warning,
+            code: None,
+            message: String::new(),
+            suggestion: Some("replacement".into()),
+        };
+        assert!(!is_safe_fix(&empty_range));
+
+        let no_suggestion = Diagnostic {
+            start: 0,
+            end: 4,
+            severity: DiagnosticSeverity::Warning,
+            code: None,
+            message: String::new(),
+            suggestion: None,
+        };
+        assert!(!is_safe_fix(&no_suggestion));
+
+        let plain = Diagnostic {
+            start: 0,
+            end: 4,
+            severity: DiagnosticSeverity::Warning,
+            code: None,
+            message: String::new(),
+            suggestion: Some("replacement".into()),
+        };
+        assert!(is_safe_fix(&plain));
+    }
+
+    #[test]
+    fn leaves_sources_without_macros_or_typos_untouched() {
+        assert_eq!(apply_safe_fixes("fn plain() {}", ClassMode::PERMISSIVE), ("fn plain() {}".to_owned(), 0));
+        let clean = "fn view() { rsx! { <div class=\"flex-col gap-4\" /> }; }";
+        assert_eq!(apply_safe_fixes(clean, ClassMode::PERMISSIVE), (clean.to_owned(), 0));
     }
 }

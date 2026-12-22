@@ -1139,4 +1139,226 @@ mod tests {
         assert!((alpha * 255.0).round() as u8 == 0x44);
         assert_eq!(color("not-a-color"), None);
     }
+
+    /// Applies an LSP SemanticTokensEdit to `old`, mirroring the client-side algorithm.
+    fn apply_semantic_edit(old: &[usize], edit: &Value) -> Vec<usize> {
+        let start = edit["start"].as_u64().unwrap() as usize;
+        let delete_count = edit["deleteCount"].as_u64().unwrap() as usize;
+        let mut out: Vec<usize> = old[..start].to_vec();
+        if let Some(data) = edit["data"].as_array() {
+            out.extend(data.iter().map(|v| v.as_u64().unwrap() as usize));
+        }
+        out.extend_from_slice(&old[start + delete_count..]);
+        out
+    }
+
+    #[test]
+    fn semantic_tokens_delta_transforms_old_into_new_for_edits() {
+        for (old, new) in [
+            // Insertions, deletions, replacements and identity.
+            (vec![1, 2, 3], vec![1, 2, 3]),
+            (vec![1, 2, 3], vec![1, 9, 9, 2, 3]),
+            (vec![1, 2, 3, 4], vec![1, 4]),
+            (vec![1, 2, 3], vec![1, 8, 3]),
+            (vec![], vec![5, 6]),
+            (vec![5, 6], vec![]),
+        ] {
+            let edits = semantic_tokens_delta(&old, &new);
+            let mut reconstructed = old.clone();
+            for edit in edits.iter() {
+                reconstructed = apply_semantic_edit(&reconstructed, edit);
+            }
+            assert_eq!(reconstructed, new, "old={old:?} new={new:?}");
+        }
+    }
+
+    fn semantic_params(uri: &str, result_id: Option<&str>) -> Value {
+        let mut params = json!({"textDocument":{"uri":uri}});
+        if let Some(id) = result_id {
+            params["previousResultId"] = json!(id);
+        }
+        params
+    }
+
+    #[test]
+    fn semantic_tokens_delta_requests_reuse_or_reissue_full_data() {
+        let uri = "file:///tmp/rsx-delta-test.rs";
+        let source_v1 = "fn f(){rsx!{<div class=\"flex bg-red-500\"/>}}";
+        let document = Document::with_mode(source_v1, ClassMode::PERMISSIVE);
+        let mut docs = HashMap::from([(uri.to_owned(), document)]);
+
+        let params = semantic_params(uri, None);
+        let full = request("textDocument/semanticTokens/full", &params, &docs).unwrap();
+        assert!(full["data"].as_array().unwrap().len() > 0);
+        let result_id = full["resultId"].as_str().unwrap().to_owned();
+        let original: Vec<usize> = full["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_u64().unwrap() as usize)
+            .collect();
+
+        // A delta request with no edits yields no edits at all.
+        let delta_params = semantic_params(uri, Some(&result_id));
+        let delta = request("textDocument/semanticTokens/full/delta", &delta_params, &docs).unwrap();
+        assert_eq!(delta["edits"].as_array().unwrap().len(), 0);
+
+        // The server issues a fresh resultId on every response; clients must echo
+        // the latest one, so track it as we go.
+        let result_id = delta["resultId"].as_str().unwrap().to_owned();
+
+        // Apply an edit like an editor would: replace the document and re-request.
+        // Dropping a class shrinks the token stream, so the delta must be a real edit.
+        let source_v2 = source_v1.replace(" bg-red-500", "");
+        let old_document = docs.remove(uri).unwrap();
+        let lines = LineIndex::new(&source_v2);
+        let updated = old_document.updated_with_external(source_v2.clone(), lines, &[]);
+        docs.insert(uri.to_owned(), updated);
+        let delta_params = semantic_params(uri, Some(&result_id));
+        let delta = request("textDocument/semanticTokens/full/delta", &delta_params, &docs).unwrap();
+        let edits = delta["edits"].as_array().unwrap();
+        assert!(!edits.is_empty(), "removing a token must produce edits");
+        // The edit sequence must reconstruct the new data exactly.
+        let mut reconstructed = original.clone();
+        for edit in edits.iter() {
+            reconstructed = apply_semantic_edit(&reconstructed, edit);
+        }
+        let document = docs.get(uri).unwrap();
+        assert_eq!(reconstructed, semantic_tokens(Some(document), &source_v2));
+
+        // An unknown previousResultId falls back to full data.
+        let stale = semantic_params(uri, Some("does-not-exist"));
+        let response = request("textDocument/semanticTokens/full/delta", &stale, &docs).unwrap();
+        assert!(response["data"].as_array().is_some());
+        assert!(response.get("edits").is_none() || response["edits"].is_null());
+    }
+
+    #[test]
+    fn definition_jumps_across_files_through_the_component_index() {
+        let root = std::env::temp_dir().join(format!("rsx-lsp-def-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let def_path = root.join("src/components/user_card.rs");
+        let main_path = root.join("src/main.rs");
+        std::fs::create_dir_all(def_path.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(main_path.parent().unwrap()).unwrap();
+        let def_source = "#[component]\npub struct UserCard {\n    name: String,\n}\n";
+        std::fs::write(&def_path, def_source).unwrap();
+
+        let main_source = "use crate::components::user_card::UserCard;\nfn view(){rsx!{<UserCard/>}}";
+        let main_uri = format!("file://{}", main_path.display());
+        let def_uri = format!("file://{}", def_path.display());
+
+        let mut index = ComponentIndex::new();
+        index.update_file(&def_path, def_source);
+
+        let main_document = Document::with_mode(main_source, ClassMode::PERMISSIVE);
+        let def_document = Document::with_mode(def_source, ClassMode::PERMISSIVE);
+        let docs = HashMap::from([
+            (main_uri.clone(), main_document),
+            (def_uri.clone(), def_document),
+        ]);
+        let cursor = main_source.find("UserCard/").unwrap() + 3;
+        let params = json!({
+            "textDocument":{"uri":main_uri},
+            "position":position(main_source,cursor)
+        });
+        let response = request_with_index("textDocument/definition", &params, &docs, Some(&index)).unwrap();
+        assert_eq!(response["uri"].as_str().unwrap(), def_uri, "{response}");
+        // The range covers the `UserCard` identifier in the definition file.
+        let start = def_source.find("UserCard").unwrap();
+        assert_eq!(
+            response["range"]["start"],
+            crate::lsp::protocol::LineIndex::new(def_source).position(def_source, start),
+            "{response}"
+        );
+
+        // Without an index, the same request cannot resolve cross-file and returns null.
+        let response = request("textDocument/definition", &params, &docs).unwrap();
+        assert!(response.is_null(), "{response}");
+
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn definition_resolves_local_components_without_an_index() {
+        let source = "#[component] struct Card { title: String }\nfn view(){rsx!{<Card/>}}";
+        let uri = "file:///tmp/rsx-local-def.rs";
+        let document = Document::with_mode(source, ClassMode::PERMISSIVE);
+        let docs = HashMap::from([(uri.to_owned(), document)]);
+        let cursor = source.find("Card/").unwrap() + 2;
+        let params = json!({
+            "textDocument":{"uri":uri},
+            "position":position(source,cursor)
+        });
+        let response = request("textDocument/definition", &params, &docs).unwrap();
+        assert_eq!(response["uri"].as_str().unwrap(), uri, "{response}");
+        assert_eq!(
+            response["range"]["start"],
+            position(source, source.find("Card").unwrap()),
+            "{response}"
+        );
+    }
+
+    #[test]
+    fn hover_on_tags_shows_the_inspector_and_component_signatures() {
+        // A built-in tag falls through to the inspector report.
+        let source = "fn view(){rsx!{<button key={1} onClick={h} class=\"p-4\"/>}}";
+        let uri = "file:///tmp/rsx-inspector-hover.rs";
+        let document = Document::with_mode(source, ClassMode::PERMISSIVE);
+        let docs = HashMap::from([(uri.to_owned(), document)]);
+        let cursor = source.find("button").unwrap() + 2;
+        let params = json!({
+            "textDocument":{"uri":uri},
+            "position":position(source,cursor)
+        });
+        let response = request("textDocument/hover", &params, &docs).unwrap();
+        let value = response["contents"]["value"].as_str().unwrap();
+        assert!(value.contains("RSX Inspector"), "{value}");
+        assert!(value.contains("**key:**"), "{value}");
+
+        // A local component tag hover shows the signature instead of the inspector.
+        let source = "/// Card docs.\n#[component] struct Card { title: String }\nfn view(){rsx!{<Card/>}}";
+        let document = Document::with_mode(source, ClassMode::PERMISSIVE);
+        let docs = HashMap::from([(uri.to_owned(), document)]);
+        let cursor = source.find("Card/").unwrap() + 2;
+        let params = json!({
+            "textDocument":{"uri":uri},
+            "position":position(source,cursor)
+        });
+        let response = request("textDocument/hover", &params, &docs).unwrap();
+        let value = response["contents"]["value"].as_str().unwrap();
+        assert!(value.contains("#[component] Card"), "{value}");
+        assert!(value.contains("Card docs."), "{value}");
+        assert!(value.contains("title"), "{value}");
+    }
+
+    #[test]
+    fn hover_on_component_props_explains_requirements_and_defaults() {
+        let source = concat!(
+            "#[component] struct Card { title: String, #[prop(default = 2)] depth: u8 }\n",
+            "fn view(){rsx!{<Card title={t} depth={1}/>}}"
+        );
+        let uri = "file:///tmp/rsx-prop-hover.rs";
+        let document = Document::with_mode(source, ClassMode::PERMISSIVE);
+        let docs = HashMap::from([(uri.to_owned(), document)]);
+
+        let cursor = source.rfind("title").unwrap() + 2;
+        let params = json!({
+            "textDocument":{"uri":uri},
+            "position":position(source,cursor)
+        });
+        let response = request("textDocument/hover", &params, &docs).unwrap();
+        let value = response["contents"]["value"].as_str().unwrap();
+        assert!(value.contains("Card::title: String"), "{value}");
+        assert!(value.contains("Required prop."), "{value}");
+
+        let cursor = source.rfind("depth").unwrap() + 2;
+        let params = json!({
+            "textDocument":{"uri":uri},
+            "position":position(source,cursor)
+        });
+        let response = request("textDocument/hover", &params, &docs).unwrap();
+        let value = response["contents"]["value"].as_str().unwrap();
+        assert!(value.contains("Default: `2`"), "{value}");
+    }
 }

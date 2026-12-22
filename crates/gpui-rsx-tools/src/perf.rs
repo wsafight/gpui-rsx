@@ -142,4 +142,55 @@ mod tests {
         assert_eq!(report.measurement_kind, "static-call-site-counts");
         assert_eq!(report.recommendations.len(), 2);
     }
+
+    #[test]
+    fn files_without_macros_or_rsx_report_zero_metrics() {
+        let plain = analyze_file("src/plain.rs", "fn helper() {}", ClassMode::PERMISSIVE);
+        assert_eq!(plain, FilePerfMetrics { file: "src/plain.rs".into(), ..Default::default() });
+
+        let no_rsx = analyze_file("src/view.rs", "fn view() { println!(\"hi\"); }", ClassMode::PERMISSIVE);
+        assert_eq!(no_rsx.macro_calls, 0);
+
+        // Unparsable macro bodies are skipped rather than panicking.
+        let broken = analyze_file("src/broken.rs", "fn view() { rsx! { <div class= }; }", ClassMode::PERMISSIVE);
+        assert_eq!(broken.macro_calls, 1);
+        assert_eq!(broken.dynamic_class_sites, 0);
+    }
+
+    #[test]
+    fn recommendations_follow_their_thresholds() {
+        // A single inline helper is fine — duplicates start at two call sites.
+        let one_helper = r#"fn a(cls: &str) { rsx! { <div class={cls} /> }; }"#;
+        let report = summarize(vec![analyze_file("a.rs", one_helper, ClassMode::PERMISSIVE)]);
+        assert!(report.recommendations.is_empty(), "{:?}", report.recommendations);
+        assert_eq!(report.total_inline_runtime_helpers, 1);
+
+        // Static-only bodies never emit inline helpers.
+        let static_only = r#"fn a() { rsx! { <div class="flex" /> }; }"#;
+        let metrics = analyze_file("b.rs", static_only, ClassMode::PERMISSIVE);
+        assert_eq!(metrics.inline_runtime_helpers, 0);
+        assert_eq!(metrics.dynamic_class_sites, 0);
+
+        // Sibling (non-nested) loops are counted but never flagged as nested.
+        let siblings = r#"fn a() { rsx! { <div>{for x in xs { <span/> }}{for y in ys { <span/> }}</div> }; }"#;
+        let metrics = analyze_file("c.rs", siblings, ClassMode::PERMISSIVE);
+        assert_eq!(metrics.loop_collections, 2);
+        assert_eq!(metrics.nested_loop_collections, 0);
+        let report = summarize(vec![metrics]);
+        assert!(report.recommendations.is_empty(), "{:?}", report.recommendations);
+    }
+
+    #[test]
+    fn summarize_aggregates_totals_across_files() {
+        let a = analyze_file("a.rs", r#"fn a(cls: &str) { rsx! { <div class={cls} /> }; }"#, ClassMode::PERMISSIVE);
+        let b = analyze_file("b.rs", r#"fn b(cls: &str) { rsx! { <div class={cls} /> }; }"#, ClassMode::PERMISSIVE);
+        let report = summarize(vec![a, b]);
+        assert_eq!(report.total_files, 2);
+        assert_eq!(report.total_macro_calls, 2);
+        assert_eq!(report.total_dynamic_class_sites, 2);
+        assert_eq!(report.total_inline_runtime_helpers, 2);
+        // Exactly one recommendation: duplicated inline helpers, no nested loops.
+        assert_eq!(report.recommendations.len(), 1);
+        assert!(report.recommendations[0].contains("rsx_runtime"));
+    }
 }

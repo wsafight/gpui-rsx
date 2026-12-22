@@ -2,8 +2,9 @@
 //! optional --a11y checks, and theme references/unused/audit.
 use serde_json::Value;
 use std::fs;
+use std::io::Write;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 fn cargo_rsx() -> Command {
     Command::new(env!("CARGO_BIN_EXE_cargo-rsx"))
@@ -183,4 +184,99 @@ fn view() {
         .unwrap();
     let a11y_json: Value = serde_json::from_slice(&a11y_lint.stdout).unwrap();
     assert!(a11y_json["diagnostics"].as_array().unwrap().iter().any(|d| d["diagnostic"]["code"] == "rsx/a11y-button-name"));
+}
+
+fn run_with_stdin(args: &[&str], input: &str) -> std::process::Output {
+    let mut child = cargo_rsx()
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+    child.wait_with_output().unwrap()
+}
+
+#[test]
+fn lint_fix_refuses_stdin_but_allows_dry_run_previews() {
+    // Writing fixed output to stdin makes no sense and is rejected with an error.
+    let out = run_with_stdin(&["lint", "-", "--fix"], "fn f(){rsx!{<div class=\"flex-colum\"/>};}");
+    assert!(!out.status.success());
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert!(stderr.contains("stdin"), "{stderr}");
+
+    // A dry run is read-only, so stdin previews are fine and show the corrected class.
+    let out = run_with_stdin(
+        &["lint", "-", "--fix", "--dry-run"],
+        "fn f(){rsx!{<div class=\"flex-colum\"/>};}",
+    );
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("flex-col"), "{text}");
+}
+
+#[test]
+fn inspect_and_perf_accept_rust_and_bare_rsx_on_stdin() {
+    // Rust source on stdin: macros are discovered and reported.
+    let rust = "fn view(cls: &str) { rsx! { <div class={cls} key={1} onClick={h} /> }; }";
+    let out = run_with_stdin(&["inspect", "-"], rust);
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("rsx!"), "{text}");
+    assert!(text.contains("<div>"), "{text}");
+    assert!(text.contains("gpui:"), "{text}");
+    assert!(text.contains("class:"), "{text}");
+
+    // A bare RSX body (starting with `<`) is inspected directly, not as Rust.
+    let out = run_with_stdin(&["inspect", "-"], "<button onClick={h} class=\"p-4\" />");
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("<button>"), "{text}");
+    assert!(text.contains("onClick"), "{text}");
+
+    // perf counts the dynamic class site from stdin too.
+    let out = run_with_stdin(&["perf", "-"], rust);
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("static-call-site-counts"), "{text}");
+    assert!(text.contains("Dynamic class sites: 1"), "{text}");
+}
+
+#[test]
+fn inspect_and_perf_text_output_cover_recommendations_and_parse_errors() {
+    let dir = tempfile::tempdir().unwrap();
+    let main_rs = r#"
+use gpui_rsx::rsx;
+fn view(cls: &str) {
+    let _ = rsx! { <div class={cls}>{for x in xs { <div>{for y in ys { <span /> }}</div> }}</div> };
+    let _ = rsx! { <div class={cls} /> };
+}
+"#;
+    write_project(dir.path(), "", main_rs);
+    let file = dir.path().join("src/main.rs");
+
+    // Text output includes the aggregate line, per-file details and recommendations.
+    let perf_out = cargo_rsx().args(["perf", file.to_str().unwrap()]).output().unwrap();
+    assert!(perf_out.status.success(), "{perf_out:?}");
+    let text = String::from_utf8(perf_out.stdout).unwrap();
+    assert!(text.contains("nested: 1"), "{text}");
+    assert!(text.contains("Recommendation:"), "{text}");
+    assert!(text.contains("rsx_runtime"), "{text}");
+    assert!(text.contains("main.rs"), "{text}");
+
+    // inspect reports parse errors in the exit code instead of silently succeeding.
+    fs::write(&file, "fn view() { rsx! { <div class= }; }").unwrap();
+    let inspect_out = cargo_rsx()
+        .args(["inspect", file.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert!(!inspect_out.status.success(), "parse errors must fail the command");
+    let json: Value = serde_json::from_slice(&inspect_out.stdout).unwrap();
+    assert_eq!(json["ok"], false);
+    assert!(json["files"][0]["macros"][0]["parseError"].is_string());
+
+    let inspect_text = cargo_rsx().args(["inspect", file.to_str().unwrap()]).output().unwrap();
+    assert!(!inspect_text.status.success());
+    assert!(String::from_utf8(inspect_text.stdout).unwrap().contains("parse error"));
 }

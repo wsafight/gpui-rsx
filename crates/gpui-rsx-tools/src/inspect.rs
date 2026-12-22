@@ -369,4 +369,110 @@ mod tests {
         assert!(el.runtime_expressions.iter().any(|r| r.contains("dynamic_cls")));
         assert!(el.runtime_expressions.iter().any(|r| r.contains("row_id")));
     }
+
+    #[test]
+    fn unparsable_bodies_report_a_parse_error_instead_of_elements() {
+        let report = inspect_body("<div class=", ClassMode::PERMISSIVE);
+        assert!(report.parse_error.is_some());
+        assert!(report.elements.is_empty());
+    }
+
+    #[test]
+    fn explicit_ids_take_precedence_over_keys_and_stateless_elements_need_none() {
+        let explicit = inspect_body(r#"<div id="sidebar" key={k} onClick={h} />"#, ClassMode::PERMISSIVE);
+        let el = &explicit.elements[0];
+        assert!(el.id_status.contains("explicit"));
+        assert!(el.key_status.starts_with("ignored"));
+
+        let stateless = inspect_body(r#"<div class="flex" />"#, ClassMode::PERMISSIVE);
+        let el = &stateless.elements[0];
+        assert!(el.id_status.contains("none"));
+        assert_eq!(el.key_status, "none");
+        assert!(el.id_triggers.is_empty());
+
+        // A stateless element with a `key` reports the key as ignored too.
+        let keyed = inspect_body(r#"<div key={k} />"#, ClassMode::PERMISSIVE);
+        assert!(keyed.elements[0].key_status.starts_with("ignored"));
+    }
+
+    #[test]
+    fn uniform_list_and_state_classes_trigger_auto_ids() {
+        let report = inspect_body(r#"<uniform_list items={rows} />"#, ClassMode::PERMISSIVE);
+        let el = &report.elements[0];
+        assert!(el.id_triggers.iter().any(|t| t.contains("uniform_list")));
+        assert!(el.id_status.contains("auto-generated"));
+
+        // Stateful classes (`active:`/`focus:`) force an element ID.
+        let stateful = inspect_body(r#"<div class="p-4 focus:bg-blue-500" />"#, ClassMode::PERMISSIVE);
+        let el = &stateful.elements[0];
+        assert!(
+            el.id_triggers.iter().any(|t| t.contains("focus:bg-blue-500")),
+            "{:?}",
+            el.id_triggers
+        );
+    }
+
+    #[test]
+    fn gpui_call_reflects_tags_args_and_base_builders() {
+        // Lowercase HTML tags without args map to gpui constructors.
+        let div = inspect_body("<div />", ClassMode::PERMISSIVE);
+        assert_eq!(div.elements[0].gpui_call, "gpui::div()");
+
+        // Constructor args are preserved.
+        let args = inspect_body(r#"<div(1, 2) />"#, ClassMode::PERMISSIVE);
+        assert_eq!(args.elements[0].gpui_call, "div(1, 2)");
+
+        // `base` takes precedence over every other construction path.
+        let base = inspect_body(r#"<div base={make()} class="p-4" />"#, ClassMode::PERMISSIVE);
+        assert!(base.elements[0].gpui_call.contains("via base"));
+
+        // Uppercase component tags with args render `::new(...)`.
+        let comp = inspect_body(r#"<Card(title) />"#, ClassMode::PERMISSIVE);
+        assert!(comp.elements[0].gpui_call.starts_with("Card::new("));
+    }
+
+    #[test]
+    fn format_element_markdown_lists_overrides_and_triggers() {
+        let body = r#"<button key={1} onClick={h} class="p-4 p-8" />"#;
+        let report = inspect_body(body, ClassMode::PERMISSIVE);
+        let md = format_element_markdown(&report.elements[0]);
+        assert!(md.contains("`<button>`"), "{md}");
+        assert!(md.contains("**GPUI call:**"), "{md}");
+        assert!(md.contains("triggers:"), "{md}");
+        assert!(md.contains("**key:**"), "{md}");
+        assert!(md.contains("`p-8` overrides `p-4`"), "{md}");
+
+        // Elements without keys, triggers or overrides stay compact.
+        let plain = inspect_body(r#"<div class="flex" />"#, ClassMode::PERMISSIVE);
+        let md = format_element_markdown(&plain.elements[0]);
+        assert!(!md.contains("triggers:"), "{md}");
+        assert!(!md.contains("**key:**"), "{md}");
+        assert!(!md.contains("overrides"), "{md}");
+    }
+
+    #[test]
+    fn conditional_and_state_class_paths_are_distinguished() {
+        // whenClass yields compile-time static branches.
+        let conditional = inspect_body(
+            r##"<div whenClass={(active, "bg-blue-500")} />"##,
+            ClassMode::PERMISSIVE,
+        );
+        assert_eq!(conditional.elements[0].class_path, "compile-time static branches");
+
+        // Elements without any class attribute have no class path.
+        let bare = inspect_body("<div />", ClassMode::PERMISSIVE);
+        assert_eq!(bare.elements[0].class_path, "none");
+    }
+
+    #[test]
+    fn inspect_rust_offsets_point_into_the_original_source() {
+        let source = "fn view() { rsx! { <button onClick={h} /> }; }";
+        let reports = inspect_rust(source, ClassMode::PERMISSIVE);
+        assert_eq!(reports.len(), 1);
+        let report = &reports[0];
+        assert_eq!(report.macro_name, "rsx");
+        assert!(report.parse_error.is_none());
+        let el = &report.elements[0];
+        assert_eq!(&source[el.start..el.end], "button");
+    }
 }

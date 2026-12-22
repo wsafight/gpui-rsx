@@ -248,4 +248,50 @@ mod tests {
             serde_json::from_str(&convert_with_options("<div className=\"p-4\"/>", false)).unwrap();
         assert_eq!(plain["Ok"]["rsx"], "<div class=\"p-16\" />");
     }
+
+    #[test]
+    fn analyze_with_theme_options_can_skip_the_expansion() {
+        let source = "<div class=\"flex-colum\"/>";
+        let report: Value =
+            serde_json::from_str(&analyze_with_theme_options(source, false, false, "", false))
+                .unwrap();
+        // Diagnostics and the preview survive, but the expansion is a null placeholder.
+        assert!(report["expansion"].is_null());
+        assert_eq!(report["diagnostics"][0]["suggestion"], "flex-col");
+        assert!(report["preview"]["Ok"].as_str().is_some());
+
+        // The default path still includes the expansion.
+        let full: Value =
+            serde_json::from_str(&analyze_with_theme_options(source, false, false, "", true)).unwrap();
+        assert!(full["expansion"]["Ok"].as_str().is_some());
+    }
+
+    #[test]
+    fn cached_theme_parsing_is_consistent_across_calls_and_cache_states() {
+        let theme_source = "[colors]\nbrand = \"#123456\"\n";
+        let broken_source = "[nope]\n";
+
+        // Valid, then identical repeat (cache hit), then broken (cache miss), then the
+        // same broken source again (cached error) — every answer must stay consistent.
+        for (source, expect_error) in [
+            (theme_source, false),
+            (theme_source, false),
+            (broken_source, true),
+            (broken_source, true),
+            (theme_source, false),
+        ] {
+            let report: Value = serde_json::from_str(&analyze_with_theme(
+                "<div class=\"bg-brand\"/>",
+                false,
+                false,
+                source,
+            ))
+            .unwrap();
+            assert_eq!(
+                !report["theme_diagnostics"].as_array().unwrap().is_empty(),
+                expect_error,
+                "theme source: {source}"
+            );
+        }
+    }
 }
